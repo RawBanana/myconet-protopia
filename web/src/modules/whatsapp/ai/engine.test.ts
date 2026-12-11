@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -175,4 +175,9 @@ test('stored slots survive a re-read, even dates that are now past', () => {
   const c = normaliseConversation({ stage: 'qualifying', slots: { arrival: '2026-12-20', departure: '2026-12-27', guests: 2, place: 'cabin', program: 'x' } }, '506')
   assert.deepEqual([c.slots.arrival, c.slots.departure, c.slots.guests, c.slots.place, c.slots.program], ['2026-12-20', '2026-12-27', 2, 'cabin', null])
   assert.equal(normaliseConversation({ slots: { arrival: '2026-12-20', departure: '2026-12-01' } }, '506').slots.departure, null)
+})
+
+test('the output schema uses anyOf for nullable fields (the API refuses an enum under a type list)', () => {
+  const json = JSON.stringify(OUTPUT_SCHEMA)
+  assert.equal(/"type":\[/.test(json), false)
 })
