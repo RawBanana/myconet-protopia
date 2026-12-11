@@ -1,7 +1,7 @@
 // Run: cd web && npm test (node --test; Node reads TypeScript itself)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { roomKey, roomLabel, mentionsLaundry, findRoom, parseWeighings, amountFor, fmtMoney, words, phoneDigits } from './parse.ts'
+import { roomKey, roomLabel, mentionsLaundry, findRoom, parseWeighings, answerTo, amountFor, fmtMoney, words, phoneDigits } from './parse.ts'
 
 const ROOMS = ['Private Room 1', 'Private Room 4', 'Private Room 9', 'Glass house 1', 'Glass house 2', 'Bamboo house', 'Male dorm – bed 3', 'Female dorm – bed 10']
 
@@ -35,7 +35,7 @@ test('the laundry person’s message gives a room and a weight per line', () => 
   assert.deepEqual(weighings.map(w => [w.room, w.weightKg]), [
     ['Private Room 4', 3.2], ['Private Room 4', 3.5], ['Glass house 1', 2.5], ['Private Room 9', 1.75], ['Bamboo house', 2],
   ])
-  assert.deepEqual(unread, ['hello'])
+  assert.deepEqual(unread.map(u => u.line), ['hello'])
   assert.deepEqual(parseWeighings('Room 4', ROOMS).weighings, [])
   assert.deepEqual(parseWeighings('room 4 0kg', ROOMS).weighings, [])
 })
@@ -52,4 +52,19 @@ test('“on its way” gives the weight, price and link, or says the link will f
   assert.match(words.ready('Private Room 4', 3.2, 16, s), /3\.2 kg, so it's \$16 \(\$5 per kilo\)\. We’ll send you the payment link shortly\./)
   assert.match(words.ready('Private Room 4', 3.2, 16, { ...s, payment_link: 'https://pay.example/x' }), /pay with this link: https:\/\/pay\.example\/x$/)
   assert.deepEqual(words.readyParams('Private Room 4', 3.2, 16, s), ['Private Room 4', '3.2 kg', '$16', 'to follow'])
+})
+
+test('half a line gives what it has, so the number can ask for the rest', () => {
+  const { weighings, unread } = parseWeighings('room 4\n3.2kg\nGlass house 2\nhello', ROOMS)
+  assert.deepEqual(weighings, [])
+  assert.deepEqual(unread.map(u => [u.room ?? null, u.weightKg ?? null]), [['Private Room 4', null], [null, 3.2], ['Glass house 2', null], [null, null]])
+})
+
+test('the laundry person’s answer to one question completes the weighing', () => {
+  assert.deepEqual(answerTo(words.askWeight('Private Room 4'), '3,2', ROOMS), { room: 'Private Room 4', weightKg: 3.2, line: '3,2' })
+  assert.deepEqual(answerTo(words.askWeight('Private Room 4'), '3.2 kilos', ROOMS)?.weightKg, 3.2)
+  assert.deepEqual(answerTo(words.askRoomFor(3.2), 'room 9', ROOMS), { room: 'Private Room 9', weightKg: 3.2, line: 'room 9' })
+  assert.equal(answerTo(words.askRoomFor(3.2), 'not sure', ROOMS), null)
+  // Two questions at once: an answer can't tell which it is for
+  assert.equal(answerTo(`${words.askWeight('Private Room 4')}\n${words.askRoomFor(2)}`, '3', ROOMS), null)
 })

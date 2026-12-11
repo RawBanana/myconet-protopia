@@ -20,7 +20,7 @@ modules (off by default): a Laundry item under You and the page `/laundry` (`web
 - WhatsApp (needs the `whatsapp` module and its automatic-reply runner, `POST /api/whatsapp/rules/run`): each new
   inbound message goes to `web/src/modules/laundry/whatsapp.ts` before the rules. From the laundry person's number,
   "Room 4 3.2kg" (one bag per line) weighs the room's oldest open request (or logs one), tells the room "on its way,
-  3.2 kg, $16, please pay with this link", and replies with what was recorded. From anyone else, a message about laundry
+  3.2 kg, $16, please pay with this link", and replies with what was recorded; a line with only a room or only a weight, or a room that doesn't exist, gets a question ("What did Room 4 weigh?") and the answer is read for 2 hours. From anyone else, a message about laundry
   with a room ("I've submitted laundry for room 4") is logged and acknowledged; without a room the number asks which,
   and reads the answer for 2 hours. Those messages get no automatic reply from the rules. Rooms are matched without
   filler words ("Private Room 4" = "room 4" = "#4"), against the accommodation in Bookings. Tests: `parse.test.ts`.

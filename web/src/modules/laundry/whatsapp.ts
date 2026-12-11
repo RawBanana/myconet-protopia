@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendMessage } from '@/modules/whatsapp/api'
-import { findRoom, fmtKg, fmtMoney, mentionsLaundry, parseWeighings, phoneDigits, words } from './parse'
+import { answerTo, findRoom, fmtKg, fmtMoney, mentionsLaundry, parseWeighings, phoneDigits, roomKey, words } from './parse'
 import { createRequest, knownRooms, notifyReady, openRequestFor, readSettings, weigh } from './store'
 
 /**
@@ -10,7 +10,8 @@ import { createRequest, knownRooms, notifyReady, openRequestFor, readSettings, w
  *
  *   - From the laundry person's number: one bag per line, "Room 4 3.2kg". Each line weighs the oldest open request for
  *     that room (or logs one if there is none), tells the room "on its way, it costs X, pay with the link", and the
- *     laundry person gets one reply saying what was recorded.
+ *     laundry person gets one reply saying what was recorded. A line with only a room or only a weight, or a room
+ *     that doesn't exist, gets a question ("What did Room 4 weigh?"), and their answer is read for the next 2 hours.
  *   - From anyone else, a message about laundry with a room ("I've submitted laundry for room 4"): logged as a request
  *     and acknowledged. Without a room, the number asks which room; the answer ("room 4") is read for the next 2 hours.
  */
@@ -35,29 +36,46 @@ export async function handleLaundryMessage(db: SupabaseClient, messageId: string
   // The laundry person's weights
   if (settings.staff_phones.includes(phone)) {
     const rooms = await knownRooms(db)
-    const { weighings, unread } = parseWeighings(body, rooms)
+    let { weighings, unread } = parseWeighings(body, rooms)
+    // An answer to the question we just asked them ("What did Room 4 weigh?" → "3.2")
     if (!weighings.length) {
+      const question = await lastQuestionTo(db, msg.contact_phone, msg.created_at)
+      const answered = question ? answerTo(question, body, rooms) : null
+      if (answered) { weighings = [answered]; unread = [] }
+    }
+    if (!weighings.length && !unread.some(u => u.room || u.weightKg)) {
       // A digit suggests they meant a weight; plain chat from the laundry person gets no answer
       if (/\d/.test(body)) await reply(words.staffHelp(), `laundry-staff-${messageId}`)
       return true
     }
     const lines: string[] = []
+    const questions: string[] = []
     for (const w of weighings.slice(0, MAX_LINES)) {
       try {
-        const open = await openRequestFor(db, w.room)
-          ?? await createRequest(db, { room: w.room, source: 'staff', messageId, currency: settings.currency })
+        let open = await openRequestFor(db, w.room)
+        // A room we don't know and nobody asked for: ask rather than guess
+        if (!open && rooms.length && !rooms.some(r => roomKey(r) === roomKey(w.room))) {
+          questions.push(`${words.unknownRoom(w.room)} ${words.askRoomFor(w.weightKg)}`)
+          continue
+        }
+        const logged = !open
+        open ??= await createRequest(db, { room: w.room, source: 'staff', messageId, currency: settings.currency })
         const weighed = await weigh(db, open.id, w.weightKg, settings, { messageId })
         const told = await notifyReady(db, weighed, settings, `laundry-ready-${weighed.id}-${messageId}`)
         lines.push(`${told.room}: ${fmtKg(w.weightKg)} = ${fmtMoney(weighed.amount ?? 0, settings.currency)}. ` +
-          (told.notified_at ? 'Room told' : `Room not told (${told.notify_error ?? 'no number'})`) +
-          (open.source === 'staff' ? ' · there was no open request, so I logged one' : ''))
+          (logged ? 'There was no open request for this room, so I logged it as owed. ' : '') +
+          (told.notified_at ? 'The room has been told.' : `The room wasn’t told: ${told.notify_error ?? 'no WhatsApp number'}`))
       } catch (e) {
         lines.push(`${w.room}: not recorded (${e instanceof Error ? e.message : String(e)})`)
       }
     }
-    const skipped = [...weighings.slice(MAX_LINES).map(w => w.line), ...unread]
-    if (skipped.length) lines.push(`Not read, please send again: ${skipped.join(' / ')}`)
-    await reply(lines.join('\n'), `laundry-staff-${messageId}`)
+    for (const w of weighings.slice(MAX_LINES)) lines.push(`Not recorded, please send again: ${w.line}`)
+    for (const u of unread) {
+      if (u.room) questions.push(words.askWeight(u.room))
+      else if (u.weightKg) questions.push(words.askRoomFor(u.weightKg))
+      else lines.push(`I couldn’t read “${u.line}”. Send it like “Room 4 3.2kg”.`)
+    }
+    await reply([...lines, ...questions].join('\n'), `laundry-staff-${messageId}`)
     return true
   }
 
@@ -89,4 +107,14 @@ async function askedForRoom(db: SupabaseClient, contactPhone: string, before: st
     .eq('contact_phone', contactPhone).not('direction', 'in', `(${INBOUND.join(',')})`)
     .eq('body', words.askRoom()).gte('created_at', since).lt('created_at', before)
   return !!count
+}
+
+/** The last message the number sent the laundry person in the 2 hours before theirs, if it asked them something */
+async function lastQuestionTo(db: SupabaseClient, contactPhone: string, before: string): Promise<string | null> {
+  const since = new Date(Date.parse(before) - ASKED_WINDOW_MS).toISOString()
+  const { data } = await db.from('whatsapp_messages').select('body')
+    .eq('contact_phone', contactPhone).not('direction', 'in', `(${INBOUND.join(',')})`)
+    .gte('created_at', since).lt('created_at', before).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const body = (data?.body as string | null) ?? ''
+  return /\?/.test(body) ? body : null
 }
