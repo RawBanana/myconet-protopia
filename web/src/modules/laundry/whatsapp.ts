@@ -106,7 +106,7 @@ export async function handleLaundryMessage(db: SupabaseClient, messageId: string
 async function askedForRoom(db: SupabaseClient, contactPhone: string, before: string): Promise<boolean> {
   const since = new Date(Date.parse(before) - ASKED_WINDOW_MS).toISOString()
   const { count } = await db.from('whatsapp_messages').select('id', { count: 'exact', head: true })
-    .eq('contact_phone', contactPhone).not('direction', 'in', `(${INBOUND.join(',')})`)
+    .in('contact_phone', samePhone(contactPhone)).not('direction', 'in', `(${INBOUND.join(',')})`)
     .eq('body', words.askRoom()).gte('created_at', since).lt('created_at', before)
   return !!count
 }
@@ -115,8 +115,11 @@ async function askedForRoom(db: SupabaseClient, contactPhone: string, before: st
 async function lastQuestionTo(db: SupabaseClient, contactPhone: string, before: string): Promise<string | null> {
   const since = new Date(Date.parse(before) - ASKED_WINDOW_MS).toISOString()
   const { data } = await db.from('whatsapp_messages').select('body')
-    .eq('contact_phone', contactPhone).not('direction', 'in', `(${INBOUND.join(',')})`)
+    .in('contact_phone', samePhone(contactPhone)).not('direction', 'in', `(${INBOUND.join(',')})`)
     .gte('created_at', since).lt('created_at', before).order('created_at', { ascending: false }).limit(1).maybeSingle()
   const body = (data?.body as string | null) ?? ''
   return /\?/.test(body) ? body : null
 }
+
+/** Inbound rows may store the number with a +, queued replies store digits only: look up both */
+const samePhone = (p: string) => { const d = phoneDigits(p); return [d, `+${d}`] }
