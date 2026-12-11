@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
-  cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
+  cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
   EMPTY_SLOTS, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
@@ -169,4 +169,10 @@ test('settings: unknown models, bad links and numbers fall back', () => {
   assert.equal(s.model, DEFAULT_SETTINGS.model)
   assert.equal(s.portal_url, DEFAULT_SETTINGS.portal_url)
   assert.deepEqual(s.handoff_numbers.admin, ['50612345678'])
+})
+
+test('stored slots survive a re-read, even dates that are now past', () => {
+  const c = normaliseConversation({ stage: 'qualifying', slots: { arrival: '2026-12-20', departure: '2026-12-27', guests: 2, place: 'cabin', program: 'x' } }, '506')
+  assert.deepEqual([c.slots.arrival, c.slots.departure, c.slots.guests, c.slots.place, c.slots.program], ['2026-12-20', '2026-12-27', 2, 'cabin', null])
+  assert.equal(normaliseConversation({ slots: { arrival: '2026-12-20', departure: '2026-12-01' } }, '506').slots.departure, null)
 })

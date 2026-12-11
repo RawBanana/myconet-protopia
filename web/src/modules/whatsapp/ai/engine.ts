@@ -177,7 +177,7 @@ export function normaliseConversation(row: Record<string, unknown> | null | unde
     ...base,
     stage: stages.includes(row.stage as Stage) ? (row.stage as Stage) : 'new',
     intent: INTENTS.includes(row.intent as Intent) ? (row.intent as Intent) : null,
-    slots: mergeSlots(EMPTY_SLOTS, (row.slots ?? {}) as Partial<Slots>, '1970-01-01'),
+    slots: storedSlots(row.slots),
     status: row.status === 'handed_off' ? 'handed_off' : 'ai',
     handoff_team: HANDOFF_TEAMS.includes(row.handoff_team as HandoffTeam) ? (row.handoff_team as HandoffTeam) : null,
     handoff_reason: typeof row.handoff_reason === 'string' ? row.handoff_reason : null,
@@ -308,6 +308,23 @@ export function mergeSlots(old: Slots, got: Partial<Slots>, today: string): Slot
     if (n.length >= 2) next.name = n
   }
   return next
+}
+
+/** Slots as stored: the same checks on shape as mergeSlots, but no "from today" window (a stored arrival may be past) */
+export function storedSlots(raw: unknown): Slots {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const date = (v: unknown) => (typeof v === 'string' && validDate(v) ? v : null)
+  const arrival = date(s.arrival)
+  const departure = date(s.departure)
+  const name = typeof s.name === 'string' ? cleanGuestText(s.name, 60).replace(/[^\p{L}\p{M} '.-]/gu, '').trim() : ''
+  return {
+    program: PROGRAMS.includes(s.program as Program) ? (s.program as Program) : null,
+    place: PLACES.includes(s.place as Place) ? (s.place as Place) : null,
+    guests: typeof s.guests === 'number' && Number.isInteger(s.guests) && s.guests >= 1 && s.guests <= 12 ? s.guests : null,
+    arrival,
+    departure: arrival && departure && departure > arrival ? departure : null,
+    name: name.length >= 2 ? name : null,
+  }
 }
 
 /** What the funnel still needs before the booking link (the link works without them, but it's nicer with) */
