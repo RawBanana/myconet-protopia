@@ -8,9 +8,10 @@ import {
 } from './rules'
 import type { RuleRun } from './store'
 import { useTemplates } from './templates-client'
+import AiPanel from './ai/AiPanel'
 
 /**
- * The right-hand column of Admin › WhatsApp: the chosen conversation's 24-hour window, the automatic-reply rules (list,
+ * The right-hand column of Admin › WhatsApp: the chosen conversation's 24-hour window, the AI assistant (ai/AiPanel), the automatic-reply rules (list,
  * editor, Test, log) and WhatsApp's own rules for sending, in plain words.
  */
 export default function RulesPanel({ name, phone, window: w }: { name: string | null; phone?: string | null; window: Window | null }) {
@@ -27,6 +28,7 @@ export default function RulesPanel({ name, phone, window: w }: { name: string | 
           )}
         </Section>
       )}
+      <AiPanel phone={phone ?? null} name={name} />
       <AutoReplies phone={phone ?? null} name={name} />
       <WhatsAppRules />
     </aside>

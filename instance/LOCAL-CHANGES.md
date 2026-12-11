@@ -13,6 +13,21 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-11 — WhatsApp AI assistant: from first message to a booked stay (Claude, for Roux)
+- What: Admin › WhatsApp gets an "AI assistant" part: on/off (starts off), model (Claude Sonnet 5.5 by default), what it
+  knows (started from the website's prices), which room the booking link opens on, who hears about each kind of
+  hand-off, a daily reply limit and a pause after a person replies; per conversation its stage in the funnel, what it
+  knows, Stop / Hand back to the AI, and its log. The brain is `web/src/modules/whatsapp/ai/engine.ts` (tested in
+  `engine.test.ts`): Claude proposes a structured answer, the code decides (allowlisted actions, links built by code,
+  prices and links in replies checked against the settings, guest text treated as data). The Lovable site runs it in its
+  dispatcher after test mode and laundry, before the rules, with the `ANTHROPIC_API_KEY` secret (on the site only).
+  Tables in `instance/migrations/20270128900000_protopia_whatsapp_ai.sql` (NOT applied yet).
+- Why only here: builds on the WhatsApp module, Protopia-only for now.
+- Files: `instance/migrations/20270128900000_protopia_whatsapp_ai.sql`; **core exception** until it ships in core:
+  `web/src/modules/whatsapp/ai/`, `web/src/modules/whatsapp/RulesPanel.tsx`, `web/src/app/api/admin/whatsapp/ai/`.
+  Needs Oz's or Sonia's OK.
+- Core later? maybe, with the WhatsApp module.
+
 ## 2026-12-11 — Laundry: requests, the ledger, and WhatsApp (Claude, for Roux)
 - What: the `"laundry"` module turned on in `instance/config.jsonc`: a Laundry tab (`/laundry`) where anyone signed in asks
   for laundry for their room, and admins keep the ledger (to weigh, owed, paid) at $5 a kilo. With laundry on WhatsApp
