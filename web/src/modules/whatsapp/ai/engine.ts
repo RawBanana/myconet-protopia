@@ -26,7 +26,7 @@ export const INTENTS = [
 ] as const
 export type Intent = (typeof INTENTS)[number]
 
-export const ACTIONS = ['reply', 'send_booking_link', 'send_program_link', 'laundry', 'hand_off', 'stay_quiet'] as const
+export const ACTIONS = ['reply', 'send_booking_link', 'send_program_link', 'laundry', 'ask_team', 'hand_off', 'stay_quiet'] as const
 export type Action = (typeof ACTIONS)[number]
 
 export const PROGRAMS = ['guest_visit', 'digital_nomad', 'volunteer', 'apprentice'] as const
@@ -432,7 +432,8 @@ ACTIONS (choose exactly one):
 - "send_booking_link": your reply introduces the booking link.
 - "send_program_link": your reply introduces the volunteer or apprentice link (set slots.program).
 - "laundry": a guest staying here asks about laundry. Put the room they named in "laundry_room" (e.g. "4", "Glass house 1", "male dorm") or null if they didn't say. Leave "reply" empty: the laundry service answers.
-- "hand_off": the team must answer. Set "handoff_team" (bookings: questions about prices, dates or a booking you can't answer, or changes to a booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here.
+- "ask_team": they asked one question the KNOWLEDGE doesn't answer (a fact about life here, a price or date you can't confirm). Set "handoff_team" and a short "handoff_reason" naming the question. In "reply", say you've passed that question to the team and they'll reply here, then keep the conversation going (for example the next question of the funnel). You keep talking with them afterwards, so use this rather than "hand_off" for a single unanswered question.
+- "hand_off": only when the whole conversation needs a person from now on: partnerships, hosting an event, a complaint or someone upset, a change to an existing booking, or they ask for a person. Set "handoff_team" (bookings: an existing booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here. After this you stop answering this person.
 - "stay_quiet": spam, a reaction-only or "ok/thanks" message that needs no answer, or a message clearly not meant for us. Leave "reply" empty.
 
 OUTPUT FIELDS:
@@ -541,11 +542,25 @@ export function decide(conv: Conversation, out: ModelOutput | null, settings: Ai
     }
   }
 
+  /** One question goes to the team; the AI keeps the conversation */
+  const askTeam = (c: Conversation, team: HandoffTeam, reason: string, reply: string, action: Plan['log']['action'], problems: string[] = []): Plan => {
+    const to = teamNumbers(team, settings)
+    const stage: Stage = c.stage === 'new' || c.stage === 'laundry' || c.stage === 'handed_off' ? 'exploring' : c.stage
+    const next: Conversation = { ...c, stage, handoff_team: team, handoff_reason: reason.slice(0, 200) }
+    return {
+      replies: [reply],
+      laundry: null,
+      notify: to.length ? { to, text: handoffNote(next, team, reason, lastText) } : null,
+      conversation: countReply(next, today),
+      log: { intent: c.intent, action, flags, problems },
+    }
+  }
+
   // Too many replies today: a person takes over
   const repliesToday = conv.replies_day === today ? conv.replies_today : 0
   if (repliesToday >= settings.daily_reply_cap) return handOff(conv, 'admin', 'Daily AI reply limit reached', CAP_REPLY, 'capped')
 
-  if (!out) return handOff(conv, 'admin', 'The AI could not read this message', FALLBACK_REPLY, 'fallback', ['no valid answer from the AI'])
+  if (!out) return askTeam(conv, 'admin', 'The AI could not read this message', FALLBACK_REPLY, 'fallback', ['no valid answer from the AI'])
 
   let c: Conversation = {
     ...conv,
@@ -579,8 +594,14 @@ export function decide(conv: Conversation, out: ModelOutput | null, settings: Ai
     return handOff(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? check.text : FALLBACK_REPLY, 'hand_off', check.problems)
   }
 
+  if (out.action === 'ask_team') {
+    const team: HandoffTeam = out.handoff_team ?? 'bookings'
+    const check = checkReply(out.reply, settings)
+    return askTeam(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? check.text : FALLBACK_REPLY, 'ask_team', check.problems)
+  }
+
   const check = checkReply(out.reply, settings)
-  if (!check.ok) return handOff(c, 'bookings', `The AI's reply was held back (${check.problems.join(', ')})`, FALLBACK_REPLY, 'fallback', check.problems)
+  if (!check.ok) return askTeam(c, 'bookings', `The AI's reply was held back (${check.problems.join(', ')})`, FALLBACK_REPLY, 'fallback', check.problems)
 
   let reply = check.text
   let stage: Stage = c.stage === 'new' || c.stage === 'laundry' ? 'exploring' : c.stage

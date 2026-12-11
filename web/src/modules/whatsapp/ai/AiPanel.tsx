@@ -26,7 +26,7 @@ const TEAM_LABEL: Record<HandoffTeam, string> = {
 const PLACE_LABEL: Record<Place, string> = { cabin: 'Cabin', private_room: 'Private room', dorm: 'Dorm bed', any: 'No preference' }
 const ACTION_LABEL: Record<string, string> = {
   reply: 'Replied', send_booking_link: 'Sent the booking link', send_program_link: 'Sent the application link', laundry: 'Passed to laundry',
-  hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, handed off', capped: 'Daily limit, handed off',
+  ask_team: 'Asked the team one question', hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, told the team', capped: 'Daily limit, handed off',
   paused: 'Quiet (the team has it)', error: 'Couldn’t reach Claude',
 }
 

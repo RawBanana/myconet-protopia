@@ -139,10 +139,24 @@ test('injection attempts get a fixed line, never Claude’s text, and the third 
   assert.ok(p.notify)
 })
 
-test('no valid answer from Claude: a safe line and a hand-off', () => {
+test('no valid answer from Claude: a safe line, the team is told, the AI keeps the conversation', () => {
   const p = decide(conv(), null, settings, 'hi', NOW)
   assert.deepEqual(p.replies, [FALLBACK_REPLY])
-  assert.equal(p.conversation.status, 'handed_off')
+  assert.ok(p.notify)
+  assert.equal(p.conversation.status, 'ai')
+})
+
+test('one unanswered question goes to the team and the AI keeps answering', () => {
+  const p = decide({ ...conv(), stage: 'qualifying' }, out({ intent: 'booking', action: 'ask_team', handoff_team: 'admin', handoff_reason: 'Ratio of women and men', reply: "Good question! I've passed it to the team. Are you thinking of a week or a month?" }), settings, 'Whats the ratio of women and men?', NOW)
+  assert.equal(p.replies.length, 1)
+  assert.ok(p.notify)
+  assert.match(p.notify!.text, /Ratio of women and men/)
+  assert.equal(p.conversation.status, 'ai')
+  assert.equal(p.conversation.stage, 'qualifying')
+  assert.equal(aiMayAnswer(p.conversation, null, settings, NOW).ok, true)
+  // A partnership still hands the whole conversation over
+  const q = decide(conv(), out({ intent: 'partnership', action: 'ask_team', reply: 'Passed on!' }), settings, 'collab?', NOW)
+  assert.equal(q.conversation.status, 'handed_off')
 })
 
 test('spam and "ok thanks" get nothing', () => {
