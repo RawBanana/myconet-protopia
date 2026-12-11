@@ -22,7 +22,7 @@ modules (off by default): a Laundry item under You and the page `/laundry` (`web
   "Room 4 3.2kg" (one bag per line) weighs the room's oldest open request (or logs one), tells the room "on its way,
   3.2 kg, $16, please pay with this link", and replies with what was recorded; a line with only a room or only a weight, or a room that doesn't exist, gets a question ("What did Room 4 weigh?") and the answer is read for 2 hours. From anyone else, a message about laundry
   with a room ("I've submitted laundry for room 4") is logged and acknowledged; without a room the number asks which,
-  and reads the answer for 2 hours. Those messages get no automatic reply from the rules. Rooms are matched without
+  and reads the answer for 2 hours. Those messages get no automatic reply from the rules. Every laundry message is queued in `whatsapp_messages` (source 'laundry', a uuid `client_ref` derived from the request and message, so a retry queues once) for the Lovable site to send, after WhatsApp test mode's `automationAllowed`. Rooms are matched without
   filler words ("Private Room 4" = "room 4" = "#4"), against the accommodation in Bookings. Tests: `parse.test.ts`.
 - Tables `laundry_requests` and `laundry_settings` (RLS: admins all, a person reads their own; the portal writes with the
   service role): `instance/migrations/20270127900000_protopia_laundry.sql`.

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { moduleOn } from '@/core/lib/modules'
-import { lastInboundAt, sendMessage } from '@/modules/whatsapp/api'
+import { enqueueWhatsApp, lastInboundAt } from '@/modules/whatsapp/api'
 import { windowFrom } from '@/modules/whatsapp/rules'
 import { automationAllowed } from '@/modules/whatsapp/test-mode'
 import { amountFor, DEFAULT_SETTINGS, phoneDigits, roomKey, roomLabel, words, type LaundryRequest, type LaundrySettings } from './parse'
@@ -146,9 +146,10 @@ export async function setStatus(db: SupabaseClient, id: string, status: 'paid' |
 }
 
 /**
- * "Your laundry's on its way, it costs X, please pay with the link" to the request's WhatsApp number. A free-form
+ * "Your laundry's on its way, it costs X, please pay with the link" to the request's WhatsApp number, queued in
+ * whatsapp_messages for the Lovable site to send (the portal never talks to WhatsApp itself). A free-form
  * text while the 24-hour window is open, else the approved template from the settings. Records when it went or why
- * it didn't. `ref` makes a retry safe: the website sends each reference once.
+ * it didn't. `ref` makes a retry safe: the same reference is queued once.
  */
 export async function notifyReady(db: SupabaseClient, r: LaundryRequest, s: LaundrySettings, ref: string): Promise<LaundryRequest> {
   let notified_at: string | null = null
@@ -161,14 +162,15 @@ export async function notifyReady(db: SupabaseClient, r: LaundryRequest, s: Laun
   else if (!(await automationAllowed(db, phone))) notify_error = 'WhatsApp test mode is on and this isn’t a test number.'
   else {
     try {
-      const open = windowFrom(await lastInboundAt(db, phone)).open
+      // Stored numbers may or may not carry a +
+      const open = windowFrom((await lastInboundAt(db, phone)) ?? (await lastInboundAt(db, `+${phone}`))).open
       if (open) {
-        await sendMessage(db, phone, { kind: 'text', text: words.ready(r.room, r.weight_kg, r.amount, s) }, ref)
+        await enqueueWhatsApp(db, { kind: 'text', text: words.ready(r.room, r.weight_kg, r.amount, s), to: phone }, 'laundry', await refUuid(ref))
       } else if (s.ready_template_name) {
-        await sendMessage(db, phone, {
+        await enqueueWhatsApp(db, {
           kind: 'template', name: s.ready_template_name, language: s.ready_template_language,
-          params: words.readyParams(r.room, r.weight_kg, r.amount, s),
-        }, ref)
+          params: words.readyParams(r.room, r.weight_kg, r.amount, s), to: phone,
+        }, 'laundry', await refUuid(ref))
       } else {
         throw new Error('More than 24 hours since they last wrote, and no approved template is set in Laundry settings.')
       }
@@ -179,4 +181,13 @@ export async function notifyReady(db: SupabaseClient, r: LaundryRequest, s: Laun
   }
   const { data } = await db.from('laundry_requests').update({ notified_at, notify_error }).eq('id', r.id).select(REQUEST_COLUMNS).maybeSingle()
   return data ? row(data as unknown as Record<string, unknown>) : { ...r, notified_at, notify_error }
+}
+
+/** A uuid that is always the same for the same key ("laundry-ready-<id>-<message>"), so a repeated call queues one message */
+export async function refUuid(key: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))).slice(0, 16)
+  h[6] = (h[6] & 0x0f) | 0x50
+  h[8] = (h[8] & 0x3f) | 0x80
+  const x = [...h].map(b => b.toString(16).padStart(2, '0')).join('')
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`
 }

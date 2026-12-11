@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sendMessage } from '@/modules/whatsapp/api'
+import { enqueueWhatsApp } from '@/modules/whatsapp/api'
 import { answerTo, findRoom, fmtKg, fmtMoney, mentionsLaundry, parseWeighings, phoneDigits, roomKey, words } from './parse'
-import { createRequest, knownRooms, notifyReady, openRequestFor, readSettings, weigh } from './store'
+import { createRequest, knownRooms, notifyReady, openRequestFor, readSettings, refUuid, weigh } from './store'
 
 /**
  * Laundry on WhatsApp. The automatic-reply runner (web/src/modules/whatsapp/runner.ts) hands each new inbound message
@@ -29,9 +29,11 @@ export async function handleLaundryMessage(db: SupabaseClient, messageId: string
   if (!msg || !msg.body || (msg.message_type && msg.message_type !== 'text')) return false
   const phone = phoneDigits(msg.contact_phone)
   const body = String(msg.body)
-  const reply = (text: string, ref: string) => sendMessage(db, msg.contact_phone, { kind: 'text', text }, ref).catch(e => {
-    console.log('[laundry] reply not sent:', e instanceof Error ? e.message : e)
-  })
+  // Replies are queued for the Lovable site to send; the runner already checked test mode for this number
+  const reply = async (text: string, ref: string) => {
+    try { await enqueueWhatsApp(db, { kind: 'text', text, to: msg.contact_phone }, 'laundry', await refUuid(ref)) }
+    catch (e) { console.log('[laundry] reply not queued:', e instanceof Error ? e.message : e) }
+  }
 
   // The laundry person's weights
   if (settings.staff_phones.includes(phone)) {
