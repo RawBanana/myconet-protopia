@@ -68,3 +68,10 @@ test('the laundry person’s answer to one question completes the weighing', () 
   // Two questions at once: an answer can't tell which it is for
   assert.equal(answerTo(`${words.askWeight('Private Room 4')}\n${words.askRoomFor(2)}`, '3', ROOMS), null)
 })
+
+test('every message reads as full sentences', () => {
+  const s = { price_per_kg: 5, currency: 'USD', payment_link: '' }
+  assert.equal(words.received('Private Room 4', s), "Got it! Laundry for Private Room 4 is logged. It's $5 per kilo. We'll message you when it's washed and weighed.")
+  assert.equal(words.alreadyOpen('Private Room 4'), "Laundry for Private Room 4 is already logged. We'll message you when it's washed and weighed.")
+  assert.match(words.ready('Private Room 4', 3.2, 16, s), /^Hi! Your laundry for Private Room 4 is washed and on its way\. It weighed 3\.2 kg/)
+})

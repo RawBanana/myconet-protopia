@@ -173,13 +173,13 @@ export const fmtKg = (kg: number) => `${Number(kg.toFixed(2))} kg`
 /** The words the WhatsApp number sends */
 export const words = {
   received: (room: string, s: Pick<LaundrySettings, 'price_per_kg' | 'currency'>) =>
-    `Got it! Laundry for ${room} is logged It's ${fmtMoney(s.price_per_kg, s.currency)} per kilo. We'll message you when it's washed and weighed.`,
+    `Got it! Laundry for ${room} is logged. It's ${fmtMoney(s.price_per_kg, s.currency)} per kilo. We'll message you when it's washed and weighed.`,
   alreadyOpen: (room: string) =>
-    `Laundry for ${room} is already logged We'll message you when it's washed and weighed.`,
+    `Laundry for ${room} is already logged. We'll message you when it's washed and weighed.`,
   askRoom: () =>
     'Thanks! Which room is the laundry for? Please reply with your room number, for example “laundry room 4”.',
   ready: (room: string, weightKg: number, amount: number, s: Pick<LaundrySettings, 'price_per_kg' | 'currency' | 'payment_link'>) =>
-    `Hi! Your laundry for ${room} is washed and on its way It weighed ${fmtKg(weightKg)}, so it's ` +
+    `Hi! Your laundry for ${room} is washed and on its way. It weighed ${fmtKg(weightKg)}, so it's ` +
     `${fmtMoney(amount, s.currency)} (${fmtMoney(s.price_per_kg, s.currency)} per kilo). ` +
     (s.payment_link ? `Please pay with this link: ${s.payment_link}` : 'We’ll send you the payment link shortly.'),
   /** {{1}} room, {{2}} weight, {{3}} amount, {{4}} link, for the approved template */
