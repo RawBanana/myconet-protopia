@@ -18,7 +18,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   for laundry for their room, and admins keep the ledger (to weigh, owed, paid) at $5 a kilo. With laundry on WhatsApp
   turned on in its settings, "laundry room 4" sent to the number is logged and acknowledged, and the laundry person's
   "Room 4 3.2kg" weighs it and tells the room what it costs, with the payment link (a placeholder until there is one).
-  Tables in `instance/migrations/20270127900000_protopia_laundry.sql` (not applied yet).
+  Tables in `instance/migrations/20270127900000_protopia_laundry.sql` (applied 11 Dec 2026 with Roux's OK: `instance/log/2026-12-11-laundry-migration.md`). Respects WhatsApp test mode.
 - Why only here: Protopia's laundry service; builds on the WhatsApp module, also Protopia-only for now.
 - Files: `instance/config.jsonc`, `instance/migrations/20270127900000_protopia_laundry.sql`; **core exception** until it
   ships in core: `web/src/modules/laundry/`, `web/src/app/laundry/`, `web/src/app/api/laundry/`,

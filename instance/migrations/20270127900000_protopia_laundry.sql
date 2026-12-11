@@ -1,4 +1,4 @@
--- Protopia: laundry requests and their ledger (the Laundry tab, /laundry). Not applied yet: needs Roux's OK.
+-- Protopia: laundry requests and their ledger (the Laundry tab, /laundry). Applied 11 Dec 2026 (Roux's OK).
 --
 -- Roux, 11 Dec 2026: someone says "I have laundry" on the portal, or on WhatsApp with their room; it is taken off-site,
 -- washed and weighed; the laundry person sends "room 4 3.2kg" to the business number; the request gets its weight and
