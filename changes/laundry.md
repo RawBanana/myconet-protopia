@@ -25,4 +25,4 @@ modules (off by default): a Laundry item under You and the page `/laundry` (`web
   and reads the answer for 2 hours. Those messages get no automatic reply from the rules. Rooms are matched without
   filler words ("Private Room 4" = "room 4" = "#4"), against the accommodation in Bookings. Tests: `parse.test.ts`.
 - Tables `laundry_requests` and `laundry_settings` (RLS: admins all, a person reads their own; the portal writes with the
-  service role): `instance/migrations/20270126900000_protopia_laundry.sql`.
+  service role): `instance/migrations/20270127900000_protopia_laundry.sql`.

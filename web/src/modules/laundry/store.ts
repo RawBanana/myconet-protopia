@@ -9,10 +9,10 @@ export type { LaundryRequest }
 
 /**
  * Laundry requests and their ledger, read and written on the server with the service client after the route has
- * checked who's asking (instance/migrations/20270126900000_protopia_laundry.sql; the tables aren't in the generated types).
+ * checked who's asking (instance/migrations/20270127900000_protopia_laundry.sql; the tables aren't in the generated types).
  */
 
-export const MIGRATION = 'instance/migrations/20270126900000_protopia_laundry.sql'
+export const MIGRATION = 'instance/migrations/20270127900000_protopia_laundry.sql'
 
 export const REQUEST_COLUMNS =
   'id, room, room_key, profile_id, contact_phone, contact_name, source, note, status, weight_kg, price_per_kg, amount, currency, ' +
