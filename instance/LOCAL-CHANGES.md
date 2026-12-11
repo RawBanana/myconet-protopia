@@ -21,7 +21,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   `engine.test.ts`): Claude proposes a structured answer, the code decides (allowlisted actions, links built by code,
   prices and links in replies checked against the settings, guest text treated as data). The Lovable site runs it in its
   dispatcher after test mode and laundry, before the rules, with the `ANTHROPIC_API_KEY` secret (on the site only).
-  Tables in `instance/migrations/20270128900000_protopia_whatsapp_ai.sql` (NOT applied yet).
+  Tables in `instance/migrations/20270128900000_protopia_whatsapp_ai.sql` (applied 11 Dec 2026 with Roux's OK: `instance/log/2026-12-11-whatsapp-ai-migration.md`).
 - Why only here: builds on the WhatsApp module, Protopia-only for now.
 - Files: `instance/migrations/20270128900000_protopia_whatsapp_ai.sql`; **core exception** until it ships in core:
   `web/src/modules/whatsapp/ai/`, `web/src/modules/whatsapp/RulesPanel.tsx`, `web/src/app/api/admin/whatsapp/ai/`.

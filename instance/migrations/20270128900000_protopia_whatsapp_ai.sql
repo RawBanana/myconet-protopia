@@ -1,4 +1,4 @@
--- Protopia: the WhatsApp AI assistant (Admin › WhatsApp › AI assistant). NOT applied yet: needs Roux's OK.
+-- Protopia: the WhatsApp AI assistant (Admin › WhatsApp › AI assistant). Applied 11 Dec 2026 (Roux's OK).
 --
 -- The Lovable site's dispatcher runs the assistant on each new inbound message (after test mode and laundry, before the
 -- automatic-reply rules) with Claude; the brain is web/src/modules/whatsapp/ai/engine.ts. The Claude API key is a secret
