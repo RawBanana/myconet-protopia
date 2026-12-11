@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   }
   try {
     const result = await runRules(createServiceClient() as unknown as SupabaseClient)
-    if (result.sent || result.failed || result.errors.length) console.log('[whatsapp rules]', JSON.stringify(result))
+    if (result.sent || result.laundry || result.failed || result.errors.length) console.log('[whatsapp rules]', JSON.stringify(result))
     return NextResponse.json(result)
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not run the rules.' }, { status: 500 })

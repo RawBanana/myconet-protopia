@@ -3,6 +3,8 @@ import { inTestScope, pickRules, replyText, windowFrom, type AutoRule } from './
 import { readRules, storeError } from './store'
 import { enqueueWhatsApp, lastInboundAt, WhatsAppError } from './api'
 import { automationAllowed, readTestSettings } from './test-mode'
+import { moduleOn } from '@/core/lib/modules'
+import { handleLaundryMessage } from '@/modules/laundry/whatsapp'
 
 export { automationAllowed }
 
@@ -11,6 +13,8 @@ export { automationAllowed }
  * every minute while something waits):
  *   1. Each new inbound message in whatsapp_auto_queue is checked against the rules that are on; each rule that
  *      replies gets a run, due after its delay. The message is marked checked either way.
+ *      A message about laundry (module 'laundry', web/src/modules/laundry/whatsapp.ts) is handled there first and gets
+ *      no automatic reply.
  *   2. Each run whose delay is over is queued in whatsapp_messages for the Lovable site to send (a free-form reply only
  *      while the 24-hour window is still open). The portal itself never talks to WhatsApp.
  * Test mode (test-mode.ts) comes first: while it's on, a message from a number that isn't a test number is skipped
@@ -25,10 +29,10 @@ const TOO_OLD_MS = 6 * 60 * 60 * 1000
 
 const INBOUND = ['inbound', 'incoming', 'in', 'received']
 
-export interface RunResult { checked: number; queued: number; sent: number; skipped: number; failed: number; errors: string[] }
+export interface RunResult { checked: number; laundry: number; queued: number; sent: number; skipped: number; failed: number; errors: string[] }
 
 export async function runRules(db: SupabaseClient, now = Date.now()): Promise<RunResult> {
-  const result: RunResult = { checked: 0, queued: 0, sent: 0, skipped: 0, failed: 0, errors: [] }
+  const result: RunResult = { checked: 0, laundry: 0, queued: 0, sent: 0, skipped: 0, failed: 0, errors: [] }
 
   // 1. New messages
   const { data: queue, error: qErr } = await db.from('whatsapp_auto_queue').select('message_id, contact_phone')
@@ -54,6 +58,11 @@ export async function runRules(db: SupabaseClient, now = Date.now()): Promise<Ru
           result.skipped++
         }
         continue
+      }
+      if (moduleOn('laundry')) {
+        try {
+          if (await handleLaundryMessage(db, q.message_id)) { result.laundry++; continue }
+        } catch (e) { result.errors.push(`laundry: ${e instanceof Error ? e.message : String(e)}`) }
       }
       if (!rules.length) continue
       try { result.queued += await checkMessage(db, rules, q.message_id, q.contact_phone, now) } catch (e) { result.errors.push(String(e instanceof Error ? e.message : e)) }

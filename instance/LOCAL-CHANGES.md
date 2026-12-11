@@ -13,6 +13,19 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-11 — Laundry: requests, the ledger, and WhatsApp (Claude, for Roux)
+- What: the `"laundry"` module turned on in `instance/config.jsonc`: a Laundry tab (`/laundry`) where anyone signed in asks
+  for laundry for their room, and admins keep the ledger (to weigh, owed, paid) at $5 a kilo. With laundry on WhatsApp
+  turned on in its settings, "laundry room 4" sent to the number is logged and acknowledged, and the laundry person's
+  "Room 4 3.2kg" weighs it and tells the room what it costs, with the payment link (a placeholder until there is one).
+  Tables in `instance/migrations/20270126900000_protopia_laundry.sql` (not applied yet).
+- Why only here: Protopia's laundry service; builds on the WhatsApp module, also Protopia-only for now.
+- Files: `instance/config.jsonc`, `instance/migrations/20270126900000_protopia_laundry.sql`; **core exception** until it
+  ships in core: `web/src/modules/laundry/`, `web/src/app/laundry/`, `web/src/app/api/laundry/`,
+  `web/src/app/api/admin/laundry/`, `web/src/modules/whatsapp/runner.ts`, `web/src/app/api/whatsapp/rules/run/route.ts`,
+  `web/src/core/lib/modules.ts`, `web/src/core/lib/nav.ts`, `web/scripts/instance.mjs`, `changes/laundry.md`. Needs Oz's or Sonia's OK.
+- Core later? maybe: as an optional module, once another community wants it.
+
 ## 2026-12-11 — Admin › WhatsApp: incoming WhatsApp messages, live (Claude, for Roux)
 - What: the `"whatsapp"` module turned on in `instance/config.jsonc`: an admin-only page, `/admin/whatsapp`, that lists
   the rows of `whatsapp_messages` (filled by the main website's WhatsApp webhook) and checks for new ones every 5 seconds.
