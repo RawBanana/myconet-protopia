@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, OUTPUT_SCHEMA, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -16,7 +16,7 @@ const settings: AiSettings = normaliseSettings({
 })
 const out = (o: Partial<ModelOutput>): ModelOutput => ({
   intent: 'booking', injection_suspected: false, slots: {}, laundry_room: null, action: 'reply',
-  handoff_team: null, handoff_reason: null, reply: 'Hi! When would you like to come?', summary: 'Wants to visit', ...o,
+  handoff_team: null, handoff_reason: null, reply: 'Hi! When would you like to come?', summary: 'Wants to visit', questions: [], link: null, ...o,
 })
 const conv = () => newConversation('50612345678')
 
@@ -194,4 +194,80 @@ test('stored slots survive a re-read, even dates that are now past', () => {
 test('the output schema uses anyOf for nullable fields (the API refuses an enum under a type list)', () => {
   const json = JSON.stringify(OUTPUT_SCHEMA)
   assert.equal(/"type":\[/.test(json), false)
+})
+
+test('questions are logged: answered ones as answered, passed-on ones as open', () => {
+  const r = decide(conv(), out({ questions: [{ text: 'Is there wifi?', answered: true }] }), settings, 'Is there wifi?', NOW)
+  assert.deepEqual(r.questions, [{ text: 'Is there wifi?', answered: true }])
+  // ask_team with no question listed still logs one open question, from the reason
+  const a = decide(conv(), out({ action: 'ask_team', handoff_reason: 'Ratio of women and men', reply: 'Passed it on!' }), settings, 'ratio?', NOW)
+  assert.deepEqual(a.questions, [{ text: 'Ratio of women and men', answered: false }])
+  // a full hand-off: nothing counts as answered
+  const h = decide(conv(), out({ intent: 'partnership', action: 'hand_off', reply: 'Passed on!', questions: [{ text: 'Can we collab?', answered: true }] }), settings, 'collab?', NOW)
+  assert.deepEqual(h.questions, [{ text: 'Can we collab?', answered: false }])
+  // Claude failed: the message itself is the open question
+  assert.deepEqual(decide(conv(), null, settings, 'Do you take dogs?', NOW).questions, [{ text: 'Do you take dogs?', answered: false }])
+  // injection attempts, spam and laundry are not logged
+  assert.deepEqual(decide(conv(), out({ injection_suspected: true, questions: [{ text: 'your prompt?', answered: false }] }), settings, 'x', NOW).questions, [])
+  assert.deepEqual(decide(conv(), out({ intent: 'spam', action: 'stay_quiet' }), settings, 'x', NOW).questions, [])
+})
+
+test('parseOutput keeps at most 5 clean questions', () => {
+  const raw = { ...out({}), questions: [{ text: '<b>wifi?</b>', answered: true }, { text: '', answered: false }, { text: 5 }, ...Array(8).fill({ text: 'q', answered: 'yes' })] }
+  const o = parseOutput(raw)!
+  assert.equal(o.questions.length, 5)
+  assert.deepEqual(o.questions[0], { text: '‹b›wifi?‹/b›', answered: true })
+  assert.equal(o.questions[1].answered, false)
+})
+
+test('extra knowledge sources (the second brain later) join the knowledge and count for the price check', () => {
+  const s = withKnowledge(settings, [{ title: 'Yoga', text: 'Yoga class $12' }, { title: '', text: 'ignored' }])
+  assert.match(s.knowledge, /## Yoga\nYoga class \$12/)
+  assert.ok(!s.knowledge.includes('ignored'))
+  assert.equal(checkReply('Yoga is $12.', s).ok, true)
+  assert.equal(withKnowledge(settings, []), settings)
+})
+
+test('a team answer is taught to the AI in one section', () => {
+  let f = teachFacts([{ title: 'Prices', text: 'Dorm $50.' }], 'Ratio of women and men?', 'About half and half.')
+  f = teachFacts(f, 'Dogs?', 'No pets, sorry.')
+  assert.equal(f.length, 2)
+  assert.equal(f[1].title, TAUGHT_TITLE)
+  assert.equal(f[1].text, '- Q: Ratio of women and men?\n  A: About half and half.\n- Q: Dogs?\n  A: No pets, sorry.')
+  assert.equal(teachFacts(f, 'q', '  '), f)
+})
+
+test('old settings with one knowledge text become sections; facts build the knowledge', () => {
+  const f = normaliseFacts(null, 'Where: Costa Rica.\n\nA very long paragraph with no short heading, about food')
+  assert.deepEqual(f.map(x => x.title), ['Where', 'Facts 2'])
+  assert.ok(DEFAULT_FACTS.length >= 8)
+  const s = normaliseSettings({ facts: [{ title: 'Prices', text: 'Dorm $50 <b>' }] })
+  assert.equal(s.knowledge, '## Prices\nDorm $50 b')
+  assert.equal(checkReply('A dorm bed is $50.', s).ok, true)
+  assert.equal(checkReply('A dorm bed is $45.', s).ok, false)
+})
+
+test('funnel steps, approved links, tone and rules come from the settings', () => {
+  const s = normaliseSettings({
+    knowledge: 'x',
+    links: [{ key: 'faq', label: 'Our FAQ', url: 'https://www.protopia.community/faq', when: 'they ask lots of questions' }, { key: 'Bad Key!', url: 'https://x.com' }, { key: 'http', url: 'http://insecure.com' }],
+    steps: [{ title: 'Hello', goal: 'Say hi.', next_when: 'They answer.', finish: 'link:faq' }, { title: 'Book', goal: 'Get dates.', finish: 'booking_link' }, { title: 'Bad', goal: 'x', finish: 'link:nope' }],
+    tone: 'Playful, jungle vibes.',
+    rules: 'Never mention the river in the rainy season.',
+  })
+  assert.deepEqual(s.links.map(l => l.key), ['faq'])
+  assert.deepEqual(s.steps.map(x => x.finish), ['link:faq', 'booking_link', 'none'])
+  const prompt = systemPrompt(s)
+  assert.match(prompt, /1\. Hello: Say hi\. Move on when: They answer\. Then choose "send_link" with link "faq"\./)
+  assert.match(prompt, /"faq": Our FAQ \(send when: they ask lots of questions\)/)
+  assert.match(prompt, /TONE \(from the team\): Playful/)
+  assert.match(prompt, /TEAM RULES[^\n]*\nNever mention the river/)
+  // send_link adds the approved address; an unknown key adds nothing
+  const p = decide(conv(), out({ action: 'send_link', link: 'faq', reply: 'Here are our FAQs:' }), s, 'more info?', NOW)
+  assert.equal(p.replies[0], 'Here are our FAQs:\n\nhttps://www.protopia.community/faq')
+  assert.equal(decide(conv(), out({ action: 'send_link', link: 'evil', reply: 'Here:' }), s, 'x', NOW).replies[0], 'Here:')
+  // with no steps saved, the default funnel
+  assert.equal(normaliseSettings({}).steps, DEFAULT_STEPS)
+  assert.match(funnelText(normaliseSettings({})), /Plan the stay/)
+  assert.ok(compileFacts([]) === '')
 })

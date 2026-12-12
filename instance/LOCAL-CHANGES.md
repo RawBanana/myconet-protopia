@@ -13,6 +13,19 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-12 — WhatsApp AI: editable from the portal, questions log, keeps talking after one question (Claude, for Roux)
+- What: one question the AI can't answer goes to the team (`ask_team`) and the AI keeps the chat; only partnerships,
+  events, complaints, booking changes or a request for a person hand it over. Every question people ask is saved
+  (`whatsapp_ai_questions`); open ones are answered on the new page Admin › WhatsApp › AI assistant (send to the guest,
+  teach the AI). The same page edits facts (sections), the flow (steps), approved links, tone, rules, hand-off numbers
+  and a second-brain source (off until it exists), keeps a history of saves, and has a "try a message" dry run (the
+  Lovable site runs it with the admin's sign-in). Migration `instance/migrations/20270129900000_protopia_whatsapp_ai_config.sql`
+  (not applied yet).
+- Why only here: the WhatsApp module is Protopia's for now.
+- Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/ai/*`,
+  `web/src/app/admin/whatsapp/ai/page.tsx`, `web/src/app/api/admin/whatsapp/ai/{questions,history,try}/route.ts`.
+- Core later? maybe, with the WhatsApp module.
+
 ## 2026-12-11 — WhatsApp AI assistant: from first message to a booked stay (Claude, for Roux)
 - What: Admin › WhatsApp gets an "AI assistant" part: on/off (starts off), model (Claude Sonnet 5.5 by default), what it
   knows (started from the website's prices), which room the booking link opens on, who hears about each kind of
