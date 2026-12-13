@@ -8,6 +8,9 @@ import { createClient } from '@/core/lib/supabase/server'
  * with these (unsaved) settings. The site that holds the Claude key does the dry run: nothing is sent, nothing is
  * saved. The admin's own sign-in goes with the request, and the site checks it's an admin's.
  */
+/** The Lovable site that runs the assistant (www.protopia.community is still the Wix website) */
+const ASSISTANT_SITE = (process.env.WHATSAPP_SITE_URL || 'https://protopia-community-hub.lovable.app').replace(/\/+$/, '')
+
 export async function POST(req: NextRequest) {
   const gate = await whatsappAdmin()
   if (gate instanceof NextResponse) return gate
@@ -21,7 +24,7 @@ export async function POST(req: NextRequest) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
   try {
-    const res = await fetch(`${settings.website_url}/api/public/whatsapp-ai/try`, {
+    const res = await fetch(`${ASSISTANT_SITE}/api/public/whatsapp-ai/try`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({ settings, messages }),
