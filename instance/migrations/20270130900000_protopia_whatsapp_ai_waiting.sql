@@ -1,4 +1,4 @@
--- Protopia: the WhatsApp AI can hold back and wait for a person. Not applied yet.
+-- Protopia: the WhatsApp AI can hold back and wait for a person. Applied 14 Dec 2026 (Roux's OK).
 --
 -- When the AI isn't confident (the guest refers to an earlier chat it can't see, it can't tell what they mean, it
 -- would repeat itself), it sends nothing, reacts 👀 to the message, tells the team, and sets waiting_since. It stays
