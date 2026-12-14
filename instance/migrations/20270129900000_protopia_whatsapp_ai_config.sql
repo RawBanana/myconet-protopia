@@ -1,4 +1,4 @@
--- Protopia: the WhatsApp AI, editable from the portal, and the questions people ask it. Not applied yet.
+-- Protopia: the WhatsApp AI, editable from the portal, and the questions people ask it. Applied 14 Dec 2026 (Roux's OK).
 --
 -- 1. whatsapp_ai_settings gets the parts admins edit in Admin › WhatsApp › AI settings: facts (sections of what the AI
 --    knows), steps (the funnel, in order), links (approved links it may send, by key), tone, rules, and second_brain
