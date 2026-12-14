@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -270,4 +270,48 @@ test('funnel steps, approved links, tone and rules come from the settings', () =
   assert.equal(normaliseSettings({}).steps, DEFAULT_STEPS)
   assert.match(funnelText(normaliseSettings({})), /Plan the stay/)
   assert.ok(compileFacts([]) === '')
+})
+
+test('not sure: no reply, 👀 on the message, the team is told, and the AI waits until a person has replied', () => {
+  const p = decide(conv(), out({ action: 'wait_for_team', handoff_reason: 'Mentions a deposit paid in November we have no record of', reply: 'ignored' }), settings, 'Did you get my deposit?', NOW)
+  assert.deepEqual(p.replies, [])
+  assert.equal(p.react, WAITING_REACTION)
+  assert.ok(p.notify && /Needs a person: Mentions a deposit/.test(p.notify.text))
+  assert.equal(p.conversation.status, 'ai')
+  assert.ok(p.conversation.waiting_since)
+  const waiting = p.conversation
+  assert.equal(aiMayAnswer(waiting, null, settings, NOW + 60_000).ok, false)
+  // a person replied before the wait: still waiting
+  assert.equal(aiMayAnswer(waiting, new Date(NOW - 60_000).toISOString(), settings, NOW + 60_000).ok, false)
+  // a person replied after it, and the pause after a person's reply has passed: the AI picks up again
+  const s0 = { ...settings, human_pause_hours: 0 }
+  assert.equal(aiMayAnswer(waiting, new Date(NOW + 1000).toISOString(), s0, NOW + 60_000).ok, true)
+  // and answering clears the wait
+  assert.equal(decide(waiting, out({}), settings, 'hi', NOW).conversation.waiting_since, null)
+  // stored and read back
+  assert.equal(normaliseConversation({ waiting_since: waiting.waiting_since }, '506').waiting_since, waiting.waiting_since)
+})
+
+test('the AI never says the same thing twice, nor resends the same link', () => {
+  const said = 'Hi! When would you like to come, and for how long?'
+  assert.ok(similarity(said, 'Hi there! When would you like to come and for how long?') >= 0.7)
+  assert.ok(similarity(said, 'Great, a cabin for two in January. Here is the link to book:') < 0.3)
+  const p = decide(conv(), out({ reply: 'Hi! When would you like to come, and for how long?' }), settings, 'hello?', NOW, ['Something else', said])
+  assert.deepEqual(p.replies, [])
+  assert.equal(p.log.action, 'wait_for_team')
+  assert.ok(p.log.flags.includes('repeat_blocked'))
+  const link = bookingLink(EMPTY_SLOTS, settings)
+  const q = decide(conv(), out({ action: 'send_booking_link', reply: 'Sure, you can finish it here.' }), settings, 'where do I book again', NOW, [`Here you go:\n\n${link}`])
+  assert.equal(q.replies[0], 'Sure, you can finish it here.')
+})
+
+test('the prompt tells Claude where our records start and who wrote our lines', () => {
+  const u = userPrompt(conv(), [
+    { from: 'us', by: 'team', text: 'Check the website please', at: '2026-12-10T10:00:00Z' },
+    { from: 'guest', text: 'Ok, and the price we talked about?', at: '2026-12-14T10:00:00Z' },
+  ], '2026-12-14', 'Monday', { records_from: '2026-12-10T10:00:00Z' })
+  assert.match(u, /our records with this number start: 2026-12-10/)
+  assert.match(u, /Us \(a person on the team\): Check the website please/)
+  assert.match(u, /time since the previous message: about 4 day/)
+  assert.match(systemPrompt(settings), /"wait_for_team"/)
 })

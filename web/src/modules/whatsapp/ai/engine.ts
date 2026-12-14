@@ -26,7 +26,7 @@ export const INTENTS = [
 ] as const
 export type Intent = (typeof INTENTS)[number]
 
-export const ACTIONS = ['reply', 'send_booking_link', 'send_program_link', 'send_link', 'laundry', 'ask_team', 'hand_off', 'stay_quiet'] as const
+export const ACTIONS = ['reply', 'send_booking_link', 'send_program_link', 'send_link', 'laundry', 'ask_team', 'wait_for_team', 'hand_off', 'stay_quiet'] as const
 export type Action = (typeof ACTIONS)[number]
 
 export const PROGRAMS = ['guest_visit', 'digital_nomad', 'volunteer', 'apprentice'] as const
@@ -85,11 +85,13 @@ export interface Conversation {
   /** Messages Claude flagged as trying to change its instructions */
   injection_strikes: number
   summary: string | null
+  /** Set when the AI held back and asked a person to answer: it stays quiet until a person has replied since */
+  waiting_since: string | null
 }
 
 export const newConversation = (phone: string): Conversation => ({
   contact_phone: phone, stage: 'new', intent: null, slots: { ...EMPTY_SLOTS }, status: 'ai', handoff_team: null,
-  handoff_reason: null, replies_day: null, replies_today: 0, injection_strikes: 0, summary: null,
+  handoff_reason: null, replies_day: null, replies_today: 0, injection_strikes: 0, summary: null, waiting_since: null,
 })
 
 /** One section of what the assistant knows (prices, rooms, food, getting here…) */
@@ -322,6 +324,7 @@ export function normaliseConversation(row: Record<string, unknown> | null | unde
     replies_today: typeof row.replies_today === 'number' ? row.replies_today : 0,
     injection_strikes: typeof row.injection_strikes === 'number' ? row.injection_strikes : 0,
     summary: typeof row.summary === 'string' ? row.summary : null,
+    waiting_since: typeof row.waiting_since === 'string' && !Number.isNaN(Date.parse(row.waiting_since)) ? row.waiting_since : null,
   }
 }
 
@@ -347,6 +350,14 @@ export interface HistoryLine {
   from: 'guest' | 'us'
   text: string
   at: string
+  /** For our own lines: the assistant, or a person on the team (inbox or phone) */
+  by?: 'ai' | 'team'
+}
+
+/** What the transcript can't show by itself */
+export interface ContextNote {
+  /** The first message we hold for this number (older chats, from before the assistant, aren't kept) */
+  records_from: string | null
 }
 
 /* ---------- What Claude must return ---------- */
@@ -590,7 +601,10 @@ ACTIONS (choose exactly one):
 - "laundry": a guest staying here asks about laundry. Put the room they named in "laundry_room" (e.g. "4", "Glass house 1", "male dorm") or null if they didn't say. Leave "reply" empty: the laundry service answers.
 - "ask_team": they asked one question the KNOWLEDGE doesn't answer (a fact about life here, a price or date you can't confirm). Set "handoff_team" and a short "handoff_reason" naming the question. In "reply", say you've passed that question to the team and they'll reply here, then keep the conversation going (for example the next question of the funnel). You keep talking with them afterwards, so use this rather than "hand_off" for a single unanswered question.
 - "hand_off": only when the whole conversation needs a person from now on: partnerships, hosting an event, a complaint or someone upset, a change to an existing booking, or they ask for a person. Set "handoff_team" (bookings: an existing booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here. After this you stop answering this person.
+- "wait_for_team": don't answer; a person on the team will. Use it when you're not confident: the message refers to something you can't see (an earlier chat from before our records start, something a person on the team said or promised, a booking or payment you don't know about), you can't tell what they mean, or a person on the team has been handling this conversation and the guest is answering them. Leave "reply" empty and put what the team needs to know in "handoff_reason". The guest sees we've read it.
 - "stay_quiet": spam, a reaction-only or "ok/thanks" message that needs no answer, or a message clearly not meant for us. Leave "reply" empty.
+
+CONTEXT AND REPETITION. Read the whole transcript before answering, and continue the conversation as it stands, even if a person on the team wrote the last messages. Never ask for something they already told us, never repeat a question or an explanation we already gave, never welcome them again if we've talked before, and never send the same link twice in a row. If they didn't answer a question, don't ask it again the same way: help with what they asked. If you'd only be repeating yourself, choose "wait_for_team".
 
 OUTPUT FIELDS:
 - "intent": what this person wants now.
@@ -621,16 +635,25 @@ export function linksText(settings: AiSettings): string {
 }
 
 /** The user turn: the state and the transcript, the newest guest message last */
-export function userPrompt(conv: Conversation, history: HistoryLine[], today: string, weekday: string): string {
+export function userPrompt(conv: Conversation, history: HistoryLine[], today: string, weekday: string, ctx: ContextNote = { records_from: null }): string {
   const s = conv.slots
+  const guestLines = history.filter(h => h.from === 'guest')
+  const prev = history.length > 1 ? history[history.length - 2] : null
+  const newest = history[history.length - 1]
+  const gapH = prev && newest ? Math.round((Date.parse(newest.at) - Date.parse(prev.at)) / 3600_000) : null
   const state = [
     `today: ${today} (${weekday}), time zone America/Costa_Rica`,
     `stage: ${conv.stage}`,
     `known: program=${s.program ?? '?'}, place=${s.place ?? '?'}, guests=${s.guests ?? '?'}, arrival=${s.arrival ?? '?'}, departure=${s.departure ?? '?'}, name=${s.name ?? '?'}`,
     `booking link already sent: ${conv.stage === 'link_sent' ? 'yes' : 'no'}`,
-  ].join('\n')
-  const lines = history.map(h => `[${h.at.slice(0, 16).replace('T', ' ')}] ${h.from === 'guest' ? 'Guest' : 'Us'}: ${h.from === 'guest' ? cleanGuestText(h.text) : cleanGuestText(h.text, 600)}`)
-  return `<state>\n${state}\n</state>\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nDecide what to do about the guest's newest message, following your rules.`
+    `our records with this number start: ${ctx.records_from ? ctx.records_from.slice(0, 10) : 'with this message'} (anything they said or we said before that is not available)`,
+    `first message we hold from them: ${guestLines.length <= 1 && !history.some(h => h.from === 'us') ? 'yes' : 'no'}`,
+    gapH !== null && gapH >= 24 ? `time since the previous message: about ${Math.round(gapH / 24)} day(s)` : '',
+    conv.summary ? `what we know so far: ${cleanGuestText(conv.summary, 300)}` : '',
+  ].filter(Boolean).join('\n')
+  const who = (h: HistoryLine) => (h.from === 'guest' ? 'Guest' : h.by === 'team' ? 'Us (a person on the team)' : 'Us (assistant)')
+  const lines = history.map(h => `[${h.at.slice(0, 16).replace('T', ' ')}] ${who(h)}: ${h.from === 'guest' ? cleanGuestText(h.text) : cleanGuestText(h.text, 600)}`)
+  return `<state>\n${state}\n</state>\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nRead the whole transcript first, then decide what to do about the guest's newest message, following your rules.`
 }
 
 /* ---------- Where the knowledge comes from ---------- */
@@ -680,9 +703,24 @@ export interface Plan {
   conversation: Conversation
   /** For whatsapp_ai_questions: what the guest asked, and whether the AI answered it */
   questions: Question[]
+  /** React to the guest's message with this emoji (👀: a person will answer) */
+  react?: string
   /** For whatsapp_ai_runs */
   log: { intent: Intent | null; action: Action | 'fallback' | 'paused' | 'capped'; flags: string[]; problems: string[] }
 }
+
+/** How alike two messages are, 0 to 1, by their words of three letters or more */
+export function similarity(a: string, b: string): number {
+  const words = (t: string) => new Set(t.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}]{3,}/gu) ?? [])
+  const x = words(a), y = words(b)
+  if (!x.size || !y.size) return 0
+  let both = 0
+  for (const w of x) if (y.has(w)) both++
+  return both / (x.size + y.size - both)
+}
+
+export const REPEAT_LIMIT = 0.7
+export const WAITING_REACTION = '👀'
 
 export const FALLBACK_REPLY = "Thanks for your message! I've passed it to the team and someone will reply here soon."
 export const INJECTION_REPLY = 'I can help with stays at Protopia, questions about life here, and laundry for guests. What would you like to know?'
@@ -724,6 +762,9 @@ export function cleanRoom(room: string | null): string | null {
  */
 export function aiMayAnswer(conv: Conversation, lastHumanReplyAt: string | null, settings: AiSettings, now: number): { ok: boolean; why?: string } {
   if (conv.status === 'handed_off') return { ok: false, why: 'handed off to the team' }
+  if (conv.waiting_since && !(lastHumanReplyAt && Date.parse(lastHumanReplyAt) >= Date.parse(conv.waiting_since))) {
+    return { ok: false, why: 'waiting for a person to answer' }
+  }
   if (lastHumanReplyAt && now - Date.parse(lastHumanReplyAt) < settings.human_pause_hours * 3600_000) return { ok: false, why: 'a person replied from the inbox' }
   return { ok: true }
 }
@@ -738,8 +779,10 @@ function countReply(conv: Conversation, today: string): Conversation {
  * Turns Claude's proposal (or null when Claude failed or returned something off the allowlist) into what really
  * happens. `lastText` is the guest's newest message.
  */
-export function decide(conv: Conversation, out: ModelOutput | null, settings: AiSettings, lastText: string, now: number): Plan {
+export function decide(conv0: Conversation, out: ModelOutput | null, settings: AiSettings, lastText: string, now: number, ourRecent: string[] = []): Plan {
   const today = new Date(now).toISOString().slice(0, 10)
+  // decide() only runs when the AI may answer, so any wait for a person is over
+  const conv: Conversation = { ...conv0, waiting_since: null }
   const flags: string[] = []
   /** What the guest asked, for the questions log; when the team gets the message, none of it counts as answered */
   const asked = (unanswered: boolean, fallback?: string): Question[] => {
@@ -772,6 +815,21 @@ export function decide(conv: Conversation, out: ModelOutput | null, settings: Ai
       conversation: countReply(next, today),
       questions: action === 'ask_team' ? asked(false, question) : asked(true, lastText),
       log: { intent: c.intent, action, flags, problems },
+    }
+  }
+
+  /** Say nothing; a person answers. The guest's message gets 👀 and the team a note. */
+  const waitForTeam = (c: Conversation, team: HandoffTeam, reason: string, problems: string[] = []): Plan => {
+    const to = teamNumbers(team, settings)
+    const next: Conversation = { ...c, stage: c.stage === 'new' ? 'exploring' : c.stage, handoff_team: team, handoff_reason: reason.slice(0, 200), waiting_since: new Date(now).toISOString() }
+    return {
+      replies: [],
+      laundry: null,
+      notify: to.length ? { to, text: handoffNote(next, team, `Needs a person: ${reason}`, lastText) } : null,
+      react: WAITING_REACTION,
+      conversation: next,
+      questions: asked(true),
+      log: { intent: c.intent, action: 'wait_for_team', flags, problems },
     }
   }
 
@@ -813,6 +871,10 @@ export function decide(conv: Conversation, out: ModelOutput | null, settings: Ai
     return handOff(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? check.text : FALLBACK_REPLY, 'hand_off', check.problems)
   }
 
+  if (out.action === 'wait_for_team') {
+    return waitForTeam(c, out.handoff_team ?? 'admin', out.handoff_reason ?? 'The AI wasn’t sure how to answer')
+  }
+
   if (out.action === 'ask_team') {
     const team: HandoffTeam = out.handoff_team ?? 'bookings'
     const check = checkReply(out.reply, settings)
@@ -822,17 +884,27 @@ export function decide(conv: Conversation, out: ModelOutput | null, settings: Ai
   const check = checkReply(out.reply, settings)
   if (!check.ok) return askTeam(c, 'bookings', `The AI's reply was held back (${check.problems.join(', ')})`, FALLBACK_REPLY, 'fallback', check.problems)
 
+  // Never say the same thing twice: a person answers instead
+  const recent = ourRecent.slice(-3)
+  if (recent.some(r => similarity(check.text, r) >= REPEAT_LIMIT)) {
+    flags.push('repeat_blocked')
+    return waitForTeam(c, 'admin', 'The AI would have repeated what we already said')
+  }
+
   let reply = check.text
   let stage: Stage = c.stage === 'new' || c.stage === 'laundry' ? 'exploring' : c.stage
+  const sentBefore = (url: string) => recent.some(r => r.includes(url))
   if (out.action === 'send_booking_link') {
-    reply = `${reply}\n\n${bookingLink(c.slots, settings)}`
+    const link = bookingLink(c.slots, settings)
+    if (!sentBefore(link)) reply = `${reply}\n\n${link}`
     stage = 'link_sent'
   } else if (out.action === 'send_link') {
     const l = settings.links.find(x => x.key === out.link)
-    if (l) reply = `${reply}\n\n${l.url}`
+    if (l && !sentBefore(l.url)) reply = `${reply}\n\n${l.url}`
   } else if (out.action === 'send_program_link') {
     const program = c.slots.program === 'apprentice' || out.intent === 'apprentice' ? 'apprentice' : c.slots.program === 'volunteer' || out.intent === 'volunteer' ? 'volunteer' : c.slots.program
-    reply = `${reply}\n\n${programLink(program, settings)}`
+    const link = programLink(program, settings)
+    if (!sentBefore(link)) reply = `${reply}\n\n${link}`
     stage = 'link_sent'
   } else if (stage !== 'link_sent' && (out.intent === 'booking' || c.slots.program || c.slots.arrival)) {
     stage = missingForBooking(c.slots).length === 0 ? 'ready' : 'qualifying'

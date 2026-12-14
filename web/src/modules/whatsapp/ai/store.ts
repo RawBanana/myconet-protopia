@@ -160,7 +160,7 @@ export async function setConversationStatus(db: SupabaseClient, phone: string, t
   const { data: existing } = await db.from('whatsapp_ai_conversations').select('contact_phone, stage').in('contact_phone', [digits, `+${digits}`]).limit(1).maybeSingle()
   const key = (existing?.contact_phone as string | undefined) ?? digits
   const row = to === 'ai'
-    ? { contact_phone: key, status: 'ai', stage: existing?.stage === 'handed_off' || !existing ? 'exploring' : existing.stage, handoff_team: null, handoff_reason: null, replies_today: 0, injection_strikes: 0 }
+    ? { contact_phone: key, status: 'ai', stage: existing?.stage === 'handed_off' || !existing ? 'exploring' : existing.stage, handoff_team: null, handoff_reason: null, replies_today: 0, injection_strikes: 0, waiting_since: null }
     : { contact_phone: key, status: 'handed_off', stage: 'handed_off', handoff_team: 'admin', handoff_reason: 'Stopped by an admin' }
   const { error } = await db.from('whatsapp_ai_conversations').upsert({ ...row, updated_at: new Date().toISOString(), updated_by: by })
   if (error) throw new Error(aiStoreError(error))

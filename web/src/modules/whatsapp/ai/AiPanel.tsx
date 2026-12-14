@@ -22,7 +22,7 @@ export const TEAM_LABEL: Record<HandoffTeam, string> = {
 export const PLACE_LABEL: Record<Place, string> = { cabin: 'Cabin', private_room: 'Private room', dorm: 'Dorm bed', any: 'No preference' }
 export const ACTION_LABEL: Record<string, string> = {
   reply: 'Replied', send_booking_link: 'Sent the booking link', send_program_link: 'Sent the application link', laundry: 'Passed to laundry',
-  ask_team: 'Asked the team one question', send_link: 'Sent an approved link', hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, told the team', capped: 'Daily limit, handed off',
+  ask_team: 'Asked the team one question', send_link: 'Sent an approved link', wait_for_team: 'Waited for a person (👀)', hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, told the team', capped: 'Daily limit, handed off',
   paused: 'Quiet (the team has it)', error: 'Couldn’t reach Claude',
 }
 
@@ -97,6 +97,8 @@ function ThisConversation({ phone, name }: { phone: string; name: string | null 
         <>
           {conv.status === 'handed_off' ? (
             <p style={p}><b style={{ color: '#b45309' }}>The team has this one.</b> {conv.handoff_reason ?? ''}{conv.handoff_team ? ` (${TEAM_LABEL[conv.handoff_team].split(' (')[0].toLowerCase()})` : ''}. The AI stays quiet for this number until you hand it back.</p>
+          ) : conv.waiting_since ? (
+            <p style={p}><b style={{ color: '#b45309' }}>Waiting for you.</b> {conv.handoff_reason ?? ''} The AI stays quiet until someone replies to them (from here or the phone), then picks up again.</p>
           ) : (
             <p style={p}><b style={{ color: '#15803d' }}>The AI is answering.</b> {conv.intent ? `${INTENT_LABEL[conv.intent]}.` : ''} When you reply from here yourself, it pauses for this number.</p>
           )}
