@@ -15,7 +15,7 @@ import { CalendarPicker } from './CalendarPicker'
 import { NAME_TAG, NameTag } from './NameTag'
 import { PrioritySlider, PRIORITIES, type Priority } from './Priority'
 import type { Deliverable, SubscriberProfile } from './types'
-import { PersonPicker, PersonAvatar } from './PersonPicker'
+import { PersonPicker, PersonAvatar, PeoplePicker, PeopleRead } from './PersonPicker'
 import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
 import { fmtDate } from '@/core/lib/format'
 
@@ -116,13 +116,15 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   const [status, setStatus] = useState(task.status ?? 'backlog')
   const [assignee, setAssignee] = useState(task.assignee_id ?? (task.assignee_name ? NAME_TAG : ''))
   const [assigneeName, setAssigneeName] = useState(task.assignee_name ?? '')
+  // Everyone else on it (board review, 15 Dec)
+  const [others, setOthers] = useState<string[]>(task.people ?? [])
   const [priority, setPriority] = useState<Priority>((task.priority as Priority) ?? 'none')
   const [notes, setNotes] = useState(task.notes ?? '')
   const [tags, setTags] = useState<string[]>(task.tags ?? [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [subs, setSubs] = useState<SubscriberProfile[]>([])
-  const mine = task.assignee_id === userId && !!userId
+  const mine = !!userId && (task.assignee_id === userId || !!task.people?.includes(userId))
   const subscribed = subs.some(s => s.user_id === userId)
 
   // The agent knows which task is open ("give this to Sonia")
@@ -208,6 +210,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       priority,
       // Only when this window knows the task's tags (a list that didn't load them must never clear them)
       ...(task.tags != null || tags.length ? { tags } : {}),
+      // Same for the people on it
+      ...(task.people != null || others.length ? { people: others.filter(x => x !== assignee) } : {}),
       // Saving a draft (e.g. from a meeting) confirms it
       needs_review: false,
     }
@@ -256,7 +260,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
     }
     const { data: sub, error: e3 } = await supabase.from('deliverables').insert({
       project_id: parent, title: name.slice(0, 300), circle: parentCircle, team_id: parentTeam, status: 'backlog', progress: 0,
-    }).select('id, title, project_id, circle, team_id, status, progress, due_date, due_time, assignee_id, assignee_name, priority, notes, needs_review, source, created_by, created_at, tags').single()
+    }).select('id, title, project_id, circle, team_id, status, progress, due_date, due_time, assignee_id, assignee_name, people, priority, notes, needs_review, source, created_by, created_at, tags').single()
     setAdding(false)
     if (e3 || !sub) { setSubError(e3?.message ?? 'The subtask didn’t save.'); return }
     emitTaskChange({ kind: 'saved', task: sub as Deliverable })
@@ -349,6 +353,15 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           {canManage && assignee === NAME_TAG && (
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: -8, marginBottom: 16 }}>
               Just a name on the task: no account or invite is made. Once they join, pick their account instead.
+            </div>
+          )}
+
+          {userId && (canManage || (task.people?.length ?? 0) > 0) && (
+            <div style={{ marginBottom: 16 }}>
+              <label style={labelStyle} htmlFor={canManage ? 'task-people' : undefined}>Also on it</label>
+              {canManage
+                ? <PeoplePicker id="task-people" value={others} onChange={setOthers} people={people} userId={userId} exclude={assignee} />
+                : <PeopleRead ids={task.people ?? []} people={people} />}
             </div>
           )}
 

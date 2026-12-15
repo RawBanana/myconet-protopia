@@ -285,7 +285,10 @@ export default function OpsClient({
   )
 
   const myAssignedProjectIds = new Set(
-    userId ? boardTasks.filter(d => d.assignee_id === userId && d.project_id).map(d => d.project_id as string) : []
+    userId ? [
+      ...boardTasks.filter(d => (d.assignee_id === userId || d.people?.includes(userId)) && d.project_id).map(d => d.project_id as string),
+      ...boardProjects.filter(p => p.people?.includes(userId)).map(p => p.id),
+    ] : []
   )
   const mySubscribedProjectIds = new Set(
     userId ? Object.entries(projectSubscribers).filter(([, subs]) => subs.some(s => s.user_id === userId)).map(([id]) => id) : []
@@ -306,7 +309,7 @@ export default function OpsClient({
   const dueProjectIds = new Set(dueEnd ? boardTasks.filter(d => d.project_id && d.status !== 'done' && dueInRange(d.due_date, d.due_time)).map(d => d.project_id as string) : [])
 
   // A task card (project) counts for a person when they lead it or one of its subtasks is theirs
-  const personProjectIds = new Set(person ? boardTasks.filter(d => d.project_id && d.assignee_id === person).map(d => d.project_id as string) : [])
+  const personProjectIds = new Set(person ? boardTasks.filter(d => d.project_id && (d.assignee_id === person || d.people?.includes(person))).map(d => d.project_id as string) : [])
 
   // Tags in use on the board, to filter by and to pick from in the task window
   const tagOptions = tagSuggestions([...boardProjects, ...boardTasks])
@@ -326,7 +329,7 @@ export default function OpsClient({
     if (view === 'tasks' || p.is_chores) return false
     if (!hasTag(p.tags)) return false
     if (!matches(p.title, p.description, subtaskText.get(p.id))) return false
-    if (person && p.lead_user_id !== person && !personProjectIds.has(p.id)) return false
+    if (person && p.lead_user_id !== person && !p.people?.includes(person) && !personProjectIds.has(p.id)) return false
     if (overdueOnly && !overdueProjectIds.has(p.id)) return false
     if (dueEnd && !dueProjectIds.has(p.id) && !dueInRange(p.deadline)) return false
     if (selectedCircles.length && !(p.circle && selectedCircles.includes(p.circle))) return false
@@ -356,12 +359,12 @@ export default function OpsClient({
     const circle = t.circle ?? p?.circle ?? null
     if (overdueOnly && !isTaskOverdue(t.due_date, t.due_time, t.status)) return false
     if (dueEnd && !dueInRange(t.due_date, t.due_time)) return false
-    if (person && t.assignee_id !== person) return false
+    if (person && t.assignee_id !== person && !t.people?.includes(person)) return false
     if (selectedCircles.length && !(circle && selectedCircles.includes(circle))) return false
     // A subtask counts for the subcircle it's given to, or its task's
     if (selectedTeam && (t.team_id ?? p?.team_id ?? null) !== selectedTeam) return false
     if (myRole === 'lead') return userRole === 'admin' || (!!circle && leadCircles.includes(circle)) || (!!p && (p.lead_user_id === userId || p.created_by === userId))
-    if (myRole === 'member') return t.assignee_id === userId
+    if (myRole === 'member') return t.assignee_id === userId || (!!userId && !!t.people?.includes(userId))
     if (myRole === 'subscriber') return !!p && mySubscribedProjectIds.has(p.id)
     return true
   })
@@ -582,7 +585,12 @@ export default function OpsClient({
                       seen.add(k); people.push({ id, name })
                     }
                     if (leadName) add(leadId, leadName)
-                    for (const d of boardTasks) if (d.project_id === p.id) add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
+                    const nameOf = (id: string) => userProfiles[id]?.first_name ?? userProfiles[id]?.username ?? null
+                    for (const id of p.people ?? []) add(id, nameOf(id))
+                    for (const d of boardTasks) if (d.project_id === p.id) {
+                      add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
+                      for (const id of d.people ?? []) add(id, nameOf(id))
+                    }
                     return pickable(p.id, (
                       <V4ProjectCard
                         key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}

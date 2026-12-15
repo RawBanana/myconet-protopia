@@ -107,3 +107,38 @@ export function PersonPicker({ id, value, onChange, people, userId, allowNameTag
     </div>
   )
 }
+
+/**
+ * Everyone else on a task or subtask besides its lead / the person it's assigned to (Protopia's board review, 15 Dec:
+ * "How do you add someone else? You can't"). Chips with a ✕, and a picker to add one more. `exclude` is the lead or the
+ * person it's assigned to, who isn't offered twice.
+ */
+export function PeoplePicker({ id, value, onChange, people, userId, exclude }: {
+  id?: string
+  value: string[]
+  onChange: (v: string[]) => void
+  people: TaskPerson[]
+  userId: string | null
+  exclude?: string | null
+}) {
+  const chosen = value.map(v => people.find(p => p.id === v) ?? { id: v, name: 'Someone', username: null })
+  const left = people.filter(p => p.id !== exclude && !value.includes(p.id))
+  return (
+    <div className="pp-many">
+      {chosen.map(p => (
+        <span key={p.id} className="pp-chip">
+          <PersonAvatar name={p.name} src={p.avatar_url} size={20} />{p.name}
+          <button type="button" aria-label={`Take ${p.name} off`} onClick={() => onChange(value.filter(v => v !== p.id))}><Icon name="x" size={12} /></button>
+        </span>
+      ))}
+      <PersonPicker id={id} value="" onChange={v => { if (v && !value.includes(v)) onChange([...value, v]) }} people={left} userId={userId} allowNameTag={false} emptyLabel="Add someone" />
+    </div>
+  )
+}
+
+/** The read-only list of people on it */
+export function PeopleRead({ ids, people }: { ids: string[]; people: TaskPerson[] }) {
+  const named = ids.map(v => people.find(p => p.id === v)).filter((p): p is TaskPerson => !!p)
+  if (!named.length) return <div className="pm-read" style={{ color: 'var(--ink-4)' }}>Nobody else</div>
+  return <div className="pp-many">{named.map(p => <span key={p.id} className="pp-chip"><PersonAvatar name={p.name} src={p.avatar_url} size={20} />{p.name}</span>)}</div>
+}
