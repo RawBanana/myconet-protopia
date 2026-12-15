@@ -15,7 +15,7 @@ const open: OpenAsks = {
   ],
   questions: [{ key: 'Q1', ask_id: 'ask-2', text: 'Are the beds ready for the 3 people arriving tomorrow?' }],
 }
-const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null, ...o })
+const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, wants_list: false, task_updates: [], answers: [], new_tasks: [], unclear: null, ...o })
 
 test('schema uses anyOf for nullable fields (Claude rejects type arrays)', () => {
   assert.ok(!JSON.stringify(OUTPUT_SCHEMA).includes('"type":["'))
@@ -115,4 +115,40 @@ test('openAsksFrom numbers tasks and questions as sent', () => {
 test('confirm mode says the team will update the board', () => {
   const d = decide(open, out({ task_updates: [{ key: '1', status: 'done', due_date: null, progress: null, note: null }] }), TODAY, 'confirm')
   assert.match(d.reply, /^Noted\. The team will update the board:/)
+})
+
+test('"what is outstanding?" sends their open list, after this message’s changes', () => {
+  const d = decide(open, out({ wants_list: true, task_updates: [{ key: '1', status: 'done', due_date: null, progress: null, note: null }] }), TODAY)
+  assert.match(d.reply, /Updated on the board:/)
+  assert.match(d.reply, /Your open tasks:\n2\. Order cement \(To do\)\n3\. Clean the dorm \(To do\)/)
+  assert.ok(!/1\. Fix the water pump/.test(d.reply))
+  assert.equal(d.needs_team, false)
+  const only = decide(open, out({ wants_list: true }), TODAY)
+  assert.match(only.reply, /^Your open tasks:\n1\. Fix the water pump \(In progress, due Thu 17 Dec\)/)
+  assert.ok(!/passed this on/.test(only.reply))
+  const es = decide({ ...open, language: 'es' }, out({ wants_list: true }), TODAY)
+  assert.match(es.reply, /^Tus tareas abiertas:\n1\. Fix the water pump \(En curso, para el jue 17 dic\)/)
+})
+
+test('a long list is cut at five, and an empty one says so', () => {
+  const many: OpenAsks = { ...open, tasks: Array.from({ length: 8 }, (_, i) => ({ key: String(i + 1), id: `t${i}`, title: `Task ${i + 1}`, status: 'backlog', due_date: null })) }
+  const d = decide(many, out({ wants_list: true }), TODAY)
+  assert.match(d.reply, /5\. Task 5/)
+  assert.ok(!/6\. Task 6/.test(d.reply))
+  assert.match(d.reply, /and 3 more on the board/)
+  const none = decide({ ...open, tasks: [], questions: [] }, out({ wants_list: true }), TODAY)
+  assert.match(none.reply, /no open tasks/)
+})
+
+test('someone with no open tasks can still ask, and add their first task', () => {
+  const o = openAsksFrom({ person: 'Sonia', language: 'en', tasks_ask_id: 'a', tasks: [], questions: [] })
+  assert.ok(o)
+  const d = decide(o!, out({ new_tasks: [{ title: 'Buy nails', due_date: null }] }), TODAY)
+  assert.deepEqual(d.new_tasks, [{ title: 'Buy nails', due_date: null }])
+})
+
+test('an answer without wants_list (older shape) still parses', () => {
+  const p = parseOutput({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null })
+  assert.equal(p?.wants_list, false)
+  assert.equal(parseOutput({ injection_suspected: false, wants_list: true, task_updates: [], answers: [], new_tasks: [], unclear: null })?.wants_list, true)
 })

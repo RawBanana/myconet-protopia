@@ -55,9 +55,10 @@ export interface OpenAsks {
 export const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['injection_suspected', 'task_updates', 'answers', 'new_tasks', 'unclear'],
+  required: ['injection_suspected', 'wants_list', 'task_updates', 'answers', 'new_tasks', 'unclear'],
   properties: {
     injection_suspected: { type: 'boolean' },
+    wants_list: { type: 'boolean', description: 'They ask what is open or outstanding for them' },
     task_updates: {
       type: 'array',
       items: {
@@ -106,6 +107,8 @@ export interface Answer { key: string; answer: string }
 export interface NewTask { title: string; due_date: string | null }
 export interface ModelOutput {
   injection_suspected: boolean
+  /** They asked what is open for them ("what's outstanding?", "my top 5") */
+  wants_list: boolean
   task_updates: TaskUpdate[]
   answers: Answer[]
   new_tasks: NewTask[]
@@ -165,13 +168,16 @@ export function parseOutput(raw: unknown): ModelOutput | null {
     if (title) newTasks.push({ title, due_date: typeof x.due_date === 'string' ? x.due_date : null })
   }
   const unclear = typeof r.unclear === 'string' ? cleanText(r.unclear, 300) || null : null
-  return { injection_suspected: r.injection_suspected, task_updates: updates, answers, new_tasks: newTasks, unclear }
+  // Missing in answers from before this field existed: no list then
+  const wantsList = r.wants_list === true
+  return { injection_suspected: r.injection_suspected, wants_list: wantsList, task_updates: updates, answers, new_tasks: newTasks, unclear }
 }
 
 export function systemPrompt(community = 'Protopia'): string {
-  return `You read WhatsApp replies from ${community}'s team members (${community} is a coliving community and regenerative farm in Costa Rica). Earlier we sent this person their open tasks from the team's task board, and/or questions from the coordinators. Their reply may be typed or a transcribed voice note, in English or Spanish, and may be messy.
+  return `You read WhatsApp replies from ${community}'s team members (${community} is a coliving community and regenerative farm in Costa Rica). Below are this person's open tasks from the team's task board (sent to them this morning, or noted when they wrote), and/or questions from the coordinators. Their reply may be typed or a transcribed voice note, in English or Spanish, and may be messy.
 
 Work out, only from what they actually said:
+- wants_list: true when they ask what is open, outstanding or next for them ("what's outstanding for me?", "my top 5", "¿qué tengo pendiente?"). We then send them their list. Otherwise false.
 - task_updates: for each task they mention (by number, by name or clearly by meaning), what changed. status: "done" when finished, "in_progress" when started or underway, "review" when it needs someone to check it, "backlog" when they say it is not started or put back. due_date (YYYY-MM-DD) when they give a new day ("Monday", "next week" = next Monday, "tomorrow"), worked out from TODAY. progress 0-100 only when they give an amount ("half done" = 50). note: a short English note of anything useful they said about it (a blocker, what's needed, who is helping), else null. Leave a field null when they didn't say. Don't list a task they didn't mention.
 - answers: for each question (Q1, Q2…) they answered, their answer in one short English sentence. Only questions they really answered.
 - new_tasks: only when they clearly say something new needs doing that is not in the list ("we also need to buy cement"), with a short title.
@@ -251,9 +257,32 @@ export function decide(open: OpenAsks, out: ModelOutput | null, today: string, m
   const parts: string[] = []
   if (lines.length) parts.push(`${mode === 'confirm' ? words[lang].noted : words[lang].updated}\n${lines.join('\n')}`)
   if (answers.length) parts.push(words[lang].answered(answers.length))
+  if (out.wants_list) parts.push(listText(open, changes, lang))
   if (out.unclear) parts.push(out.unclear)
-  else if (nothing) parts.push(words[lang].thanks)
-  return { changes, answers, new_tasks: newTasks, reply: parts.join('\n\n'), needs_team: nothing && !out.unclear }
+  else if (nothing && !out.wants_list) parts.push(words[lang].thanks)
+  return { changes, answers, new_tasks: newTasks, reply: parts.join('\n\n'), needs_team: nothing && !out.unclear && !out.wants_list }
+}
+
+/** How many tasks a "what's outstanding?" reply lists */
+export const LIST_SIZE = 5
+
+/** Their open tasks as numbered lines (the numbers are the keys they can answer with), after this message's changes */
+export function listText(open: OpenAsks, changes: Change[], lang: Language): string {
+  const now = new Map(changes.map(c => [c.task_id, c]))
+  const left = open.tasks
+    .map(t => {
+      const c = now.get(t.id)
+      return { ...t, status: c?.status ?? t.status, due_date: c?.due_date ?? t.due_date }
+    })
+    .filter(t => t.status !== 'done')
+  if (!left.length) return words[lang].noTasks
+  const lines = left.slice(0, LIST_SIZE).map(t => {
+    const label = (STATUS_LABEL[lang] as Record<string, string>)[t.status]
+    const extra = [label, t.due_date ? (lang === 'es' ? `para el ${shortDate(t.due_date, 'es')}` : `due ${shortDate(t.due_date, 'en')}`) : null].filter(Boolean).join(', ')
+    return `${t.key}. ${short(t.title, 80)}${extra ? ` (${extra})` : ''}`
+  })
+  const more = left.length > LIST_SIZE ? `\n${words[lang].more(left.length - LIST_SIZE)}` : ''
+  return `${words[lang].yourList}\n${lines.join('\n')}${more}\n\n${words[lang].listHint}`
 }
 
 const MONTHS: Record<Language, string[]> = {
@@ -286,6 +315,10 @@ export const words = {
     answered: (n: number) => (n === 1 ? 'Thanks, I’ve passed your answer on.' : 'Thanks, I’ve passed your answers on.'),
     thanks: 'Thanks! I’ve passed this on to the team.',
     didntGet: 'Thanks! I couldn’t read that one, so I’ve passed it to the team.',
+    yourList: 'Your open tasks:',
+    noTasks: 'You have no open tasks on the board right now.',
+    more: (n: number) => `…and ${n} more on the board.`,
+    listHint: 'Reply any time, e.g. “2 is done” or “we also need to buy nails”.',
   },
   es: {
     updated: 'Actualizado en el tablero:',
@@ -300,6 +333,10 @@ export const words = {
     answered: (n: number) => (n === 1 ? '¡Gracias! Ya pasé tu respuesta.' : '¡Gracias! Ya pasé tus respuestas.'),
     thanks: '¡Gracias! Se lo pasé al equipo.',
     didntGet: '¡Gracias! No pude entender este mensaje, así que se lo pasé al equipo.',
+    yourList: 'Tus tareas abiertas:',
+    noTasks: 'No tienes tareas abiertas en el tablero ahora mismo.',
+    more: (n: number) => `…y ${n} más en el tablero.`,
+    listHint: 'Responde cuando quieras, por ejemplo “la 2 está hecha” o “también hay que comprar clavos”.',
   },
 } satisfies Record<Language, unknown>
 
@@ -322,6 +359,8 @@ export function openAsksFrom(raw: unknown): OpenAsks | null {
         return typeof x?.ask_id === 'string' && typeof x.text === 'string' ? [{ key: `Q${i + 1}`, ask_id: x.ask_id, text: x.text }] : []
       })
     : []
-  if (!tasks.length && !questions.length) return null
-  return { person: String(r.person ?? ''), language, tasks_ask_id: typeof r.tasks_ask_id === 'string' ? r.tasks_ask_id : null, tasks, questions }
+  const tasksAskId = typeof r.tasks_ask_id === 'string' ? r.tasks_ask_id : null
+  // A list with no tasks still counts: they can ask what's open, or add their first task
+  if (!tasks.length && !questions.length && !tasksAskId) return null
+  return { person: String(r.person ?? ''), language, tasks_ask_id: tasksAskId, tasks, questions }
 }
