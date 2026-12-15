@@ -21,3 +21,6 @@
 - 21:07 UTC, Roux: "turn everything on". `daily_on` and `auto_asks_on` set to true on live. First morning lists Wed 16 Dec 8:45
   Costa Rica (Alban; Marcos has no tasks yet). Outside the 24-hour window they go as template `protopia_team_checkin`,
   which fails until Meta approves it. Replies update the board only once the Lovable team step is published.
+- 21:13 UTC: Lovable site published with Roux's OK (commit 518ec039: team reply step + an untested laundry staff
+  notification from the AI thread, reviewed by reading; Lovable credits ran out so its tests didn't run). Team numbers now
+  skip the booking AI. Check after: no queued or failed messages in the last 6 hours; last inbound 21:00 UTC.
