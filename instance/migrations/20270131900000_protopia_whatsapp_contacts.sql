@@ -1,4 +1,4 @@
--- Protopia: everyone who messages the WhatsApp number is saved as a contact, with labels (lists). Not applied yet.
+-- Protopia: everyone who messages the WhatsApp number is saved as a contact, with labels (lists). Applied 15 Dec 2026 (Roux's OK).
 --
 -- One row per phone number (digits only, as WhatsApp gives it: 447432648873). A new message adds the contact or
 -- updates its last-seen time and count; the name WhatsApp sends fills the name until an admin types one. Labels are

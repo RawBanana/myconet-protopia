@@ -19,7 +19,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   chat: the team's name for them, labels (toggle, or type a new one), a note, and any portal stay application with the
   same phone number (`stay_contacts.phone`) linked to its stay page. The AI adds Stay / Volunteer / Apprentice / Event /
   Partnership / Guest from what the person asked about (a trigger on `whatsapp_ai_conversations.intent`), never removes
-  one. Migration `instance/migrations/20270131900000_protopia_whatsapp_contacts.sql` (not applied yet).
+  one. Migration `instance/migrations/20270131900000_protopia_whatsapp_contacts.sql` (applied 15 Dec 2026).
 - Also: the AI try box calls the site at protopiacommunity.com (the Lovable URL now redirects there).
 - Why only here: the WhatsApp module is Protopia's for now.
 - Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/{contacts.ts,ContactCard.tsx,WhatsAppInbox.tsx}`,
