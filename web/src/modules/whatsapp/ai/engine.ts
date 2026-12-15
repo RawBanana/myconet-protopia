@@ -807,7 +807,7 @@ export function cleanRoom(room: string | null): string | null {
 
 /**
  * Whether the AI may answer this number at all. Not when it's handed off (until an admin hands it back), or while it
- * waits for a person (👀). After a person on the team replied (inbox or phone), the AI stays quiet for
+ * waits for a person (the eyes reaction). After a person on the team replied (inbox or phone), the AI stays quiet for
  * `human_pause_hours`, with one exception: when the guest wrote after that reply (`messageAt`) and nobody on the team
  * has answered within `human_step_in_minutes`, the AI steps back in. Before then it answers `retry_at`, when the site
  * should look at this message again.
