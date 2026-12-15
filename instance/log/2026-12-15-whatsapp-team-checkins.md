@@ -30,3 +30,10 @@
 - 21:20 UTC, Roux chose "auto-add members with a phone": only 4 members (role above joining) have a phone on file via
   stay_contacts. Added Jimena (es) and Sonia (en), morning lists off. Skipped "Blahby Blahby" (an admin test profile on
   Roux's own number) so Roux's tests of the booking AI keep working. Alban was already on.
+
+## Later, 15 Dec (evening)
+- Website (Lovable) team step: the 21:13 and 21:47 UTC publishes shipped the previous build; republished, live from 21:29 and 22:00. Gotcha: publish a few minutes after a Lovable commit, then verify with a real message.
+- Engine: "what's outstanding for me?" returns the open list; a team member with no open tasks can add one; replies read the recent chat and can answer questions about our messages; task details go to the task's notes in full. Lovable commits 30899f7a, 487b3710, 3bc92f23.
+- Migration 20270206900000_protopia_whatsapp_team_history.sql APPLIED ~22:14 UTC (Roux's OK): whatsapp_team_open_asks returns 'history' (last 12 messages, 24h); beds question starts "From the bookings calendar:".
+- Verified live on Roux's number (added to the team list for the tests, removed after): list reply 22:02, "where did you get the info from" answered 22:22.
+- Open: the beds question to Sonia failed: template protopia_team_checkin isn't approved by Meta yet. Two bookings for Ava Wolfe on 16 Dec (beds 1 and 3): probably a duplicate, for Roux to check.
