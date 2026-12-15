@@ -1,4 +1,4 @@
--- Protopia: automatic WhatsApp questions to circle leads, starting with tomorrow's arrivals. NOT APPLIED yet.
+-- Protopia: automatic WhatsApp questions to circle leads, starting with tomorrow's arrivals. Applied 15 Dec 2026 (Roux's OK).
 --
 -- Roux (15 Dec 2026): the portal should notice things ("someone new arrives tomorrow") and ask the right lead on
 -- WhatsApp; their answer is recorded like any team question (Admin › WhatsApp › Team).
