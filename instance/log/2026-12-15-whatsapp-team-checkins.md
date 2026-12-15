@@ -3,7 +3,12 @@
 - Built on branch `roux/team-checkins` (stacked on `roux/whatsapp-ai`): Admin › WhatsApp › Team, the reply reader
   `web/src/modules/whatsapp/team/engine.ts` (+ tests) and migration
   `instance/migrations/20270201900000_protopia_whatsapp_team.sql`.
-- Migration **not applied**: waits for Roux's OK. Tested on a scratch Postgres 16 with stubs (sweep sends once a day,
+- Migration **applied to live 15 Dec 2026 ~20:55 UTC** with Roux's OK (Supabase SQL editor), after a dry run that
+  rolled itself back. Verified: tables made, cron job `protopia-whatsapp-team-daily` scheduled. Morning lists are OFF
+  (`whatsapp_team_settings.daily_on = false`) until the template is approved and the website step is live. Note: live
+  WhatsApp test mode is OFF, so once lists are on they go to real numbers.
+- Team list: Alban (en, 8:45 Mon–Fri, top 5). Marcos has no portal account and no name-tag tasks yet, so not added.
+- Earlier: tested on a scratch Postgres 16 with stubs (sweep sends once a day,
   template outside the 24-hour window, test mode respected, apply/undo, members can't read or call it).
 - Adds pg_cron job `protopia-whatsapp-team-daily` (every 5 minutes; does nothing while morning lists are off).
 - Needs, outside the repo: an approved WhatsApp template `protopia_team_checkin` (en + es, {{1}} name, {{2}} text), and

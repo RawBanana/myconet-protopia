@@ -21,7 +21,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   sent) and `public.whatsapp_team_apply()` changes status, due date, progress and notes, adds new tasks as drafts, and
   records answers. Every change is logged with Undo (or Apply/Dismiss in "suggest only" mode). The website sends the
   queued messages and routes team numbers' replies. Migration `instance/migrations/20270201900000_protopia_whatsapp_team.sql`
-  (not applied yet).
+  (applied 15 Dec 2026, Roux's OK).
 - Why only here: the WhatsApp module is Protopia's for now.
 
 ## 2026-12-15 — WhatsApp contacts with labels, linked to portal applications (Claude, for Roux)

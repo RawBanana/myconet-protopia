@@ -1,4 +1,4 @@
--- Protopia: team check-ins on WhatsApp (Admin › WhatsApp › Team). NOT APPLIED: needs Roux's OK.
+-- Protopia: team check-ins on WhatsApp (Admin › WhatsApp › Team). Applied 15 Dec 2026 (Roux's OK).
 --
 -- The community's WhatsApp number messages team members and updates the portal from their answers:
 --   - Each morning, a person who has it turned on gets their top open tasks from the Operations board (tasks assigned
