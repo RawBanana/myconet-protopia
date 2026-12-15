@@ -97,7 +97,7 @@ export default function OpsClient({
   const at = {
     tab: sp.get('tab'), circle: sp.get('circle'), view: sp.get('view'), team: sp.get('team'), due: sp.get('due'),
     who: sp.get('who'), role: sp.get('role'), late: sp.get('late') === '1', drafts: sp.get('drafts') === '1',
-    focus: sp.get('focus') === '1', tag: sp.get('tag'),
+    focus: sp.get('focus') === '1', tag: sp.get('tag'), hideDone: sp.get('done') === '0', q: sp.get('q'),
   }
   const [activeTab, setActiveTab] = useState<OpsTab>(() => (['board', 'tasks', 'updates', 'circles'] as const).find(t => t === at.tab) ?? initialTab)
   // Phones opening on the List (design review) waits on Oscar (handoff note, 2026-11-22); the board stays the default.
@@ -147,6 +147,10 @@ export default function OpsClient({
   // One tag at a time ('' is every task), ?tag=
   const [tagFilter, setTagFilter] = useState(at.tag ?? '')
   const [draftsOnly, setDraftsOnly] = useState(at.drafts)
+  // Protopia's board review, 15 Dec: "we should have a hide done tab" and "you can't search on this". Hide done drops the
+  // Done column (?done=0); the search box matches a card's name, description or notes, and a task's subtasks (?q=)
+  const [hideDone, setHideDone] = useState(at.hideDone)
+  const [search, setSearch] = useState(at.q ?? '')
   // The tab and filters live in the address too (Oscar: "when a user filters something on operations, and then clicks into
   // a task where a new page opens, if the user presses back, … load the page the same way it was"), as ?circle= and ?view=
   // already did. replaceState: no new history entry per change, so Back still leaves the board.
@@ -162,10 +166,12 @@ export default function OpsClient({
     put('drafts', draftsOnly ? '1' : null)
     put('focus', focus ? '1' : null)
     put('tag', tagFilter || null)
+    put('done', hideDone ? '0' : null)
+    put('q', search.trim() || null)
     if (url.toString() !== window.location.href) window.history.replaceState(window.history.state, '', url.toString())
     // … and the way back to the board from a task's page keeps them (the top bar's arrow, "← Operations")
     rememberSectionUrl()
-  }, [activeTab, selectedTeam, dueWithin, person, myRole, overdueOnly, draftsOnly, selectedCircles, view, focus, tagFilter])
+  }, [activeTab, selectedTeam, dueWithin, person, myRole, overdueOnly, draftsOnly, selectedCircles, view, focus, tagFilter, hideDone, search])
   const [boardTasks, setBoardTasks] = useState<Deliverable[]>(initialDeliverables)
   // Fresh rows from the server (router.refresh() after a save anywhere on the page) replace the board's copy, so a card
   // moves even when the change was made outside the board: the Drafts panel's task window, the List, another tab
@@ -288,10 +294,20 @@ export default function OpsClient({
   const tagOptions = tagSuggestions([...boardProjects, ...boardTasks])
   const usedTags = tagOptions.filter(t => [...boardProjects, ...boardTasks].some(r => r.tags?.some(x => x.toLowerCase() === t.toLowerCase())))
   const hasTag = (tags: string[] | null | undefined) => !tagFilter || !!tags?.some(x => x.toLowerCase() === tagFilter.toLowerCase())
+  // Every word typed must appear somewhere in the card (any order, any case)
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const matches = (...texts: (string | null | undefined)[]) => {
+    if (!words.length) return true
+    const hay = texts.filter(Boolean).join(' ').toLowerCase()
+    return words.every(w => hay.includes(w))
+  }
+  const subtaskText = new Map<string, string>()
+  if (words.length) for (const d of boardTasks) if (d.project_id) subtaskText.set(d.project_id, `${subtaskText.get(d.project_id) ?? ''} ${d.title} ${d.notes ?? ''}`)
 
   const filteredProjects = boardProjects.filter(p => {
     if (view === 'tasks' || p.is_chores) return false
     if (!hasTag(p.tags)) return false
+    if (!matches(p.title, p.description, subtaskText.get(p.id))) return false
     if (person && p.lead_user_id !== person && !personProjectIds.has(p.id)) return false
     if (overdueOnly && !overdueProjectIds.has(p.id)) return false
     if (dueEnd && !dueProjectIds.has(p.id) && !dueInRange(p.deadline)) return false
@@ -318,6 +334,7 @@ export default function OpsClient({
     if (t.project_id && view === 'projects') return false
     if (!hasTag(t.tags)) return false
     const p = t.project_id ? projectsById.get(t.project_id) : null
+    if (!matches(t.title, t.notes, p?.title)) return false
     const circle = t.circle ?? p?.circle ?? null
     if (overdueOnly && !isTaskOverdue(t.due_date, t.due_time, t.status)) return false
     if (dueEnd && !dueInRange(t.due_date, t.due_time)) return false
@@ -333,6 +350,7 @@ export default function OpsClient({
   // Tasks have no Ideas or Paused column
   const columns = (view === 'tasks' ? BOARD_COLUMNS.filter(c => c.key !== 'paused') : BOARD_COLUMNS)
     .filter(c => !focus || FOCUS_COLUMNS.includes(c.key))
+    .filter(c => !hideDone || c.key !== 'done')
 
   const grouped = Object.fromEntries(
     BOARD_COLUMNS.map(col => [col.key, filteredProjects.filter(p => p.status === col.key)])
@@ -365,6 +383,16 @@ export default function OpsClient({
             <button type="button" aria-pressed={activeTab === 'circles'} className={activeTab === 'circles' ? 'on' : ''} onClick={() => setActiveTab('circles')}><Icon name="circles" size={16} />Circles</button>
           </span>
           <span className="ops4-spacer" />
+          {activeTab === 'board' && (
+            <input type="search" className="v4-input ops5-search" value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Search tasks" aria-label="Search tasks" />
+          )}
+          {activeTab === 'board' && (
+            <button type="button" className={`ops5-need ops5-focus${hideDone ? ' on' : ''}`} aria-pressed={hideDone} onClick={() => setHideDone(v => !v)}
+              title="Hide the Done column">
+              <Icon name="check" size={16} />Hide done{hideDone && <InlineIcon name="x" label="Show Done" />}
+            </button>
+          )}
           {activeTab === 'board' && (
             <button type="button" className={`ops5-need ops5-focus${focus ? ' on' : ''}`} aria-pressed={focus} onClick={() => setFocus(f => !f)}
               title="Only To do, In progress, Review and Done">

@@ -250,3 +250,7 @@ tr:has(.prio-high) > td { background: color-mix(in srgb, var(--yellow, #fff0b3) 
 /* Focus mode switch (the review toolbar) */
 .ops5-focus { padding: 0 14px; }
 .ops5-focus.on .v4-icon:last-child { margin-left: -2px; }
+
+/* Search the board (Protopia's board review, 15 Dec) */
+.ops5-search { height: 38px; width: 200px; border-radius: 999px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 640px) { .ops5-search { width: auto; flex: 1 1 120px; min-width: 0; } }
