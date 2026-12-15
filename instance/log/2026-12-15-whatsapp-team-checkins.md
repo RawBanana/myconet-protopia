@@ -18,3 +18,6 @@
   local, leads of the Hospitality and Cleaning circles (`arrivals_circles`) who are on the team list are asked if the beds are ready. Off until
   `auto_asks_on` is ticked on Admin › WhatsApp › Team. Cron `protopia-whatsapp-team-auto` every 10 minutes. Applied to live 15 Dec ~21:05 UTC with Roux's OK; auto_asks_on is off. Preview for 16 Dec: "2 people arrive tomorrow … Are their beds ready?".
   (Numbered 2027020490… because another branch takes 20270202900000.)
+- 21:07 UTC, Roux: "turn everything on". `daily_on` and `auto_asks_on` set to true on live. First morning lists Wed 16 Dec 8:45
+  Costa Rica (Alban; Marcos has no tasks yet). Outside the 24-hour window they go as template `protopia_team_checkin`,
+  which fails until Meta approves it. Replies update the board only once the Lovable team step is published.
