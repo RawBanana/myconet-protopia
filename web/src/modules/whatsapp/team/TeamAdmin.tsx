@@ -105,7 +105,7 @@ export default function TeamAdmin() {
 
         <section style={card}>
           <h2 style={h2}>Automatic questions</h2>
-          <p style={hint}>The portal asks the right lead when something needs checking. Today: the day before guests arrive, each lead of a circle that does hosting (Hospitality) who is on the list below is asked whether the beds are ready. Their answer shows under “Sent lists and questions”.</p>
+          <p style={hint}>The portal asks the right lead when something needs checking. Today: the day before guests arrive, each lead of Hospitality or Cleaning who is on the list below is asked whether the beds are ready. Their answer shows under “Sent lists and questions”.</p>
           {s.auto_asks_on === undefined ? <p style={hint}>Not set up in the database yet.</p> : (<>
             <label style={{ ...p, display: 'flex', gap: 8, alignItems: 'center' }}>
               <input type="checkbox" checked={!!s.auto_asks_on} disabled={busy}

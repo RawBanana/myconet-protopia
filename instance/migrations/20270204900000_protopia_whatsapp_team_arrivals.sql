@@ -4,13 +4,14 @@
 -- WhatsApp; their answer is recorded like any team question (Admin › WhatsApp › Team).
 --
 -- First rule, arrivals: once a day at arrivals_ask_at (local time), when booked stays start tomorrow, each person on the
--- WhatsApp team list who leads a circle with the 'hosting' duty (circles.duties; Hospitality today) is asked:
+-- WhatsApp team list who leads one of arrivals_circles (Hospitality and Cleaning: Vanessa leads Cleaning) is asked:
 --   "3 people arrive tomorrow (Thu 17 Dec): Ana, Private room 5 · Ben and 1 more, Dorm. Are their beds ready?"
 -- Only people on the team list (with a number) are asked, so leads without a number are skipped. One ask per person,
 -- topic and day (whatsapp_team_asks.topic). Off until an admin turns on "Automatic questions" (auto_asks_on).
 
 alter table public.whatsapp_team_settings add column if not exists auto_asks_on boolean not null default false;
 alter table public.whatsapp_team_settings add column if not exists arrivals_ask_at time not null default '16:00';
+alter table public.whatsapp_team_settings add column if not exists arrivals_circles text[] not null default '{hospitality,cleaning}';
 
 -- What an automatic question is about, e.g. 'arrivals', with for_date the day it is about
 alter table public.whatsapp_team_asks add column if not exists topic text check (topic ~ '^[a-z_]{1,40}$');
@@ -77,7 +78,7 @@ begin
            coalesce(nullif(trim(up.first_name), ''), 'there') as first_name
     from public.whatsapp_team_people tp
     join public.user_profiles up on up.id = tp.user_id
-    join public.circles c on c.slug = any (up.lead_circles) and c.archived_at is null and c.duties ? 'hosting'
+    join public.circles c on c.slug = any (up.lead_circles) and c.archived_at is null and c.slug = any (s.arrivals_circles)
     where not exists (select 1 from public.whatsapp_team_asks a
                       where a.user_id = tp.user_id and a.topic = 'arrivals' and a.for_date = v_day)
   loop

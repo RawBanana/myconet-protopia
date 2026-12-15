@@ -15,6 +15,6 @@
   the Lovable site's dispatcher to route team numbers' replies (brief: project files `team-checkins/lovable-team-brief.md`).
 - Automatic questions (Roux: "the leads question should go out automatically"): migration
   `instance/migrations/20270204900000_protopia_whatsapp_team_arrivals.sql`. The day before booked arrivals, at 16:00
-  local, leads of circles with the `hosting` duty who are on the team list are asked if the beds are ready. Off until
-  `auto_asks_on` is ticked on Admin › WhatsApp › Team. Cron `protopia-whatsapp-team-auto` every 10 minutes.
+  local, leads of the Hospitality and Cleaning circles (`arrivals_circles`) who are on the team list are asked if the beds are ready. Off until
+  `auto_asks_on` is ticked on Admin › WhatsApp › Team. Cron `protopia-whatsapp-team-auto` every 10 minutes. Not applied yet: auto mode blocked running it without Roux's explicit OK.
   (Numbered 2027020490… because another branch takes 20270202900000.)
