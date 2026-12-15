@@ -147,6 +147,11 @@ export interface AiSettings {
   daily_reply_cap: number
   /** After a person replies from the inbox, the AI stays quiet for this number this long */
   human_pause_hours: number
+  /**
+   * After a person on the team replied, the AI stays quiet. When the guest writes again and nobody on the team has
+   * answered that message within this many minutes, the AI steps back in (reading the whole chat). 0 = never.
+   */
+  human_step_in_minutes: number
   /** The business's own number, the only phone number a reply may contain */
   business_phone: string
 }
@@ -194,6 +199,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
   handoff_numbers: {},
   daily_reply_cap: 25,
   human_pause_hours: 12,
+  human_step_in_minutes: 30,
   business_phone: '50684840605',
 }
 
@@ -244,6 +250,7 @@ export function normaliseSettings(row: Record<string, unknown> | null | undefine
     handoff_numbers: numbers,
     daily_reply_cap: int(row.daily_reply_cap, 1, 200, DEFAULT_SETTINGS.daily_reply_cap),
     human_pause_hours: int(row.human_pause_hours, 0, 168, DEFAULT_SETTINGS.human_pause_hours),
+    human_step_in_minutes: int(row.human_step_in_minutes, 0, 1440, DEFAULT_SETTINGS.human_step_in_minutes),
     business_phone: digitsOf(str(row.business_phone, 20)) || DEFAULT_SETTINGS.business_phone,
   }
 }
@@ -799,15 +806,27 @@ export function cleanRoom(room: string | null): string | null {
 }
 
 /**
- * Whether the AI may answer this number at all. Not when it's handed off (until an admin hands it back), or when a
- * person replied from the inbox in the last `human_pause_hours`.
+ * Whether the AI may answer this number at all. Not when it's handed off (until an admin hands it back), or while it
+ * waits for a person (👀). After a person on the team replied (inbox or phone), the AI stays quiet for
+ * `human_pause_hours`, with one exception: when the guest wrote after that reply (`messageAt`) and nobody on the team
+ * has answered within `human_step_in_minutes`, the AI steps back in. Before then it answers `retry_at`, when the site
+ * should look at this message again.
  */
-export function aiMayAnswer(conv: Conversation, lastHumanReplyAt: string | null, settings: AiSettings, now: number): { ok: boolean; why?: string } {
+export function aiMayAnswer(conv: Conversation, lastHumanReplyAt: string | null, settings: AiSettings, now: number, messageAt?: string | null): { ok: boolean; why?: string; retry_at?: string } {
   if (conv.status === 'handed_off') return { ok: false, why: 'handed off to the team' }
   if (conv.waiting_since && !(lastHumanReplyAt && Date.parse(lastHumanReplyAt) >= Date.parse(conv.waiting_since))) {
     return { ok: false, why: 'waiting for a person to answer' }
   }
-  if (lastHumanReplyAt && now - Date.parse(lastHumanReplyAt) < settings.human_pause_hours * 3600_000) return { ok: false, why: 'a person replied from the inbox' }
+  if (lastHumanReplyAt && now - Date.parse(lastHumanReplyAt) < settings.human_pause_hours * 3600_000) {
+    const step = settings.human_step_in_minutes * 60_000
+    const guestAt = messageAt ? Date.parse(messageAt) : NaN
+    // The guest wrote after the team's last reply, and the step-in is on
+    if (step > 0 && Number.isFinite(guestAt) && guestAt > Date.parse(lastHumanReplyAt)) {
+      if (now >= guestAt + step) return { ok: true }
+      return { ok: false, why: `a person replied earlier; the AI steps in if nobody answers within ${settings.human_step_in_minutes} minutes`, retry_at: new Date(guestAt + step).toISOString() }
+    }
+    return { ok: false, why: 'a person replied from the inbox' }
+  }
   return { ok: true }
 }
 

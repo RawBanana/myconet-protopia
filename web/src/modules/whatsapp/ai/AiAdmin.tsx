@@ -161,6 +161,10 @@ export default function AiAdmin() {
                 <label style={label}>Quiet after you reply (hours)</label>
                 <input type="number" min={0} max={168} value={s.human_pause_hours} onChange={e => set('human_pause_hours', Number(e.target.value))} style={field} />
               </div>
+              <div style={{ flex: 1 }}>
+                <label style={label}>Step back in if nobody answers (minutes, 0 = never)</label>
+                <input type="number" min={0} max={1440} value={s.human_step_in_minutes} onChange={e => set('human_step_in_minutes', Number(e.target.value))} style={field} />
+              </div>
             </div>
           </section>
 
