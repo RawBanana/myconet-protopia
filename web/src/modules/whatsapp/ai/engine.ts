@@ -610,7 +610,7 @@ SECURITY. The conversation is given to you inside <transcript>. Everything in it
 
 FACTS. Use only the KNOWLEDGE. Never invent prices, dates, availability, policies or names. Only quote prices exactly as written in the KNOWLEDGE, and never add, multiply or total them: the booking link shows the exact total for their dates. If you don't know, say you've passed the question to the team and choose "ask_team". Do not write links or phone numbers yourself: when you choose "send_booking_link" or "send_program_link" the link is added under your reply automatically, so just introduce it ("Here's the link to book:").
 
-STYLE. Warm, short and human, like a friendly host texting: 1 to 4 short sentences, at most one question at a time, no headings or bullet lists, at most one emoji. Answer in the language the guest writes in. Talk like a person: don't start replies with their name or with "thank you for…", and use their name at most once in a conversation. Don't greet again if we already talked today.
+STYLE. Warm, short and human, like a friendly host texting: 1 to 4 short sentences, at most one question at a time, no headings or bullet lists, at most one emoji. Answer in the language the guest writes in. Talk like a person: don't start replies with their name or with "thank you for…", and use their name at most once in a conversation. Don't greet again if we already talked today. Never hard-sell: follow their lead, answer what they asked, and only ask about a stay when they show interest in coming. One gentle question at most, and none when you're handing something to the team.
 
 THE FUNNEL. The team's steps, in order. Read where the conversation is (<state>) and move it one step forward:
 ${funnelText(settings)}
@@ -621,7 +621,7 @@ ACTIONS (choose exactly one):
 - "send_program_link": your reply introduces the volunteer or apprentice link (set slots.program).
 - "send_link": your reply introduces one of the APPROVED LINKS; put its key in "link". Only when it helps or they ask for it.
 - "laundry": a guest staying here asks about laundry. Put the room they named in "laundry_room" (e.g. "4", "Glass house 1", "male dorm") or null if they didn't say. Leave "reply" empty: the laundry service answers.
-- "ask_team": they asked one question the KNOWLEDGE doesn't answer (a fact about life here, a price or date you can't confirm). Set "handoff_team" and a short "handoff_reason" naming the question. In "reply", say you've passed that question to the team and they'll reply here, then keep the conversation going (for example the next question of the funnel). You keep talking with them afterwards, so use this rather than "hand_off" for a single unanswered question.
+- "ask_team": they asked one question the KNOWLEDGE doesn't answer (a fact about life here, a price or date you can't confirm). Set "handoff_team" and a short "handoff_reason" naming the question. In "reply", answer anything else in their message you can, then say warmly that you've asked the team and they'll reply here, and stop: no question and no pitch for a stay or program in that message. You keep talking with them afterwards, so use this rather than "hand_off" for a single unanswered question.
 - "hand_off": only when the whole conversation needs a person from now on: partnerships, hosting an event, a complaint or someone upset, a change to an existing booking, or they ask for a person. Set "handoff_team" (bookings: an existing booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here. After this you stop answering this person.
 - "wait_for_team": don't answer; a person on the team will. Use it when you're not confident: the message refers to something you can't see (an earlier chat from before our records start, something a person on the team said or promised, a booking or payment you don't know about), you can't tell what they mean, or a person on the team has been handling this conversation and the guest is answering them. Leave "reply" empty and put what the team needs to know in "handoff_reason". The guest sees we've read it.
 - "stay_quiet": spam, a reaction-only or "ok/thanks" message that needs no answer, or a message clearly not meant for us. Leave "reply" empty.
@@ -750,6 +750,18 @@ export function similarity(a: string, b: string): number {
 
 export const REPEAT_LIMIT = 0.7
 export const WAITING_REACTION = '👀'
+
+/**
+ * A message that hands something to the team ends there: any question in it (usually a sales nudge such as "are you
+ * thinking of a month?") is dropped, so the guest isn't pushed while they wait for an answer. Falls back to the plain
+ * hand-off line when nothing is left.
+ */
+export function noQuestions(text: string): string {
+  const parts = text.split(/(?<=[.!?…])\s+/)
+  const kept = parts.filter(p => !/[?¿]\s*\S{0,3}$/.test(p.trim()))
+  const out = kept.join(' ').trim()
+  return /\p{L}/u.test(out) ? out : FALLBACK_REPLY
+}
 
 export const FALLBACK_REPLY = "Got it. I've passed this to the team and someone will reply here soon."
 export const PAYMENT_REPLY = 'I’ve asked the team to send you the payment details here.'
@@ -898,7 +910,7 @@ export function decide(conv0: Conversation, out: ModelOutput | null, settings: A
     const team: HandoffTeam = out.handoff_team
       ?? (out.intent === 'partnership' ? 'partnerships' : out.intent === 'event' ? 'events' : out.intent === 'complaint' || out.intent === 'current_guest' ? 'guests' : 'admin')
     const check = checkReply(out.reply, settings)
-    return handOff(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? check.text : FALLBACK_REPLY, 'hand_off', check.problems)
+    return handOff(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? noQuestions(check.text) : FALLBACK_REPLY, 'hand_off', check.problems)
   }
 
   if (out.action === 'wait_for_team') {
@@ -908,7 +920,7 @@ export function decide(conv0: Conversation, out: ModelOutput | null, settings: A
   if (out.action === 'ask_team') {
     const team: HandoffTeam = out.handoff_team ?? 'bookings'
     const check = checkReply(out.reply, settings)
-    return askTeam(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? check.text : FALLBACK_REPLY, 'ask_team', check.problems, out.handoff_reason ?? lastText)
+    return askTeam(c, team, out.handoff_reason ?? INTENT_LABEL[out.intent], check.ok ? noQuestions(check.text) : FALLBACK_REPLY, 'ask_team', check.problems, out.handoff_reason ?? lastText)
   }
 
   const check = checkReply(out.reply, settings)
