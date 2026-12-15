@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, PAYMENT_REPLY, retreatClashes, payable, linksText, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -314,4 +314,38 @@ test('the prompt tells Claude where our records start and who wrote our lines', 
   assert.match(u, /Us \(a person on the team\): Check the website please/)
   assert.match(u, /time since the previous message: about 4 day/)
   assert.match(systemPrompt(settings), /"wait_for_team"/)
+})
+
+test('retreats on the calendar: the prompt shows them and flags dates that overlap', () => {
+  const retreats = [{ title: 'Inner Wild', from: '2027-02-15', to: '2027-02-21' }]
+  assert.deepEqual(retreatClashes('2027-02-20', '2027-03-20', retreats).map(r => r.title), ['Inner Wild'])
+  assert.deepEqual(retreatClashes('2027-02-22', '2027-03-20', retreats), [])
+  assert.deepEqual(retreatClashes('2027-02-01', '2027-02-15', retreats).length, 1)
+  assert.deepEqual(retreatClashes(null, null, retreats), [])
+  const c = { ...conv(), slots: { ...EMPTY_SLOTS, arrival: '2027-02-18', departure: '2027-03-18' } }
+  const u = userPrompt(c, [{ from: 'guest', text: 'Can I come 18 Feb for a month?', at: '2026-12-14T10:00:00Z' }], '2026-12-14', 'Monday', { records_from: null, retreats })
+  assert.match(u, /retreats on our calendar: Inner Wild 2027-02-15 to 2027-02-21/)
+  assert.match(u, /their dates overlap: Inner Wild/)
+  assert.match(systemPrompt(settings), /RETREATS\./)
+  const p = decide(conv(), out({ slots: { arrival: '2027-02-18', departure: '2027-03-18' } }), settings, 'Can I come 18 Feb?', NOW, [], { records_from: null, retreats })
+  assert.ok(p.log.flags.includes('retreat_overlap'))
+})
+
+test('a payment link only goes out once the team has confirmed the stay', () => {
+  const s = normaliseSettings({ ...settings, links: [{ key: 'wise_dorm_1m', label: 'Pay: dorm, 1 month', url: 'https://wise.com/pay/r/abc', when: 'dorm for a month', payment: true }] })
+  assert.equal(s.links[0].payment, true)
+  assert.match(linksText(s), /"wise_dorm_1m": Pay: dorm, 1 month \(payment\)/)
+  const ask = out({ action: 'send_link', link: 'wise_dorm_1m', reply: 'Here is the payment link:' })
+  // no confirmed stay: held, the team is asked for a link
+  const held = decide(conv(), ask, s, 'how do I pay?', NOW, [], { records_from: null, stay: { ref: 'STAY-1', stage: 'new', check_in: null, check_out: null, place: null } })
+  assert.deepEqual(held.replies, [PAYMENT_REPLY])
+  assert.ok(held.log.flags.includes('payment_link_held'))
+  assert.ok(held.notify && /Needs a payment link/.test(held.notify.text))
+  assert.equal(held.log.action, 'ask_team')
+  // confirmed: sent
+  const ok = { records_from: null, stay: { ref: 'STAY-1', stage: 'confirmed', check_in: '2027-01-05', check_out: '2027-02-05', place: 'Female dorm' } }
+  assert.equal(payable(ok), true)
+  const sent = decide(conv(), ask, s, 'how do I pay?', NOW, [], ok)
+  assert.equal(sent.replies[0], 'Here is the payment link:\n\nhttps://wise.com/pay/r/abc')
+  assert.match(userPrompt(conv(), [{ from: 'guest', text: 'how do I pay?', at: '2026-12-14T10:00:00Z' }], '2026-12-14', 'Monday', ok), /STAY-1, stage confirmed \(confirmed by the team\)/)
 })

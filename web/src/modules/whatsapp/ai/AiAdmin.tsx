@@ -360,6 +360,10 @@ function LinksEditor({ links, onChange }: { links: ApprovedLink[]; onChange: (l:
           </div>
           <input value={l.url} onChange={e => edit(i, { url: e.target.value })} placeholder="https://www.protopia.community/…" style={{ ...field, marginTop: 6 }} />
           <input value={l.when} onChange={e => edit(i, { when: e.target.value })} placeholder="When to send it, e.g. they ask what the rooms look like" style={{ ...field, marginTop: 6 }} />
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, fontSize: 13 }}>
+            <input type="checkbox" checked={!!l.payment} onChange={e => edit(i, { payment: e.target.checked })} />
+            Payment link (e.g. Wise): only sent once the team has confirmed their stay. Otherwise, or for any other amount, it asks you for one.
+          </label>
         </div>
       ))}
       <button onClick={() => onChange([...links, { key: `link_${links.length + 1}`, label: '', url: '', when: '' }])} style={btn()}>Add a link</button>
