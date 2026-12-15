@@ -1,4 +1,4 @@
--- Protopia: team members can update or add tasks on WhatsApp any time, not only after a morning list. Applied: see log.
+-- Protopia: team members can update or add tasks on WhatsApp any time, not only after a morning list. Applied 15 Dec 2026 (Roux's OK).
 --
 -- Roux (15 Dec 2026): "can someone add a task to the portal via whatsapp?" → yes, any time. When a team number writes
 -- and no list is open, public.whatsapp_team_open_asks() now records an 'on_demand' ask holding their current open
