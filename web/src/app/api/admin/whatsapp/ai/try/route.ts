@@ -9,7 +9,7 @@ import { createClient } from '@/core/lib/supabase/server'
  * saved. The admin's own sign-in goes with the request, and the site checks it's an admin's.
  */
 /** The Lovable site that runs the assistant (www.protopia.community is still the Wix website) */
-const ASSISTANT_SITE = (process.env.WHATSAPP_SITE_URL || 'https://protopia-community-hub.lovable.app').replace(/\/+$/, '')
+const ASSISTANT_SITE = (process.env.WHATSAPP_SITE_URL || 'https://protopiacommunity.com').replace(/\/+$/, '')
 
 export async function POST(req: NextRequest) {
   const gate = await whatsappAdmin()
