@@ -27,3 +27,6 @@
 - Any time (Roux: "yes" to adding/updating tasks by WhatsApp whenever): migration
   `instance/migrations/20270205900000_protopia_whatsapp_team_any_time.sql`. When a team number writes with no list open,
   `whatsapp_team_open_asks` records an `on_demand` ask with their open tasks, so the published reply step works unchanged. Applied live 21:20 UTC (Roux: "yes").
+- 21:20 UTC, Roux chose "auto-add members with a phone": only 4 members (role above joining) have a phone on file via
+  stay_contacts. Added Jimena (es) and Sonia (en), morning lists off. Skipped "Blahby Blahby" (an admin test profile on
+  Roux's own number) so Roux's tests of the booking AI keep working. Alban was already on.
