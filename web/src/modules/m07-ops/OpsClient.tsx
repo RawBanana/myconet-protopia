@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -151,6 +151,13 @@ export default function OpsClient({
   // Done column (?done=0); the search box matches a card's name, description or notes, and a task's subtasks (?q=)
   const [hideDone, setHideDone] = useState(at.hideDone)
   const [search, setSearch] = useState(at.q ?? '')
+  // Select several cards and move them at once (board review, 15 Dec: "there's no way of bulk moving"). It's also the way to
+  // move a card on a touch screen, where dragging doesn't work. Keys: a task's id, or task:<id> for a subtask / own task
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const togglePick = (key: string) => setPicked(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n })
+  function stopSelecting() { setSelecting(false); setPicked(new Set()) }
   // The tab and filters live in the address too (Oscar: "when a user filters something on operations, and then clicks into
   // a task where a new page opens, if the user presses back, … load the page the same way it was"), as ?circle= and ?view=
   // already did. replaceState: no new history entry per change, so Back still leaves the board.
@@ -248,6 +255,17 @@ export default function OpsClient({
     } else {
       router.refresh()
     }
+  }
+
+  async function moveMany(newStatus: string) {
+    if (!newStatus || !picked.size) return
+    setBulkBusy(true)
+    for (const key of picked) {
+      if (key.startsWith('task:')) await moveTask(key.slice(5), newStatus)
+      else await moveProject(key, newStatus)
+    }
+    setBulkBusy(false)
+    stopSelecting()
   }
 
   const subtasksByProject = new Map<string, { total: number; done: number }>()
@@ -359,6 +377,15 @@ export default function OpsClient({
     BOARD_COLUMNS.map(col => [col.key, filteredTasks.filter(t => t.status === col.key)])
   )
 
+  // In select mode a click on a card picks it instead of opening it
+  const pickable = (key: string, card: ReactNode) => !selecting ? card : (
+    <div key={key} className={`ops5-pick${picked.has(key) ? ' on' : ''}`} role="checkbox" aria-checked={picked.has(key)} tabIndex={0}
+      onClickCapture={e => { e.preventDefault(); e.stopPropagation(); togglePick(key) }}
+      onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePick(key) } }}>
+      {card}
+    </div>
+  )
+
   return (
     <div className="v4-page v4-page--wide v4-ops">
 
@@ -386,6 +413,12 @@ export default function OpsClient({
           {activeTab === 'board' && (
             <input type="search" className="v4-input ops5-search" value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search tasks" aria-label="Search tasks" />
+          )}
+          {activeTab === 'board' && userId && (
+            <button type="button" className={`ops5-need ops5-focus ops5-select${selecting ? ' on' : ''}`} aria-pressed={selecting}
+              onClick={() => (selecting ? stopSelecting() : setSelecting(true))} title="Pick cards, then move them together">
+              <Icon name="tasks" size={16} />Select{selecting && <InlineIcon name="x" label="Stop selecting" />}
+            </button>
           )}
           {activeTab === 'board' && (
             <button type="button" className={`ops5-need ops5-focus${hideDone ? ' on' : ''}`} aria-pressed={hideDone} onClick={() => setHideDone(v => !v)}
@@ -482,6 +515,16 @@ export default function OpsClient({
         {(decisions.some(r => r.can_decide || r.can_edit) || pmActions.some(a => canDecide(a.circle))) && (
           <ToDecidePanel rows={decisions} actions={pmActions} options={{ people, projectOptions, teams }} canDecide={canDecide} circle={selectedCircles} />
         )}
+        {selecting && (
+          <div className="ops5-bulk" role="region" aria-label="Move the selected cards">
+            <b>{picked.size ? `${picked.size} selected` : 'Tap cards to select them'}</b>
+            <select className="v4-select" value="" disabled={!picked.size || bulkBusy} onChange={e => moveMany(e.target.value)} aria-label="Move the selected cards to">
+              <option value="">{bulkBusy ? 'Moving…' : 'Move to…'}</option>
+              {BOARD_COLUMNS.filter(c => c.key !== 'paused' || ![...picked].some(k => k.startsWith('task:'))).map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+            <button type="button" className="v4-btn v4-btn--quiet v4-btn--sm" onClick={stopSelecting}>Cancel</button>
+          </div>
+        )}
         <div className={`ops4-board${focus ? ' ops4-board--focus' : ''}`}>
           {columns.map(col => {
             const cards = grouped[col.key] ?? []
@@ -540,7 +583,7 @@ export default function OpsClient({
                     }
                     if (leadName) add(leadId, leadName)
                     for (const d of boardTasks) if (d.project_id === p.id) add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
-                    return (
+                    return pickable(p.id, (
                       <V4ProjectCard
                         key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}
                         canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
@@ -552,11 +595,11 @@ export default function OpsClient({
                         onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
                         isDragging={draggingId === p.id}
                       />
-                    )
+                    ))
                   }).concat(taskCards.map(t => {
                     const p = taskRef(t)
                     const Card = V4TaskCard
-                    return (
+                    return pickable(`task:${t.id}`, (
                       <Card
                         key={t.id}
                         task={t}
@@ -570,7 +613,7 @@ export default function OpsClient({
                         onApproved={() => { setBoardTasks(prev => prev.map(x => (x.id === t.id ? { ...x, needs_review: false } : x))); router.refresh() }}
                         onDeclined={() => { setBoardTasks(prev => prev.filter(x => x.id !== t.id)); router.refresh() }}
                       />
-                    )
+                    ))
                   }))
                 )}
               </div>
@@ -578,7 +621,7 @@ export default function OpsClient({
           })}
         </div>
         <p className="ops4-hint">
-            {userId ? 'Drag a card to move it. Only a task’s lead or its circle’s lead can move it. A task of its own can’t be paused.' : 'Open a card to see more.'}
+            {userId ? 'Drag a card to move it, or use Select to move several (and on a touch screen). Only a task’s lead or its circle’s lead can move it. A task of its own can’t be paused.' : 'Open a card to see more.'}
           </p>
         </>
       )}

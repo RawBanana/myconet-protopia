@@ -254,3 +254,10 @@ tr:has(.prio-high) > td { background: color-mix(in srgb, var(--yellow, #fff0b3) 
 /* Search the board (Protopia's board review, 15 Dec) */
 .ops5-search { height: 38px; width: 200px; border-radius: 999px; padding: 0 14px; font-size: 13px; }
 @media (max-width: 640px) { .ops5-search { width: auto; flex: 1 1 120px; min-width: 0; } }
+
+/* Select cards and move them together (board review, 15 Dec); also how a touch screen moves a card */
+.ops5-pick { border-radius: 12px; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; margin-bottom: 8px; }
+.ops5-pick > * { pointer-events: none; }
+.ops5-pick.on { outline-color: var(--ink, #111317); }
+.ops5-bulk { position: sticky; top: 8px; z-index: 20; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 2px 12px rgba(17,19,23,.12); font-size: 13px; }
+@media (max-width: 640px) { html[data-review] .ops5-toolbar > .ops5-need.ops5-select { display: inline-flex; } }
