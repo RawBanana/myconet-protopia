@@ -25,6 +25,18 @@ const when = (m: WhatsAppMessage) => m.provider_timestamp ?? m.created_at
 const MEDIA = new Set(['audio', 'voice', 'image', 'video', 'sticker', 'document'])
 const mediaUrl = (m: WhatsAppMessage) => `/api/admin/whatsapp/media/${m.id}`
 
+/** Who sent one of our messages: the AI, an automatic reply, or a person on the team (portal or phone) */
+const BOTS = new Set(['ai', 'automation', 'laundry'])
+function sender(m: WhatsAppMessage): { label: string; bot: boolean } {
+  const s = (m.source ?? '').toLowerCase()
+  if (s === 'ai') return { label: 'AI', bot: true }
+  if (s === 'automation') return { label: 'Auto-reply', bot: true }
+  if (s === 'laundry') return { label: 'Laundry bot', bot: true }
+  if (s === 'phone_app') return { label: 'Team · phone', bot: false }
+  if (s === 'portal') return { label: 'Team · portal', bot: false }
+  return { label: 'Team', bot: false }
+}
+
 /** One row per id (a status change replaces the row), oldest first */
 function merge(rows: WhatsAppMessage[], fresh: WhatsAppMessage[]): WhatsAppMessage[] {
   const byId = new Map(rows.map(r => [r.id, r]))
@@ -241,7 +253,7 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
                     </span>
                     <span style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 3 }}>
                       <span style={{ fontSize: 13, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                        {!isIncoming(c.last) && 'You: '}{preview(c.last)}
+                        {!isIncoming(c.last) && (BOTS.has((c.last.source ?? '').toLowerCase()) ? `${sender(c.last).label}: ` : 'You: ')}{preview(c.last)}
                       </span>
                       {c.fresh > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: '#16a34a', borderRadius: 999, padding: '1px 7px' }}>{c.fresh}</span>}
                     </span>
@@ -318,6 +330,16 @@ function Bubble({ m, incoming, isNew, reactions }: { m: WhatsAppMessage; incomin
         )}
         {MEDIA.has(t) && m.body && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</div>}
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2, textAlign: 'right' }}>
+          {!incoming && (() => {
+            const who = sender(m)
+            return (
+              <span title={who.bot ? 'Sent automatically' : 'Sent by a person on the team'}
+                style={{ marginRight: 6, padding: '0 6px', borderRadius: 999, fontWeight: 600,
+                  border: `1px solid ${who.bot ? '#7c3aed66' : '#16a34a66'}`, color: who.bot ? '#7c3aed' : '#15803d' }}>
+                {who.bot ? '🤖 ' : '👤 '}{who.label}
+              </span>
+            )
+          })()}
           {m.reply_to_wa_message_id && t !== 'reaction' && 'Reply · '}{fmtDate(when(m), 'time')}{ticks}{isNew && <b style={{ color: '#15803d' }}> · New</b>}
         </div>
       </div>

@@ -21,6 +21,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   Partnership / Guest from what the person asked about (a trigger on `whatsapp_ai_conversations.intent`), never removes
   one. Migration `instance/migrations/20270131900000_protopia_whatsapp_contacts.sql` (applied 15 Dec 2026).
 - Also: the AI try box calls the site at protopiacommunity.com (the Lovable URL now redirects there).
+- Also: each of our messages in the inbox shows who sent it (🤖 AI / Auto-reply / Laundry bot, or 👤 Team · portal / phone, from `whatsapp_messages.source`); the list says "AI:" instead of "You:" for the AI's.
 - Why only here: the WhatsApp module is Protopia's for now.
 - Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/{contacts.ts,ContactCard.tsx,WhatsAppInbox.tsx}`,
   `web/src/app/api/admin/whatsapp/contacts/route.ts`, `web/src/app/api/admin/whatsapp/ai/try/route.ts`.
