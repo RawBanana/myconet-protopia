@@ -104,8 +104,8 @@ export async function savePerson(db: SupabaseClient, raw: Record<string, unknown
   const phone = digits(raw.phone)
   if (!/^[0-9]{6,16}$/.test(phone)) throw new Error('Type the WhatsApp number with its country code, e.g. +506 8888 1111.')
   if (typeof raw.user_id !== 'string' || !raw.user_id) throw new Error('Choose a person.')
-  const days = Array.isArray(raw.days) ? [...new Set(raw.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [1, 2, 3, 4, 5, 6]
-  const sendAt = /^\d{2}:\d{2}$/.test(String(raw.send_at ?? '')) ? String(raw.send_at) : '07:30'
+  const days = Array.isArray(raw.days) ? [...new Set(raw.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [1, 2, 3, 4, 5]
+  const sendAt = /^\d{2}:\d{2}$/.test(String(raw.send_at ?? '')) ? String(raw.send_at) : '08:45'
   const { error } = await db.from('whatsapp_team_people').upsert({
     user_id: raw.user_id,
     phone,

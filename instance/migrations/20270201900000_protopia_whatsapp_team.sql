@@ -39,9 +39,9 @@ create table if not exists public.whatsapp_team_people (
   phone       text not null unique check (phone ~ '^[0-9]{6,16}$'),
   language    text not null default 'en' check (language in ('en', 'es')),
   daily_tasks boolean not null default false,
-  send_at     time not null default '07:30',
+  send_at     time not null default '08:45',
   -- Days of the week, 0 = Sunday (extract(dow))
-  days        smallint[] not null default '{1,2,3,4,5,6}' check (days <@ '{0,1,2,3,4,5,6}'::smallint[]),
+  days        smallint[] not null default '{1,2,3,4,5}' check (days <@ '{0,1,2,3,4,5,6}'::smallint[]),
   how_many    smallint not null default 5 check (how_many between 1 and 10),
   updated_at  timestamptz not null default now(),
   updated_by  uuid references auth.users(id) on delete set null

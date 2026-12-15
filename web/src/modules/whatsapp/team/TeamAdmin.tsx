@@ -35,7 +35,7 @@ async function call(init?: RequestInit): Promise<{ ok: true; body: Data } | { ok
   return res?.ok ? { ok: true, body: body as Data } : { ok: false, error: (body as { error?: string }).error ?? 'Something went wrong. Try again.' }
 }
 
-const blankPerson = (): TeamPerson => ({ user_id: '', name: '', phone: '', language: 'en', daily_tasks: true, send_at: '07:30', days: [1, 2, 3, 4, 5, 6], how_many: 5 })
+const blankPerson = (): TeamPerson => ({ user_id: '', name: '', phone: '', language: 'en', daily_tasks: true, send_at: '08:45', days: [1, 2, 3, 4, 5], how_many: 5 })
 
 function valueText(field: string, v: string | null): string {
   if (v == null || v === '') return '(empty)'
