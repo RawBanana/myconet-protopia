@@ -13,6 +13,18 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-15 — Task board: search, Hide done, Select, change the lead, more people on a task (Claude, for Roux) · **core exception**
+- What: from Roux and Alban's board review. Search box, Hide done, Select to move several cards (and on touch screens),
+  Lead editable in a task's window, Also on it (more than one person on a task or subtask), and the meeting assistant
+  gives due dates only for real deadlines. Core migration `20270203000000_task_people.sql` (not applied). Note:
+  `changes/task-board-search-select-people.md`. Waiting on Oz or Sonia's OK.
+- Why only here for now: asked for by Protopia; meant for core (written as a core change note).
+- Files: `web/src/modules/m07-ops/{OpsClient.tsx,ProjectModal.tsx,TaskModal.tsx,PersonPicker.tsx,types.ts,ops-v4.css,task-window.css}`,
+  `web/src/app/operations/{page.tsx,[id]/page.tsx}`, `web/src/modules/m18-meetings/lib/draft-tasks.ts`,
+  `web/src/core/types/supabase.ts`, `supabase/migrations/20270203000000_task_people.sql`.
+- Data: `instance/migrations/20270202900000_protopia_david_tasks_to_roux.sql` (David's open tasks to Roux; not applied).
+- Core later? yes
+
 ## 2026-12-11 — The account emails in Protopia's words (Claude, for Sonia)
 - What: Supabase Auth's email templates (confirm email, reset password, sign-in link, invite, change email) rewritten
   and rendered with the booking emails' layout; applied to Supabase's Auth settings.
