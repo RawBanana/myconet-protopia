@@ -28,7 +28,7 @@ export interface TeamPerson {
 
 export interface TeamAsk {
   id: string
-  kind: 'daily_tasks' | 'question'
+  kind: 'daily_tasks' | 'question' | 'on_demand'
   user_id: string | null
   name: string
   body: string

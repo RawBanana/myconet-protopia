@@ -216,7 +216,7 @@ export default function TeamAdmin() {
           {data.asks.map(a => (
             <details key={a.id} style={row}>
               <summary style={{ cursor: 'pointer', fontSize: 13 }}>
-                <b>{a.name}</b> · {a.kind === 'daily_tasks' ? 'Morning list' : 'Question'} · {fmtDate(a.created_at)} · {a.status === 'sent' ? 'no answer yet' : a.status}
+                <b>{a.name}</b> · {a.kind === 'daily_tasks' ? 'Morning list' : a.kind === 'on_demand' ? 'They wrote first' : 'Question'} · {fmtDate(a.created_at)} · {a.status === 'sent' ? 'no answer yet' : a.status}
                 {a.answer_summary && <span style={hint}> · {a.answer_summary}</span>}
               </summary>
               <pre style={{ ...p, whiteSpace: 'pre-wrap', fontFamily: 'inherit', marginTop: 8 }}>{a.body}</pre>

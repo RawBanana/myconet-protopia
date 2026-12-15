@@ -24,3 +24,6 @@
 - 21:13 UTC: Lovable site published with Roux's OK (commit 518ec039: team reply step + an untested laundry staff
   notification from the AI thread, reviewed by reading; Lovable credits ran out so its tests didn't run). Team numbers now
   skip the booking AI. Check after: no queued or failed messages in the last 6 hours; last inbound 21:00 UTC.
+- Any time (Roux: "yes" to adding/updating tasks by WhatsApp whenever): migration
+  `instance/migrations/20270205900000_protopia_whatsapp_team_any_time.sql`. When a team number writes with no list open,
+  `whatsapp_team_open_asks` records an `on_demand` ask with their open tasks, so the published reply step works unchanged.
