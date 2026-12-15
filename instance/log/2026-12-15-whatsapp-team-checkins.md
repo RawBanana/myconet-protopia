@@ -13,3 +13,8 @@
 - Adds pg_cron job `protopia-whatsapp-team-daily` (every 5 minutes; does nothing while morning lists are off).
 - Needs, outside the repo: an approved WhatsApp template `protopia_team_checkin` (en + es, {{1}} name, {{2}} text), and
   the Lovable site's dispatcher to route team numbers' replies (brief: project files `team-checkins/lovable-team-brief.md`).
+- Automatic questions (Roux: "the leads question should go out automatically"): migration
+  `instance/migrations/20270204900000_protopia_whatsapp_team_arrivals.sql`. The day before booked arrivals, at 16:00
+  local, leads of circles with the `hosting` duty who are on the team list are asked if the beds are ready. Off until
+  `auto_asks_on` is ticked on Admin › WhatsApp › Team. Cron `protopia-whatsapp-team-auto` every 10 minutes.
+  (Numbered 2027020490… because another branch takes 20270202900000.)

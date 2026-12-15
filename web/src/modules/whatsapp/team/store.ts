@@ -11,6 +11,8 @@ export interface TeamSettings {
   apply_mode: 'apply' | 'confirm'
   template_name: string
   open_hours: number
+  auto_asks_on?: boolean
+  arrivals_ask_at?: string
 }
 
 export interface TeamPerson {
@@ -58,7 +60,7 @@ const nameOf = (p: { first_name?: string | null; last_name?: string | null; user
 
 export async function readTeam(db: SupabaseClient) {
   const [settings, people, asks, changes, members] = await Promise.all([
-    db.from('whatsapp_team_settings').select('daily_on, timezone, apply_mode, template_name, open_hours').eq('id', true).maybeSingle(),
+    db.from('whatsapp_team_settings').select('*').eq('id', true).maybeSingle(),
     db.from('whatsapp_team_people').select('user_id, phone, language, daily_tasks, send_at, days, how_many').order('updated_at'),
     db.from('whatsapp_team_asks').select('id, kind, user_id, body, status, answer, answer_summary, answered_at, created_at').order('created_at', { ascending: false }).limit(40),
     db.from('whatsapp_team_changes').select('id, ask_id, deliverable_id, field, old_value, new_value, state, created_at').order('created_at', { ascending: false }).limit(60),
@@ -93,6 +95,8 @@ export async function saveSettings(db: SupabaseClient, raw: Record<string, unkno
     apply_mode: raw.apply_mode === 'confirm' ? 'confirm' : 'apply',
     template_name: /^[a-z0-9_]{1,200}$/.test(String(raw.template_name ?? '')) ? String(raw.template_name) : 'protopia_team_checkin',
     open_hours: Math.max(1, Math.min(168, Math.round(Number(raw.open_hours) || 36))),
+    ...(typeof raw.auto_asks_on === 'boolean' ? { auto_asks_on: raw.auto_asks_on } : {}),
+    ...(/^\d{2}:\d{2}/.test(String(raw.arrivals_ask_at ?? '')) ? { arrivals_ask_at: String(raw.arrivals_ask_at).slice(0, 5) } : {}),
     updated_at: new Date().toISOString(),
     updated_by: by,
   }

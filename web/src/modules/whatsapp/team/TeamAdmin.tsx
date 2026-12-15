@@ -104,6 +104,21 @@ export default function TeamAdmin() {
         </section>
 
         <section style={card}>
+          <h2 style={h2}>Automatic questions</h2>
+          <p style={hint}>The portal asks the right lead when something needs checking. Today: the day before guests arrive, each lead of a circle that does hosting (Hospitality) who is on the list below is asked whether the beds are ready. Their answer shows under “Sent lists and questions”.</p>
+          {s.auto_asks_on === undefined ? <p style={hint}>Not set up in the database yet.</p> : (<>
+            <label style={{ ...p, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={!!s.auto_asks_on} disabled={busy}
+                onChange={e => post({ action: 'settings', ...s, auto_asks_on: e.target.checked }, e.target.checked ? 'Automatic questions are on.' : 'Automatic questions are off.')} />
+              Ask about tomorrow’s arrivals
+            </label>
+            <label style={label}>At</label>
+            <input type="time" style={field} defaultValue={String(s.arrivals_ask_at ?? '16:00').slice(0, 5)} disabled={busy}
+              onBlur={e => post({ action: 'settings', ...s, arrivals_ask_at: e.target.value }, 'Saved.')} />
+          </>)}
+        </section>
+
+        <section style={card}>
           <h2 style={h2}>People</h2>
           {data.people.length === 0 && <p style={hint}>Nobody yet. Add someone with their WhatsApp number.</p>}
           {data.people.map(x => (
