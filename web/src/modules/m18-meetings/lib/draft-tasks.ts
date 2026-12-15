@@ -120,7 +120,7 @@ The meeting was on ${weekday} ${date} (time zone ${input.timeZone}).
 Return JSON only:
 {"community":true|false,"title":"the meeting's name","circle":"a circle slug or null","reason":"one short sentence: why this circle, or why it isn't a community meeting","tasks":[{"title":"short imperative, under 90 characters, no person's name","circle":"a circle slug","person":"the person's name as said, or null","project_id":"an open project's id, only when very sure, else null","project_reason":"why it is part of that project, or null","due_date":"YYYY-MM-DD or null","due_time":"HH:MM 24h or null","item":the action item number it comes from, or null,"source":"the words where it was agreed: a short quote from the transcript, else the action item"}]}
 
-Dates only when the meeting says one; work relative ones ("by Friday", "next week", "tomorrow") out from ${weekday} ${date}. "Next week" with no day means the Monday after. At most ${MAX_TASKS} tasks.
+A due date only for a real deadline: something that must happen by then or it's too late or it blocks other work (someone leaves that day, an arrival, an event, a booking, an order's last day). Not when someone only hopes or plans to do it soon ("I'll do it tomorrow", "this week", "next week"): those leave due_date null, because invented dates only get moved later. Work relative deadlines ("before she leaves on Saturday", "by Friday's event") out from ${weekday} ${date}. At most ${MAX_TASKS} tasks.
 ${input.people.length ? `\nMembers' names (use these spellings when one matches): ${input.people.slice(0, 200).join(', ')}` : ''}
 
 Circles:
