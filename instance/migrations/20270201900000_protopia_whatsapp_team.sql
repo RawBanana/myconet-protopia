@@ -157,7 +157,8 @@ as $$
   end
 $$;
 
--- A person's top open tasks, in the order they're numbered: priority, then due date (none last), then oldest
+-- A person's top open tasks, in the order they're numbered: priority, then started before not started, then due date
+-- (none last; Alban, 15 Dec: due dates are often artificial, so they only break ties), then oldest
 create or replace function private.whatsapp_team_top_tasks(p_user uuid, p_limit int)
 returns table (id uuid, title text, status text, due_date date, priority text)
 language sql
@@ -171,6 +172,7 @@ as $$
     and d.status in ('backlog', 'in_progress', 'review')
     and not coalesce(d.needs_review, false)
   order by case d.priority when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end,
+           case d.status when 'in_progress' then 0 when 'review' then 1 else 2 end,
            d.due_date nulls last, d.created_at
   limit greatest(1, least(p_limit, 10))
 $$;

@@ -85,7 +85,7 @@ export default function TeamAdmin() {
       {s && data && (<>
         <section style={card}>
           <h2 style={h2}>Morning lists</h2>
-          <p style={hint}>Each person below with “Morning list” ticked gets their open tasks from Operations (assigned to them, highest priority first, then the nearest due date) at their time, {s.timezone.replace('_', ' ')} time. While WhatsApp test mode is on, only numbers on its test list get anything.</p>
+          <p style={hint}>Each person below with “Morning list” ticked gets their open tasks from Operations (assigned to them, highest priority first, then in progress before to do; due dates only break ties) at their time, {s.timezone.replace('_', ' ')} time. While WhatsApp test mode is on, only numbers on its test list get anything.</p>
           <label style={{ ...p, display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={s.daily_on} disabled={busy}
               onChange={e => post({ action: 'settings', ...s, daily_on: e.target.checked }, e.target.checked ? 'Morning lists are on.' : 'Morning lists are off.')} />
