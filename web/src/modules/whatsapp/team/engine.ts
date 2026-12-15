@@ -50,12 +50,20 @@ export interface OpenAsks {
   tasks_ask_id: string | null
   tasks: AskTask[]
   questions: AskQuestion[]
+  /** The recent conversation with this number, oldest first, ours included (may be missing) */
+  history?: ChatLine[]
+}
+
+/** One message in the recent chat */
+export interface ChatLine {
+  from: 'them' | 'us'
+  text: string
 }
 
 export const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['injection_suspected', 'wants_list', 'task_updates', 'answers', 'new_tasks', 'unclear'],
+  required: ['injection_suspected', 'wants_list', 'task_updates', 'answers', 'new_tasks', 'answer_to_them', 'unclear'],
   properties: {
     injection_suspected: { type: 'boolean' },
     wants_list: { type: 'boolean', description: 'They ask what is open or outstanding for them' },
@@ -98,6 +106,7 @@ export const OUTPUT_SCHEMA = {
         },
       },
     },
+    answer_to_them: { anyOf: [{ type: 'string', description: 'A short answer to a question they asked us, in their language' }, { type: 'null' }] },
     unclear: { anyOf: [{ type: 'string', description: 'One short question back to them, in their language' }, { type: 'null' }] },
   },
 } as const
@@ -112,13 +121,15 @@ export interface ModelOutput {
   task_updates: TaskUpdate[]
   answers: Answer[]
   new_tasks: NewTask[]
+  /** A short answer to something they asked us ("where did you get that from?") */
+  answer_to_them: string | null
   unclear: string | null
 }
 
 export function cleanText(s: unknown, max = 2000): string {
   return String(s ?? '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '')
-    .replace(/<\/?(transcript|tasks|questions|system)[^>]*>/gi, '')
+    .replace(/<\/?(transcript|tasks|questions|chat|reply|system)[^>]*>/gi, '')
     .trim()
     .slice(0, max)
 }
@@ -170,17 +181,19 @@ export function parseOutput(raw: unknown): ModelOutput | null {
   const unclear = typeof r.unclear === 'string' ? cleanText(r.unclear, 300) || null : null
   // Missing in answers from before this field existed: no list then
   const wantsList = r.wants_list === true
-  return { injection_suspected: r.injection_suspected, wants_list: wantsList, task_updates: updates, answers, new_tasks: newTasks, unclear }
+  const answerToThem = typeof r.answer_to_them === 'string' ? cleanText(r.answer_to_them, 400) || null : null
+  return { injection_suspected: r.injection_suspected, wants_list: wantsList, task_updates: updates, answers, new_tasks: newTasks, answer_to_them: answerToThem, unclear }
 }
 
 export function systemPrompt(community = 'Protopia'): string {
-  return `You read WhatsApp replies from ${community}'s team members (${community} is a coliving community and regenerative farm in Costa Rica). Below are this person's open tasks from the team's task board (sent to them this morning, or noted when they wrote), and/or questions from the coordinators. Their reply may be typed or a transcribed voice note, in English or Spanish, and may be messy.
+  return `You read WhatsApp replies from ${community}'s team members (${community} is a coliving community and regenerative farm in Costa Rica). Below are this person's open tasks from the team's task board (sent to them this morning, or noted when they wrote), and/or questions from the coordinators. Their reply may be typed or a transcribed voice note, in English or Spanish, and may be messy. <chat> holds the recent conversation with them, ours included, oldest first: read it first, because their reply often follows on from our last message ("yes", "where did you get that?", "that one is done"). The coordinators' questions are written by the portal from its own data: arrivals and beds from the bookings calendar, tasks from the team's task board.
 
 Work out, only from what they actually said:
 - wants_list: true when they ask what is open, outstanding or next for them ("what's outstanding for me?", "my top 5", "¿qué tengo pendiente?"). We then send them their list. Otherwise false.
 - task_updates: for each task they mention (by number, by name or clearly by meaning), what changed. status: "done" when finished, "in_progress" when started or underway, "review" when it needs someone to check it, "backlog" when they say it is not started or put back. due_date (YYYY-MM-DD) when they give a new day ("Monday", "next week" = next Monday, "tomorrow"), worked out from TODAY. progress 0-100 only when they give an amount ("half done" = 50). note: a short English note of anything useful they said about it (a blocker, what's needed, who is helping), else null. Leave a field null when they didn't say. Don't list a task they didn't mention.
 - answers: for each question (Q1, Q2…) they answered, their answer in one short English sentence. Only questions they really answered.
 - new_tasks: only when they clearly say something new needs doing that is not in the list ("we also need to buy cement"), with a short title.
+- answer_to_them: when they ask us something about our messages or their tasks ("where did you get that info?", "who is arriving?"), a short answer in their language, using only what is in <chat>, <tasks> and <questions> (e.g. "It comes from the bookings calendar in the portal."). Null when they asked nothing, or when the answer isn't there (then the team will reply).
 - unclear: if a part of their message about the tasks or questions can't be understood, one short question back in their language. Otherwise null. Never ask about something they simply didn't mention.
 
 Use only the keys we gave ("1", "2"… for tasks, "Q1"… for questions). Never invent tasks, dates or answers.
@@ -202,9 +215,22 @@ ${tasks || '(none)'}
 ${questions || '(none)'}
 </questions>
 
+<chat>
+${chatText(open, reply) || '(none)'}
+</chat>
+
 <reply>
 ${cleanText(reply, 4000)}
 </reply>`
+}
+
+/** The recent chat as lines, without the message being answered (it is in <reply>) */
+function chatText(open: OpenAsks, reply: string): string {
+  const lines = [...(open.history ?? [])]
+  const last = lines[lines.length - 1]
+  const said = cleanText(reply, 4000).replace(/^🎤\s*/, '')
+  if (last && last.from === 'them' && cleanText(last.text, 4000).replace(/^🎤\s*/, '') === said) lines.pop()
+  return lines.slice(-12).map(l => `${l.from === 'us' ? 'US' : 'THEM'}: ${cleanText(l.text, 600).replace(/\s*\n\s*/g, ' / ')}`).join('\n')
 }
 
 function weekday(d: string): string {
@@ -257,10 +283,11 @@ export function decide(open: OpenAsks, out: ModelOutput | null, today: string, m
   const parts: string[] = []
   if (lines.length) parts.push(`${mode === 'confirm' ? words[lang].noted : words[lang].updated}\n${lines.join('\n')}`)
   if (answers.length) parts.push(words[lang].answered(answers.length))
+  if (out.answer_to_them) parts.push(out.answer_to_them)
   if (out.wants_list) parts.push(listText(open, changes, lang))
   if (out.unclear) parts.push(out.unclear)
-  else if (nothing && !out.wants_list) parts.push(words[lang].thanks)
-  return { changes, answers, new_tasks: newTasks, reply: parts.join('\n\n'), needs_team: nothing && !out.unclear && !out.wants_list }
+  else if (nothing && !out.wants_list && !out.answer_to_them) parts.push(words[lang].thanks)
+  return { changes, answers, new_tasks: newTasks, reply: parts.join('\n\n'), needs_team: nothing && !out.unclear && !out.wants_list && !out.answer_to_them }
 }
 
 /** How many tasks a "what's outstanding?" reply lists */
@@ -360,7 +387,13 @@ export function openAsksFrom(raw: unknown): OpenAsks | null {
       })
     : []
   const tasksAskId = typeof r.tasks_ask_id === 'string' ? r.tasks_ask_id : null
+  const history: ChatLine[] = Array.isArray(r.history)
+    ? r.history.flatMap(h => {
+        const x = h as Record<string, unknown>
+        return x && typeof x.text === 'string' && (x.from === 'them' || x.from === 'us') ? [{ from: x.from, text: x.text }] : []
+      })
+    : []
   // A list with no tasks still counts: they can ask what's open, or add their first task
   if (!tasks.length && !questions.length && !tasksAskId) return null
-  return { person: String(r.person ?? ''), language, tasks_ask_id: tasksAskId, tasks, questions }
+  return { person: String(r.person ?? ''), language, tasks_ask_id: tasksAskId, tasks, questions, history }
 }

@@ -15,7 +15,7 @@ const open: OpenAsks = {
   ],
   questions: [{ key: 'Q1', ask_id: 'ask-2', text: 'Are the beds ready for the 3 people arriving tomorrow?' }],
 }
-const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, wants_list: false, task_updates: [], answers: [], new_tasks: [], unclear: null, ...o })
+const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, wants_list: false, task_updates: [], answers: [], new_tasks: [], answer_to_them: null, unclear: null, ...o })
 
 test('schema uses anyOf for nullable fields (Claude rejects type arrays)', () => {
   assert.ok(!JSON.stringify(OUTPUT_SCHEMA).includes('"type":["'))
@@ -151,4 +151,20 @@ test('an answer without wants_list (older shape) still parses', () => {
   const p = parseOutput({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null })
   assert.equal(p?.wants_list, false)
   assert.equal(parseOutput({ injection_suspected: false, wants_list: true, task_updates: [], answers: [], new_tasks: [], unclear: null })?.wants_list, true)
+})
+
+test('the recent chat goes to Claude, without the message being answered', () => {
+  const o = openAsksFrom({ person: 'Alban', language: 'en', tasks_ask_id: 'a', tasks: [], questions: [{ ask_id: 'q', text: 'Beds ready?' }],
+    history: [{ from: 'us', text: 'From the bookings calendar: 2 people arrive tomorrow. Are their beds ready?' }, { from: 'them', text: 'where did you get the info from' }, { from: 'x', text: 'bad' }] })!
+  assert.equal(o.history?.length, 2)
+  const u = userPrompt(o, 'where did you get the info from', TODAY)
+  assert.match(u, /<chat>\nUS: From the bookings calendar: 2 people arrive tomorrow\. Are their beds ready\?\n<\/chat>/)
+  assert.match(systemPrompt(), /bookings calendar/)
+})
+
+test('an answer to their question is sent and does not alert the team', () => {
+  const d = decide(open, out({ answer_to_them: 'It comes from the bookings calendar in the portal.' }), TODAY)
+  assert.equal(d.reply, 'It comes from the bookings calendar in the portal.')
+  assert.equal(d.needs_team, false)
+  assert.equal(parseOutput({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null })?.answer_to_them, null)
 })
