@@ -8,6 +8,8 @@ import type { WhatsAppMessage } from './messages'
 import { windowFrom } from './rules'
 import Composer from './Composer'
 import RulesPanel from './RulesPanel'
+import ContactCard, { LabelChips } from './ContactCard'
+import type { Contact, ContactLabel } from './contacts'
 
 /**
  * Admin › WhatsApp: the community's WhatsApp Business number as a chat app. Conversations (one per phone number) on
@@ -55,6 +57,10 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
   const [live, setLive] = useState(true)
   const [checked, setChecked] = useState<Date | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [contacts, setContacts] = useState<Map<string, Contact>>(new Map())
+  const [labels, setLabels] = useState<ContactLabel[]>([])
+  const [onlyLabel, setOnlyLabel] = useState('')
+  const [contactsError, setContactsError] = useState('')
   const since = useRef(latest(initial))
   const busy = useRef(false)
   const known = useRef(new Set(initial.map(m => m.id)))
@@ -87,6 +93,20 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
     }
   }, [])
 
+  // Contacts and labels: on load, and again when someone new writes
+  const gotContacts = useCallback((body: { contacts?: Contact[]; labels?: ContactLabel[] }) => {
+    setContacts(new Map((body.contacts ?? []).map(c => [c.phone, c])))
+    setLabels(body.labels ?? [])
+  }, [])
+  const loadContacts = useCallback(async () => {
+    const res = await fetch('/api/admin/whatsapp/contacts', { cache: 'no-store' }).catch(() => null)
+    const body = res ? await res.json().catch(() => ({})) : {}
+    if (!res?.ok) { setContactsError(body.error ?? 'Could not load contacts.'); return }
+    setContactsError('')
+    gotContacts(body)
+  }, [gotContacts])
+  useEffect(() => { void Promise.resolve().then(loadContacts) }, [loadContacts])
+
   // Ask every few seconds while the tab is visible; check at once when it comes back
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null
@@ -104,17 +124,22 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
     for (const m of rows) byPhone.set(m.contact_phone, [...(byPhone.get(m.contact_phone) ?? []), m])
     return [...byPhone.entries()].map(([phone, messages]) => ({
       phone,
-      name: [...messages].reverse().find(m => m.contact_name)?.contact_name || phone,
+      name: contacts.get(phone)?.name || [...messages].reverse().find(m => m.contact_name)?.contact_name || phone,
       messages,
       last: messages[messages.length - 1],
       fresh: messages.filter(m => fresh.has(m.id) && isIncoming(m)).length,
     })).sort((a, b) => when(b.last).localeCompare(when(a.last)))
-  }, [rows, fresh])
+  }, [rows, fresh, contacts])
+
+  // Someone not yet in contacts wrote: the trigger has added them, so read the list again
+  const unknown = conversations.some(c => !contacts.has(c.phone.replace(/[^0-9]/g, '')))
+  useEffect(() => { if (unknown && !contactsError) { const t = setTimeout(() => void loadContacts(), 3000); return () => clearTimeout(t) } }, [unknown, rows.length, contactsError, loadContacts])
 
   const q = search.trim().toLowerCase()
+  const labelled = onlyLabel ? conversations.filter(c => contacts.get(c.phone)?.labels.includes(onlyLabel)) : conversations
   const listed = q
-    ? conversations.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q) || c.messages.some(m => m.body?.toLowerCase().includes(q)))
-    : conversations
+    ? labelled.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q) || c.messages.some(m => m.body?.toLowerCase().includes(q)))
+    : labelled
 
   const current = conversations.find(c => c.phone === open) ?? null
   const lastInbound = current ? [...current.messages].reverse().find(m => isIncoming(m) && m.message_type !== 'reaction') : undefined
@@ -191,6 +216,14 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
             <div style={{ padding: 10, borderBottom: '1px solid var(--rule)' }}>
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number or text…" aria-label="Search conversations"
                 style={{ width: '100%', padding: '7px 12px', borderRadius: 999, border: '1px solid var(--rule)', background: 'var(--bg, var(--surface))', color: 'var(--ink)', fontSize: 13 }} />
+              {labels.length > 0 && (
+                <select value={onlyLabel} onChange={e => setOnlyLabel(e.target.value)} aria-label="Show one label"
+                  style={{ width: '100%', marginTop: 6, padding: '5px 10px', borderRadius: 999, border: '1px solid var(--rule)', background: 'var(--bg, var(--surface))', color: 'var(--ink)', fontSize: 12.5 }}>
+                  <option value="">Everyone</option>
+                  {labels.map(l => <option key={l.name} value={l.name}>{l.name} ({[...contacts.values()].filter(c => c.labels.includes(l.name)).length})</option>)}
+                </select>
+              )}
+              {contactsError && <p style={{ margin: '6px 2px 0', fontSize: 11.5, color: 'var(--ink-3)' }}>{contactsError}</p>}
             </div>
             <div style={{ overflowY: 'auto', flex: 1 }}>
               {listed.length === 0 && <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)' }}>No conversations match.</p>}
@@ -212,6 +245,7 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
                       </span>
                       {c.fresh > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: '#16a34a', borderRadius: 999, padding: '1px 7px' }}>{c.fresh}</span>}
                     </span>
+                    <LabelChips labels={contacts.get(c.phone)?.labels ?? []} />
                   </button>
                 )
               })}
@@ -231,6 +265,10 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
                     {current.name !== current.phone && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>+{current.phone}</div>}
                   </div>
                 </header>
+                {!contactsError && (
+                  <ContactCard key={`${current.phone}:${contacts.get(current.phone)?.name ?? ''}:${contacts.get(current.phone)?.note ?? ''}`}
+                    phone={current.phone} contact={contacts.get(current.phone) ?? null} labels={labels} onSaved={gotContacts} />
+                )}
                 <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px', display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
                   {bubbles.map((m, i) => {
                     const prev = bubbles[i - 1]

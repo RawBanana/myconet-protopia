@@ -13,6 +13,19 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-15 — WhatsApp contacts with labels, linked to portal applications (Claude, for Roux)
+- What: everyone who messages the WhatsApp number is saved as a contact (a trigger on `whatsapp_messages`; everyone
+  who wrote before is added once). Admin › WhatsApp shows each contact's labels, a filter by label, and on the open
+  chat: the team's name for them, labels (toggle, or type a new one), a note, and any portal stay application with the
+  same phone number (`stay_contacts.phone`) linked to its stay page. The AI adds Stay / Volunteer / Apprentice / Event /
+  Partnership / Guest from what the person asked about (a trigger on `whatsapp_ai_conversations.intent`), never removes
+  one. Migration `instance/migrations/20270131900000_protopia_whatsapp_contacts.sql` (not applied yet).
+- Also: the AI try box calls the site at protopiacommunity.com (the Lovable URL now redirects there).
+- Why only here: the WhatsApp module is Protopia's for now.
+- Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/{contacts.ts,ContactCard.tsx,WhatsAppInbox.tsx}`,
+  `web/src/app/api/admin/whatsapp/contacts/route.ts`, `web/src/app/api/admin/whatsapp/ai/try/route.ts`.
+- Core later? maybe, with the WhatsApp module.
+
 ## 2026-12-12 — WhatsApp AI: editable from the portal, questions log, keeps talking after one question (Claude, for Roux)
 - What: one question the AI can't answer goes to the team (`ask_team`) and the AI keeps the chat; only partnerships,
   events, complaints, booking changes or a request for a person hand it over. Every question people ask is saved
