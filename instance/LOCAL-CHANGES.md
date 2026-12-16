@@ -1,5 +1,7 @@
 # Protopia: local changes
 
+**Since 2026-12-16 (Roux) this repo is Protopia's own codebase and no longer tracks MyCoNet core (last core release taken: v4.182.0). The Core drift and Core update workflows are removed; edits outside `instance/` are no longer core exceptions.**
+
 Changes made only for Protopia, not sent to MyCoNet core. One entry per change, newest first.
 Mark an edit to a file outside `instance/` as **core exception**: the Core drift check fails until
 it's moved into core or undone. Core releases and deploys go in `instance/log/` (one file per entry).
