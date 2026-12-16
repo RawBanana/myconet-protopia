@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, PAYMENT_REPLY, retreatClashes, payable, linksText, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, PAYMENT_REPLY, noQuestions, retreatClashes, payable, linksText, type AiSettings, type ModelOutput,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -149,6 +149,8 @@ test('no valid answer from Claude: a safe line, the team is told, the AI keeps t
 test('one unanswered question goes to the team and the AI keeps answering', () => {
   const p = decide({ ...conv(), stage: 'qualifying' }, out({ intent: 'booking', action: 'ask_team', handoff_team: 'admin', handoff_reason: 'Ratio of women and men', reply: "Good question! I've passed it to the team. Are you thinking of a week or a month?" }), settings, 'Whats the ratio of women and men?', NOW)
   assert.equal(p.replies.length, 1)
+  // Handing a question to the team ends the message: the sales nudge is dropped
+  assert.equal(p.replies[0], "Good question! I've passed it to the team.")
   assert.ok(p.notify)
   assert.match(p.notify!.text, /Ratio of women and men/)
   assert.equal(p.conversation.status, 'ai')
@@ -348,4 +350,42 @@ test('a payment link only goes out once the team has confirmed the stay', () => 
   const sent = decide(conv(), ask, s, 'how do I pay?', NOW, [], ok)
   assert.equal(sent.replies[0], 'Here is the payment link:\n\nhttps://wise.com/pay/r/abc')
   assert.match(userPrompt(conv(), [{ from: 'guest', text: 'how do I pay?', at: '2026-12-14T10:00:00Z' }], '2026-12-14', 'Monday', ok), /STAY-1, stage confirmed \(confirmed by the team\)/)
+})
+
+test('a hand-to-the-team message never ends in a pitch', () => {
+  assert.equal(
+    noQuestions("Love that. I've passed your cacao question to the team, and they'll reply here. We do have permaculture on the volunteer program. Are you thinking of a longer stay, like volunteering for a month?"),
+    "Love that. I've passed your cacao question to the team, and they'll reply here. We do have permaculture on the volunteer program.",
+  )
+  assert.equal(noQuestions('¿Cuántas personas? 🌿'), FALLBACK_REPLY)
+  assert.equal(noQuestions("I've asked the team. They'll reply here soon!"), "I've asked the team. They'll reply here soon!")
+  const prompt = systemPrompt(settings)
+  assert.match(prompt, /stop: no question and no pitch/)
+  assert.match(prompt, /Never hard-sell/)
+})
+
+test('after a team reply the AI stays quiet, and steps back in when the guest writes again and nobody answers in 30 minutes', () => {
+  const c = conv()
+  const teamAt = new Date(NOW - 2 * 3600_000).toISOString()
+  const guestAt = new Date(NOW).toISOString()
+  // The guest's message is the one the team is answering: quiet, no retry
+  const before = aiMayAnswer(c, teamAt, settings, NOW, new Date(NOW - 3 * 3600_000).toISOString())
+  assert.equal(before.ok, false)
+  assert.equal(before.retry_at, undefined)
+  // The guest wrote again after the team's reply: quiet for now, look again in 30 minutes
+  const now = aiMayAnswer(c, teamAt, settings, NOW + 60_000, guestAt)
+  assert.equal(now.ok, false)
+  assert.equal(now.retry_at, new Date(NOW + 30 * 60_000).toISOString())
+  // 30 minutes on and nobody answered: the AI steps in
+  assert.equal(aiMayAnswer(c, teamAt, settings, NOW + 30 * 60_000, guestAt).ok, true)
+  // A person answered in the meantime: their reply is now the newest, so the AI stays quiet
+  const later = new Date(NOW + 10 * 60_000).toISOString()
+  assert.equal(aiMayAnswer(c, later, settings, NOW + 30 * 60_000, guestAt).ok, false)
+  // Turned off (0): the old pause holds
+  assert.equal(aiMayAnswer(c, teamAt, { ...settings, human_step_in_minutes: 0 }, NOW + 60 * 60_000, guestAt).ok, false)
+  // Handed off stays with the team
+  assert.equal(aiMayAnswer({ ...c, status: 'handed_off' }, teamAt, settings, NOW + 60 * 60_000, guestAt).ok, false)
+  // Read from the settings row
+  assert.equal(normaliseSettings({ human_step_in_minutes: 45 }).human_step_in_minutes, 45)
+  assert.equal(normaliseSettings({}).human_step_in_minutes, 30)
 })
