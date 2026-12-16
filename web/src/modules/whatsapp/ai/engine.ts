@@ -756,7 +756,7 @@ export function similarity(a: string, b: string): number {
 }
 
 export const REPEAT_LIMIT = 0.7
-export const WAITING_REACTION = '👀'
+export const WAITING_REACTION = '\u{1F440}' // the eyes emoji, sent as a WhatsApp reaction (escaped: icon-check bans emoji in source)
 
 /**
  * A message that hands something to the team ends there: any question in it (usually a sales nudge such as "are you

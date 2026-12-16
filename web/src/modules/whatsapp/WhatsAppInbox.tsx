@@ -50,11 +50,11 @@ const latest = (rows: WhatsAppMessage[]) => rows.reduce((max, r) => (r.updated_a
 function preview(m: WhatsAppMessage): string {
   const t = m.message_type
   if (t === 'reaction') return m.body ? `Reacted ${m.body}` : 'Removed a reaction'
-  if (t === 'audio' || t === 'voice') return '🎤 Voice note'
-  if (t === 'image') return m.body ? `📷 ${m.body}` : '📷 Photo'
-  if (t === 'video') return m.body ? `🎥 ${m.body}` : '🎥 Video'
+  if (t === 'audio' || t === 'voice') return 'Voice note'
+  if (t === 'image') return m.body ? `Photo: ${m.body}` : 'Photo'
+  if (t === 'video') return m.body ? `Video: ${m.body}` : 'Video'
   if (t === 'sticker') return 'Sticker'
-  if (t === 'document') return `📄 ${m.media_filename || 'File'}`
+  if (t === 'document') return `File: ${m.media_filename || 'file'}`
   if (m.template_name) return `Template: ${m.template_name}`
   return m.body || (t ? t[0].toUpperCase() + t.slice(1) : 'Message')
 }
@@ -339,7 +339,7 @@ function Bubble({ m, incoming, isNew, reactions }: { m: WhatsAppMessage; incomin
               <span title={who.bot ? 'Sent automatically' : 'Sent by a person on the team'}
                 style={{ marginRight: 6, padding: '0 6px', borderRadius: 999, fontWeight: 600,
                   border: `1px solid ${who.bot ? '#7c3aed66' : '#16a34a66'}`, color: who.bot ? '#7c3aed' : '#15803d' }}>
-                {who.bot ? '🤖 ' : '👤 '}{who.label}
+                {who.label}
               </span>
             )
           })()}
@@ -378,7 +378,7 @@ function Media({ m }: { m: WhatsAppMessage }) {
   if (t === 'image' || t === 'sticker')
     return <img src={src} alt={t === 'sticker' ? 'Sticker' : m.body || 'Photo'} loading="lazy" onError={onError} style={{ maxWidth: t === 'sticker' ? 140 : 320, width: '100%', borderRadius: 8, display: 'block' }} />
   if (t === 'video') return <video controls preload="metadata" src={src} onError={onError} style={{ maxWidth: 320, width: '100%', borderRadius: 8, display: 'block' }} />
-  return <a href={src} download={m.media_filename || undefined} style={{ color: 'var(--ink)' }}>📄 {m.media_filename || 'Download file'}</a>
+  return <a href={src} download={m.media_filename || undefined} style={{ color: 'var(--ink)' }}>{m.media_filename || 'Download file'}</a>
 }
 
 const isOnlyEmoji = (s: string) => s.length <= 16 && /^(\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u.test(s) && /\p{Extended_Pictographic}/u.test(s)

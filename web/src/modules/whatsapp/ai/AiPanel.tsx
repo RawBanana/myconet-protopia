@@ -22,7 +22,7 @@ export const TEAM_LABEL: Record<HandoffTeam, string> = {
 export const PLACE_LABEL: Record<Place, string> = { cabin: 'Cabin', private_room: 'Private room', dorm: 'Dorm bed', any: 'No preference' }
 export const ACTION_LABEL: Record<string, string> = {
   reply: 'Replied', send_booking_link: 'Sent the booking link', send_program_link: 'Sent the application link', laundry: 'Passed to laundry',
-  ask_team: 'Asked the team one question', send_link: 'Sent an approved link', wait_for_team: 'Waited for a person (👀)', hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, told the team', capped: 'Daily limit, handed off',
+  ask_team: 'Asked the team one question', send_link: 'Sent an approved link', wait_for_team: 'Waited for a person (eyes reaction)', hand_off: 'Handed to the team', stay_quiet: 'Stayed quiet', fallback: 'Held back its reply, told the team', capped: 'Daily limit, handed off',
   paused: 'Quiet (the team has it)', error: 'Couldn’t reach Claude',
 }
 
