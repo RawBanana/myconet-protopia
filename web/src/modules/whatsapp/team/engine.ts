@@ -232,8 +232,8 @@ ${cleanText(reply, 4000)}
 function chatText(open: OpenAsks, reply: string): string {
   const lines = [...(open.history ?? [])]
   const last = lines[lines.length - 1]
-  const said = cleanText(reply, 4000).replace(/^🎤\s*/, '')
-  if (last && last.from === 'them' && cleanText(last.text, 4000).replace(/^🎤\s*/, '') === said) lines.pop()
+  const said = cleanText(reply, 4000).replace(/^\u{1F3A4}\s*/u, '')
+  if (last && last.from === 'them' && cleanText(last.text, 4000).replace(/^\u{1F3A4}\s*/u, '') === said) lines.pop()
   return lines.slice(-12).map(l => `${l.from === 'us' ? 'US' : 'THEM'}: ${cleanText(l.text, 600).replace(/\s*\n\s*/g, ' / ')}`).join('\n')
 }
 
