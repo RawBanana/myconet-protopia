@@ -75,7 +75,12 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   replies (tables, trigger and minute sweep in `instance/migrations/20270125900000_protopia_whatsapp_rules.sql`, applied
   11 Dec 2026 with Roux's OK: see `instance/log/2026-12-11-whatsapp-rules-migration.md`), with a test mode that limits
   automations to listed test numbers (`instance/migrations/20270126900000_protopia_whatsapp_test_mode.sql`, applied
-  11 Dec 2026 with Roux's OK: see `instance/log/2026-12-11-whatsapp-test-mode-migration.md`).
+  11 Dec 2026 with Roux's OK: see `instance/log/2026-12-11-whatsapp-test-mode-migration.md`). The rules, test mode and
+  laundry's WhatsApp handling run in the Lovable website's dispatcher ("Protopia Community Hub"): the trigger on
+  `whatsapp_messages` wakes it, and the minute pg_cron job (`private.whatsapp_rules_sweep`) calls
+  `public.whatsapp_dispatch_poke('rules')` for delayed replies (applied live 11 Dec 2026). The portal's runner route
+  (`POST /api/whatsapp/rules/run`) is no longer called; `WHATSAPP_RULES_KEY` and the Vault secret `whatsapp_rules_key`
+  aren't needed. The portal keeps the admin page, the rules and test-mode tables, and the outbox inserts.
 - Why only here: Protopia is the only community with a WhatsApp Business number and the `whatsapp_*` tables (made
   outside the repo's migrations).
 - Files: `instance/config.jsonc`; **core exception** until it ships in core: `web/src/core/lib/modules.ts`,
