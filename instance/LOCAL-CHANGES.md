@@ -15,6 +15,81 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-15 — WhatsApp contacts with labels, linked to portal applications (Claude, for Roux)
+- What: everyone who messages the WhatsApp number is saved as a contact (a trigger on `whatsapp_messages`; everyone
+  who wrote before is added once). Admin › WhatsApp shows each contact's labels, a filter by label, and on the open
+  chat: the team's name for them, labels (toggle, or type a new one), a note, and any portal stay application with the
+  same phone number (`stay_contacts.phone`) linked to its stay page. The AI adds Stay / Volunteer / Apprentice / Event /
+  Partnership / Guest from what the person asked about (a trigger on `whatsapp_ai_conversations.intent`), never removes
+  one. Migration `instance/migrations/20270131900000_protopia_whatsapp_contacts.sql` (applied 15 Dec 2026).
+- Also: the AI try box calls the site at protopiacommunity.com (the Lovable URL now redirects there).
+- Also: each of our messages in the inbox shows who sent it (🤖 AI / Auto-reply / Laundry bot, or 👤 Team · portal / phone, from `whatsapp_messages.source`); the list says "AI:" instead of "You:" for the AI's.
+- Why only here: the WhatsApp module is Protopia's for now.
+- Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/{contacts.ts,ContactCard.tsx,WhatsAppInbox.tsx}`,
+  `web/src/app/api/admin/whatsapp/contacts/route.ts`, `web/src/app/api/admin/whatsapp/ai/try/route.ts`.
+- Core later? maybe, with the WhatsApp module.
+
+## 2026-12-12 — WhatsApp AI: editable from the portal, questions log, keeps talking after one question (Claude, for Roux)
+- What: one question the AI can't answer goes to the team (`ask_team`) and the AI keeps the chat; only partnerships,
+  events, complaints, booking changes or a request for a person hand it over. Every question people ask is saved
+  (`whatsapp_ai_questions`); open ones are answered on the new page Admin › WhatsApp › AI assistant (send to the guest,
+  teach the AI). The same page edits facts (sections), the flow (steps), approved links, tone, rules, hand-off numbers
+  and a second-brain source (off until it exists), keeps a history of saves, and has a "try a message" dry run (the
+  Lovable site runs it with the admin's sign-in). Migration `instance/migrations/20270129900000_protopia_whatsapp_ai_config.sql`
+  (applied 14 Dec 2026).
+- Why only here: the WhatsApp module is Protopia's for now.
+- Files (**core exception**, like the rest of the WhatsApp module): `web/src/modules/whatsapp/ai/*`,
+  `web/src/app/admin/whatsapp/ai/page.tsx`, `web/src/app/api/admin/whatsapp/ai/{questions,history,try}/route.ts`.
+- Core later? maybe, with the WhatsApp module.
+
+## 2026-12-11 — WhatsApp AI assistant: from first message to a booked stay (Claude, for Roux)
+- What: Admin › WhatsApp gets an "AI assistant" part: on/off (starts off), model (Claude Sonnet 5.5 by default), what it
+  knows (started from the website's prices), which room the booking link opens on, who hears about each kind of
+  hand-off, a daily reply limit and a pause after a person replies; per conversation its stage in the funnel, what it
+  knows, Stop / Hand back to the AI, and its log. The brain is `web/src/modules/whatsapp/ai/engine.ts` (tested in
+  `engine.test.ts`): Claude proposes a structured answer, the code decides (allowlisted actions, links built by code,
+  prices and links in replies checked against the settings, guest text treated as data). The Lovable site runs it in its
+  dispatcher after test mode and laundry, before the rules, with the `ANTHROPIC_API_KEY` secret (on the site only).
+  Tables in `instance/migrations/20270128900000_protopia_whatsapp_ai.sql` (applied 11 Dec 2026 with Roux's OK: `instance/log/2026-12-11-whatsapp-ai-migration.md`).
+- Why only here: builds on the WhatsApp module, Protopia-only for now.
+- Files: `instance/migrations/20270128900000_protopia_whatsapp_ai.sql`; **core exception** until it ships in core:
+  `web/src/modules/whatsapp/ai/`, `web/src/modules/whatsapp/RulesPanel.tsx`, `web/src/app/api/admin/whatsapp/ai/`.
+  Needs Oz's or Sonia's OK.
+- Core later? maybe, with the WhatsApp module.
+
+## 2026-12-11 — Laundry: requests, the ledger, and WhatsApp (Claude, for Roux)
+- What: the `"laundry"` module turned on in `instance/config.jsonc`: a Laundry tab (`/laundry`) where anyone signed in asks
+  for laundry for their room, and admins keep the ledger (to weigh, owed, paid) at $5 a kilo. With laundry on WhatsApp
+  turned on in its settings, "laundry room 4" sent to the number is logged and acknowledged, and the laundry person's
+  "Room 4 3.2kg" weighs it and tells the room what it costs, with the payment link (a placeholder until there is one).
+  Tables in `instance/migrations/20270127900000_protopia_laundry.sql` (applied 11 Dec 2026 with Roux's OK: `instance/log/2026-12-11-laundry-migration.md`). Respects WhatsApp test mode.
+- Why only here: Protopia's laundry service; builds on the WhatsApp module, also Protopia-only for now.
+- Files: `instance/config.jsonc`, `instance/migrations/20270127900000_protopia_laundry.sql`; **core exception** until it
+  ships in core: `web/src/modules/laundry/`, `web/src/app/laundry/`, `web/src/app/api/laundry/`,
+  `web/src/app/api/admin/laundry/`, `web/src/modules/whatsapp/runner.ts`, `web/src/app/api/whatsapp/rules/run/route.ts`,
+  `web/src/core/lib/modules.ts`, `web/src/core/lib/nav.ts`, `web/scripts/instance.mjs`, `changes/laundry.md`. Needs Oz's or Sonia's OK.
+- Core later? maybe: as an optional module, once another community wants it.
+
+## 2026-12-11 — Admin › WhatsApp: incoming WhatsApp messages, live (Claude, for Roux)
+- What: the `"whatsapp"` module turned on in `instance/config.jsonc`: an admin-only page, `/admin/whatsapp`, that lists
+  the rows of `whatsapp_messages` (filled by the main website's WhatsApp webhook) and checks for new ones every 5 seconds.
+  Admins can reply (free text inside WhatsApp's 24-hour window, an approved template outside it) and set automatic
+  replies (tables, trigger and minute sweep in `instance/migrations/20270125900000_protopia_whatsapp_rules.sql`, applied
+  11 Dec 2026 with Roux's OK: see `instance/log/2026-12-11-whatsapp-rules-migration.md`), with a test mode that limits
+  automations to listed test numbers (`instance/migrations/20270126900000_protopia_whatsapp_test_mode.sql`, applied
+  11 Dec 2026 with Roux's OK: see `instance/log/2026-12-11-whatsapp-test-mode-migration.md`). The rules, test mode and
+  laundry's WhatsApp handling run in the Lovable website's dispatcher ("Protopia Community Hub"): the trigger on
+  `whatsapp_messages` wakes it, and the minute pg_cron job (`private.whatsapp_rules_sweep`) calls
+  `public.whatsapp_dispatch_poke('rules')` for delayed replies (applied live 11 Dec 2026). The portal's runner route
+  (`POST /api/whatsapp/rules/run`) is no longer called; `WHATSAPP_RULES_KEY` and the Vault secret `whatsapp_rules_key`
+  aren't needed. The portal keeps the admin page, the rules and test-mode tables, and the outbox inserts.
+- Why only here: Protopia is the only community with a WhatsApp Business number and the `whatsapp_*` tables (made
+  outside the repo's migrations).
+- Files: `instance/config.jsonc`; **core exception** until it ships in core: `web/src/core/lib/modules.ts`,
+  `web/src/core/lib/nav.ts`, `web/src/modules/whatsapp/`, `web/src/app/admin/whatsapp/`, `web/src/app/api/admin/whatsapp/`,
+  `web/src/app/api/whatsapp/rules/run/`, `web/scripts/instance.mjs`, `instance/migrations/20270125900000_protopia_whatsapp_rules.sql`, `instance/migrations/20270126900000_protopia_whatsapp_test_mode.sql`, `changes/whatsapp-inbox.md`. Needs Oz's or Sonia's OK.
+- Core later? yes: `npm run upstream` once the team agrees.
+
 ## 2026-12-11 — The account emails in Protopia's words (Claude, for Sonia)
 - What: Supabase Auth's email templates (confirm email, reset password, sign-in link, invite, change email) rewritten
   and rendered with the booking emails' layout; applied to Supabase's Auth settings.
