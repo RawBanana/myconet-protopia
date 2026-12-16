@@ -22,7 +22,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Files: `web/src/modules/m07-ops/{OpsClient.tsx,ProjectModal.tsx,TaskModal.tsx,PersonPicker.tsx,types.ts,ops-v4.css,task-window.css}`,
   `web/src/app/operations/{page.tsx,[id]/page.tsx}`, `web/src/modules/m18-meetings/lib/draft-tasks.ts`,
   `web/src/core/types/supabase.ts`, `supabase/migrations/20270203000000_task_people.sql`.
-- Data: `instance/migrations/20270202900000_protopia_david_tasks_to_roux.sql` (David's open tasks to Roux; not applied).
+- Data: `instance/migrations/20270207900000_protopia_david_tasks_to_roux.sql` (David's open tasks to Roux; not applied).
 - Core later? yes
 
 ## 2026-12-11 — The account emails in Protopia's words (Claude, for Sonia)
