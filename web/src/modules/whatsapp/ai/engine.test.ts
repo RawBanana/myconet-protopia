@@ -274,7 +274,7 @@ test('funnel steps, approved links, tone and rules come from the settings', () =
   assert.ok(compileFacts([]) === '')
 })
 
-test('not sure: no reply, 👀 on the message, the team is told, and the AI waits until a person has replied', () => {
+test('not sure: no reply, eyes on the message, the team is told, and the AI waits until a person has replied', () => {
   const p = decide(conv(), out({ action: 'wait_for_team', handoff_reason: 'Mentions a deposit paid in November we have no record of', reply: 'ignored' }), settings, 'Did you get my deposit?', NOW)
   assert.deepEqual(p.replies, [])
   assert.equal(p.react, WAITING_REACTION)
@@ -357,7 +357,7 @@ test('a hand-to-the-team message never ends in a pitch', () => {
     noQuestions("Love that. I've passed your cacao question to the team, and they'll reply here. We do have permaculture on the volunteer program. Are you thinking of a longer stay, like volunteering for a month?"),
     "Love that. I've passed your cacao question to the team, and they'll reply here. We do have permaculture on the volunteer program.",
   )
-  assert.equal(noQuestions('¿Cuántas personas? 🌿'), FALLBACK_REPLY)
+  assert.equal(noQuestions('¿Cuántas personas? \u{1F33F}'), FALLBACK_REPLY)
   assert.equal(noQuestions("I've asked the team. They'll reply here soon!"), "I've asked the team. They'll reply here soon!")
   const prompt = systemPrompt(settings)
   assert.match(prompt, /stop: no question and no pitch/)

@@ -336,7 +336,7 @@ function Bubble({ m, incoming, isNew, reactions }: { m: WhatsAppMessage; incomin
               <span title={who.bot ? 'Sent automatically' : 'Sent by a person on the team'}
                 style={{ marginRight: 6, padding: '0 6px', borderRadius: 999, fontWeight: 600,
                   border: `1px solid ${who.bot ? '#7c3aed66' : '#16a34a66'}`, color: who.bot ? '#7c3aed' : '#15803d' }}>
-                {who.bot ? '🤖 ' : '👤 '}{who.label}
+                {who.label}
               </span>
             )
           })()}
