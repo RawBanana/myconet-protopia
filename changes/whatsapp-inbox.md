@@ -26,12 +26,16 @@ Delivered → Read, or Failed with the reason. Automatic replies queue the same 
 modules use `enqueueWhatsApp(db, message, source, clientRef)` from `web/src/modules/whatsapp/api.ts`.
 Automatic replies: rules (first message / any message / keywords / outside opening hours → a text or a template,
 after a delay, at most once per N hours per number, in order), each off until an admin turns it on, with a Test that
-sends nothing. A trigger on `whatsapp_messages` queues each inbound message and asks
-`POST /api/whatsapp/rules/run` (key `WHATSAPP_RULES_KEY`), and pg_cron asks again every minute while a reply waits;
-tables and functions in `instance/migrations/20270125900000_protopia_whatsapp_rules.sql`.
+sends nothing. Rules, test mode and laundry's WhatsApp handling run in the Lovable website's dispatcher ("Protopia
+Community Hub"), not in the portal: the trigger on `whatsapp_messages` wakes the dispatcher, and the existing
+once-a-minute pg_cron job (`private.whatsapp_rules_sweep`) now calls `public.whatsapp_dispatch_poke('rules')` for
+delayed replies (applied live on 11 Dec 2026). The portal's own runner route (`POST /api/whatsapp/rules/run` with
+`WHATSAPP_RULES_KEY`) is no longer called, and neither `WHATSAPP_RULES_KEY` nor the Vault secret `whatsapp_rules_key`
+is needed. The portal still owns the admin page, the rules and test-mode tables
+(`instance/migrations/20270125900000_protopia_whatsapp_rules.sql`) and the outbox inserts.
 Test mode (on by default): while it's on, automations only answer the test numbers an admin lists (with labels; "Add
 this conversation" adds the open chat's number); everyone else is skipped before any handler runs and shows as
-"skipped: test mode" in the log. Turning it off asks first. Other modules check it with `automationAllowed(db, phone)`
-(`web/src/modules/whatsapp/test-mode.ts`, re-exported from `runner.ts`). Stored in `whatsapp_auto_settings`
+"skipped: test mode" in the log. Turning it off asks first. The dispatcher applies it; the portal's `automationAllowed(db, phone)`
+(`web/src/modules/whatsapp/test-mode.ts`) reads the same setting. Stored in `whatsapp_auto_settings`
 (`instance/migrations/20270126900000_protopia_whatsapp_test_mode.sql`, applied 11 Dec 2026); without it, automations
 send nothing.
