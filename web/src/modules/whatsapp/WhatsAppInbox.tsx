@@ -210,10 +210,13 @@ export default function WhatsAppInbox({ initial, initialError }: { initial: What
         title="WhatsApp"
         subtitle={<>Messages to {COMMUNITY_NAME}&rsquo;s WhatsApp number, as they arrive. <b>{today}</b> today.</>}
         actions={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}
-            title={checked ? `Last checked ${fmtDate(checked, 'time')}` : undefined}>
-            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
-            {live ? 'Live' : 'Paused while this tab is hidden'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+            <a href="/admin/whatsapp/team" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', border: '1px solid var(--rule)', borderRadius: 999, padding: '4px 11px', textDecoration: 'none' }}>Team check-ins</a>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}
+              title={checked ? `Last checked ${fmtDate(checked, 'time')}` : undefined}>
+              <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
+              {live ? 'Live' : 'Paused while this tab is hidden'}
+            </span>
           </span>
         }
       />

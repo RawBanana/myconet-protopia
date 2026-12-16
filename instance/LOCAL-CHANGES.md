@@ -15,6 +15,17 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-15 — Team check-ins on WhatsApp (Claude, for Roux)
+- What: Admin › WhatsApp › Team. Chosen team members get a morning WhatsApp with their top open tasks from Operations
+  (assigned to them, priority then due date), in English or Spanish, at their own time and days; admins can send anyone a
+  question ("3 people arrive tomorrow, are the beds ready?"). Replies, typed or voice notes, are read by
+  `web/src/modules/whatsapp/team/engine.ts` (Claude fills a fixed JSON; code keeps only the tasks and questions that were
+  sent) and `public.whatsapp_team_apply()` changes status, due date, progress and notes, adds new tasks as drafts, and
+  records answers. Every change is logged with Undo (or Apply/Dismiss in "suggest only" mode). The website sends the
+  queued messages and routes team numbers' replies. Migration `instance/migrations/20270201900000_protopia_whatsapp_team.sql`
+  (applied 15 Dec 2026, Roux's OK).
+- Why only here: the WhatsApp module is Protopia's for now.
+
 ## 2026-12-15 — WhatsApp contacts with labels, linked to portal applications (Claude, for Roux)
 - What: everyone who messages the WhatsApp number is saved as a contact (a trigger on `whatsapp_messages`; everyone
   who wrote before is added once). Admin › WhatsApp shows each contact's labels, a filter by label, and on the open
