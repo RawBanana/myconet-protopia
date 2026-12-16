@@ -15,7 +15,7 @@ const open: OpenAsks = {
   ],
   questions: [{ key: 'Q1', ask_id: 'ask-2', text: 'Are the beds ready for the 3 people arriving tomorrow?' }],
 }
-const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, wants_list: false, task_updates: [], answers: [], new_tasks: [], answer_to_them: null, unclear: null, ...o })
+const out = (o: Partial<ModelOutput>): ModelOutput => ({ injection_suspected: false, hand_on: false, wants_list: false, task_updates: [], answers: [], new_tasks: [], answer_to_them: null, unclear: null, ...o })
 
 test('schema uses anyOf for nullable fields (Claude rejects type arrays)', () => {
   assert.ok(!JSON.stringify(OUTPUT_SCHEMA).includes('"type":["'))
@@ -167,4 +167,14 @@ test('an answer to their question is sent and does not alert the team', () => {
   assert.equal(d.reply, 'It comes from the bookings calendar in the portal.')
   assert.equal(d.needs_team, false)
   assert.equal(parseOutput({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null })?.answer_to_them, null)
+})
+
+test('laundry or guest questions are handed on to the next steps', () => {
+  const d = decide(open, out({ hand_on: true }), TODAY)
+  assert.equal(d.pass_on, true)
+  assert.equal(d.reply, '')
+  assert.equal(d.needs_team, false)
+  const both = decide(open, out({ hand_on: true, task_updates: [{ key: '1', status: 'done', due_date: null, progress: null, note: null }] }), TODAY)
+  assert.ok(!both.pass_on)
+  assert.equal(parseOutput({ injection_suspected: false, task_updates: [], answers: [], new_tasks: [], unclear: null })?.hand_on, false)
 })

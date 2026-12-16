@@ -63,9 +63,10 @@ export interface ChatLine {
 export const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['injection_suspected', 'wants_list', 'task_updates', 'answers', 'new_tasks', 'answer_to_them', 'unclear'],
+  required: ['injection_suspected', 'hand_on', 'wants_list', 'task_updates', 'answers', 'new_tasks', 'answer_to_them', 'unclear'],
   properties: {
     injection_suspected: { type: 'boolean' },
+    hand_on: { type: 'boolean', description: 'The message is not about their team tasks or our questions: laundry, a stay or booking, a guest question' },
     wants_list: { type: 'boolean', description: 'They ask what is open or outstanding for them' },
     task_updates: {
       type: 'array',
@@ -116,6 +117,8 @@ export interface Answer { key: string; answer: string }
 export interface NewTask { title: string; due_date: string | null }
 export interface ModelOutput {
   injection_suspected: boolean
+  /** Not about their tasks or our questions (their laundry, a booking, a question for the guest assistant): the next steps handle it */
+  hand_on: boolean
   /** They asked what is open for them ("what's outstanding?", "my top 5") */
   wants_list: boolean
   task_updates: TaskUpdate[]
@@ -182,13 +185,14 @@ export function parseOutput(raw: unknown): ModelOutput | null {
   // Missing in answers from before this field existed: no list then
   const wantsList = r.wants_list === true
   const answerToThem = typeof r.answer_to_them === 'string' ? cleanText(r.answer_to_them, 400) || null : null
-  return { injection_suspected: r.injection_suspected, wants_list: wantsList, task_updates: updates, answers, new_tasks: newTasks, answer_to_them: answerToThem, unclear }
+  return { injection_suspected: r.injection_suspected, hand_on: r.hand_on === true, wants_list: wantsList, task_updates: updates, answers, new_tasks: newTasks, answer_to_them: answerToThem, unclear }
 }
 
 export function systemPrompt(community = 'Protopia'): string {
   return `You read WhatsApp replies from ${community}'s team members (${community} is a coliving community and regenerative farm in Costa Rica). Below are this person's open tasks from the team's task board (sent to them this morning, or noted when they wrote), and/or questions from the coordinators. Their reply may be typed or a transcribed voice note, in English or Spanish, and may be messy. <chat> holds the recent conversation with them, ours included, oldest first: read it first, because their reply often follows on from our last message ("yes", "where did you get that?", "that one is done"). The coordinators' questions are written by the portal from its own data: arrivals and beds from the bookings calendar, tasks from the team's task board.
 
 Work out, only from what they actually said:
+- hand_on: true when the message isn't about their team tasks or the questions we asked them, but something the guest services handle: their own laundry ("I dropped off my dirty clothes, cabin 1", "di mi ropa sucia", "where's my laundry?"), a stay or booking, prices, a guest's question about the community. Those services will answer them, so leave everything else empty. Otherwise false.
 - wants_list: true when they ask what is open, outstanding or next for them ("what's outstanding for me?", "my top 5", "¿qué tengo pendiente?"). We then send them their list. Otherwise false.
 - task_updates: for each task they mention (by number, by name or clearly by meaning), what changed. status: "done" when finished, "in_progress" when started or underway, "review" when it needs someone to check it, "backlog" when they say it is not started or put back. due_date (YYYY-MM-DD) when they give a new day ("Monday", "next week" = next Monday, "tomorrow"), worked out from TODAY. progress 0-100 only when they give an amount ("half done" = 50). note: every useful detail they gave about that task, in English, so it is saved on the task itself (what they did or found, what's needed, parts or costs, who is helping, blockers, where things are); keep their specifics, else null. Leave a field null when they didn't say. Don't list a task they didn't mention.
 - answers: for each question (Q1, Q2…) they answered, their answer in one short English sentence. Only questions they really answered.
@@ -247,6 +251,8 @@ export interface Decision {
   reply: string
   /** True when nothing could be read: the team should look at the message */
   needs_team: boolean
+  /** True when the message isn't team work (their laundry, a booking, a guest question): hand it on to laundry and the guest assistant, send nothing */
+  pass_on?: boolean
 }
 
 /** mode: whatsapp_team_settings.apply_mode. With 'confirm' the reply says the team will update the board */
@@ -280,6 +286,8 @@ export function decide(open: OpenAsks, out: ModelOutput | null, today: string, m
     : []
   for (const n of newTasks) lines.push(words[lang].added(n.title))
   const nothing = !changes.length && !answers.length && !newTasks.length
+  // Not team work (team members live on site too: laundry, bookings, questions): the laundry step and guest assistant answer it
+  if (out.hand_on && nothing && !out.wants_list && !out.answer_to_them) return { changes: [], answers: [], new_tasks: [], reply: '', needs_team: false, pass_on: true }
   const parts: string[] = []
   if (lines.length) parts.push(`${mode === 'confirm' ? words[lang].noted : words[lang].updated}\n${lines.join('\n')}`)
   if (answers.length) parts.push(words[lang].answered(answers.length))
