@@ -13,7 +13,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 /** Names from the shared v4 icon set (core/components/v4/icons.ts) */
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
-  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed'
+  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop'
 
 export interface MenuItem {
   key: string
@@ -33,11 +33,18 @@ export interface MenuGroup {
   items: MenuItem[]
 }
 
+/** Admin › WhatsApp: incoming WhatsApp messages, live (module 'whatsapp'; the page lets in admins only) */
+const WHATSAPP_ITEM: MenuItem[] = moduleOn('whatsapp')
+  ? [{ key: 'whatsapp', name: 'WhatsApp', href: '/admin/whatsapp', icon: 'chat', admin: true }]
+  : []
+
 export function menuGroups(communityName: string): MenuGroup[] {
   return [
     { label: 'You', items: [
       // Design review (decision #83): "Dashboard", without "My"
       { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
+      // Laundry (module 'laundry'): ask for laundry and see what you owe; admins see every room's ledger
+      ...(moduleOn('laundry') ? [{ key: 'laundry', name: 'Laundry', href: '/laundry', icon: 'drop' as const }] : []),
     ] },
     { label: 'Community', line: 'Who we are and what’s here', items: [
       { key: 'about', name: `About ${communityName}`, href: '/about', icon: 'book' },
@@ -66,11 +73,13 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
       { key: 'people', name: 'People', href: '/admin/people', icon: 'users' as const, admin: true },
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
+      ...WHATSAPP_ITEM,
     ] : [
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'box' as const, admin: true },
       // Circle leads may look; only admins change it (the page decides)
       { key: 'permissions', name: 'Permissions', href: '/admin/permissions', icon: 'shield' as const, admin: true },
+      ...WHATSAPP_ITEM,
     ] },
   ]
 }
