@@ -6,7 +6,7 @@
 -- site as it does for any new message. The site looks at the message again with the whole chat; if a person answered
 -- in the meantime, or the guest wrote something newer, the AI stays quiet.
 --
--- Status: NOT APPLIED. Apply only with Roux's OK.
+-- Status: APPLIED to live 2026-12-16 (Roux's OK) via the Supabase SQL editor; verified (setting 30, retry_at column, sweep updated).
 
 alter table public.whatsapp_ai_settings
   add column if not exists human_step_in_minutes integer not null default 30
