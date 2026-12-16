@@ -223,7 +223,7 @@ function RuleEditor({ rule, test: testMode, phone, onSave, onClose, onDelete }: 
       {r.response_kind === 'text' ? (
         <>
           <textarea value={r.response_text} onChange={e => set('response_text', e.target.value)} rows={4} maxLength={4096} style={{ ...field, marginTop: 6, resize: 'vertical' }}
-            placeholder={'Hi! Thanks for writing to Protopia 🌱 We reply within a day. To plan a stay: https://…'} />
+            placeholder={'Hi! Thanks for writing to Protopia. We reply within a day. To plan a stay: https://…'} />
           {links.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>Links: {links.join(' · ')} (WhatsApp shows a preview of the first)</div>}
         </>
       ) : (
