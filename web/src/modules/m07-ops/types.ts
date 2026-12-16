@@ -20,6 +20,8 @@ export interface Project {
   updated_at?: string
   created_by?: string | null
   lead_user_id?: string | null
+  /** Everyone else on it besides the lead (migration 20270203000000_task_people) */
+  people?: string[] | null
   /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
   tags?: string[] | null
 }
@@ -29,6 +31,8 @@ export type ProjectSummary = Pick<Project, 'id' | 'title'>
 export interface Deliverable {
   /** Free notes on the task (v4.31.0) */
   notes?: string | null
+  /** Everyone else on it besides the person it's assigned to (migration 20270203000000_task_people) */
+  people?: string[] | null
   id: string
   /** null: a task on its own, on the main board (v4.34.0) */
   project_id: string | null

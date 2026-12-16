@@ -12,7 +12,7 @@ import { setAgentContext } from '@/core/lib/agent-context'
 import { fmtTaskWhen, isTaskOverdue } from '@/core/lib/tasks'
 import { circleChangeBlock, projectEditBlock, type PermissionNotice } from '@/core/lib/ops-permissions'
 import { CalendarPicker } from './CalendarPicker'
-import { PersonAvatar } from './PersonPicker'
+import { PersonAvatar, PersonPicker, PeoplePicker, PeopleRead } from './PersonPicker'
 import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
 import { addedByText, emitTaskChange, type TaskPerson, type TaskTeamOption } from './TaskModal'
 import type { Deliverable, Project } from './types'
@@ -61,6 +61,10 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
   const [circle, setCircle] = useState(project.circle && circles.has(project.circle) ? project.circle : '')
   const [teamId, setTeamId] = useState(project.team_id ?? '')
   const [tags, setTags] = useState<string[]>(project.tags ?? [])
+  // Who leads it can change (Protopia's board review, 15 Dec: a lead who left stayed on their tasks, "I can't edit").
+  // '' leaves it to whoever added it, as before
+  const [leadId, setLeadId] = useState(project.lead_user_id ?? '')
+  const [others, setOthers] = useState<string[]>(project.people ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [subTitle, setSubTitle] = useState('')
@@ -101,6 +105,8 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
     const changes = {
       title: title.trim().slice(0, 300), description: description.trim() || null, status,
       deadline: deadline || null, circle: circle || null, team_id: teamId || null,
+      lead_user_id: leadId || null,
+      people: others.filter(x => x !== (leadId || project.created_by)),
       ...(project.tags != null || tags.length ? { tags } : {}),
     }
     // RLS rejects silently (0 rows, no error), so ask for the row back to tell
@@ -130,7 +136,7 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
     setAdding(true); setError('')
     const { data: sub, error: e } = await supabase.from('deliverables').insert({
       project_id: project.id, title: name.slice(0, 300), circle: project.circle ?? null, team_id: project.team_id ?? null, status: 'backlog', progress: 0,
-    }).select('id, title, project_id, circle, team_id, status, progress, due_date, due_time, assignee_id, assignee_name, priority, notes, needs_review, source, created_by, created_at, tags').single()
+    }).select('id, title, project_id, circle, team_id, status, progress, due_date, due_time, assignee_id, assignee_name, people, priority, notes, needs_review, source, created_by, created_at, tags').single()
     setAdding(false)
     if (e || !sub) { setError(e?.message ?? 'The subtask didn’t save.'); return }
     emitTaskChange({ kind: 'saved', task: sub as Deliverable })
@@ -165,8 +171,10 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
               ) : <div className="pm-read">{STATUS_LABEL[project.status] ?? project.status}</div>}
             </div>
             {seesPeople && <div>
-              {label('Lead')}
-              <div className="pm-read pp-read">{lead ? <><PersonAvatar name={lead.name} src={lead.avatar_url} size={24} />{lead.name}</> : <span style={{ color: 'var(--ink-4)' }}>Nobody yet</span>}</div>
+              {label('Lead', canManage ? 'pm-lead' : undefined)}
+              {canManage
+                ? <PersonPicker id="pm-lead" value={leadId || (project.created_by ?? '')} onChange={setLeadId} people={people} userId={userId} allowNameTag={false} />
+                : <div className="pm-read pp-read">{lead ? <><PersonAvatar name={lead.name} src={lead.avatar_url} size={24} />{lead.name}</> : <span style={{ color: 'var(--ink-4)' }}>Nobody yet</span>}</div>}
             </div>}
             <div>
               {label('Deadline')}
@@ -191,6 +199,15 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
               </div>
             )}
           </div>
+
+          {seesPeople && (
+            <div className="pm-field">
+              {label('Also on it', canManage ? 'pm-people' : undefined)}
+              {canManage
+                ? <PeoplePicker id="pm-people" value={others} onChange={setOthers} people={people} userId={userId} exclude={leadId || project.created_by} />
+                : <PeopleRead ids={project.people ?? []} people={people} />}
+            </div>
+          )}
 
           <div className="pm-field">
             {label('Tags', 'pm-tags')}

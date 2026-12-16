@@ -36,12 +36,12 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
 
   const { data: projects } = await supabase
     .from('projects')
-    .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, tags')
+    .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, people, tags')
     .order('created_at', { ascending: false })
 
   const { data: deliverablesRaw } = await supabase
     .from('deliverables')
-    .select('id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
+    .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
     .order('due_date', { ascending: true })
 
   // Visitors don't see who a task is assigned to (decision #73)
@@ -66,6 +66,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     status: (d.status as string) ?? 'backlog',
     progress: d.progress,
     tags: (d.tags ?? []) as string[],
+    people: (user ? d.people ?? [] : []) as string[],
     created_at: (d.created_at ?? null) as string | null,
     assignee_username: d.user_profiles?.username ?? null,
   }))
@@ -108,6 +109,9 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
   const uniqueUserIds = [...new Set([
     ...allProjects.map(p => p.created_by).filter(Boolean) as string[],
     ...allProjects.map(p => p.lead_user_id).filter(Boolean) as string[],
+    // Everyone else on a task (signed in only, decision #73), and on a subtask
+    ...(user ? allProjects.flatMap(p => (p.people ?? []) as string[]) : []),
+    ...deliverables.flatMap(d => d.people),
   ])]
   const { data: userProfilesData } = uniqueUserIds.length > 0
     ? await supabase.from('user_profiles').select('id, first_name, username').in('id', uniqueUserIds)

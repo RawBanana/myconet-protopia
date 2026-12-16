@@ -932,6 +932,7 @@ export type Database = {
       }
       deliverables: {
         Row: {
+          people: string[]
           assignee_id: string | null
           assignee_name: string | null
           circle: string | null
@@ -959,6 +960,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          people?: string[]
           assignee_id?: string | null
           assignee_name?: string | null
           circle?: string | null
@@ -985,6 +987,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          people?: string[]
           assignee_id?: string | null
           assignee_name?: string | null
           circle?: string | null
@@ -1888,6 +1891,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          people: string[]
           circle: string | null
           created_at: string
           created_by: string | null
@@ -1908,6 +1912,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          people?: string[]
           circle?: string | null
           created_at?: string
           created_by?: string | null
@@ -1927,6 +1932,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          people?: string[]
           circle?: string | null
           created_at?: string
           created_by?: string | null
