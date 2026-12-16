@@ -18,7 +18,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 ## 2026-12-15 — Task board: search, Hide done, Select, change the lead, more people on a task (Claude, for Roux) · **core exception**
 - What: from Roux and Alban's board review. Search box, Hide done, Select to move several cards (and on touch screens),
   Lead editable in a task's window, Also on it (more than one person on a task or subtask), and the meeting assistant
-  gives due dates only for real deadlines. Core migration `20270203000000_task_people.sql` (not applied). Note:
+  gives due dates only for real deadlines. Core migration `20270203000000_task_people.sql` (applied to live 16 Dec, by Roux). Note:
   `changes/task-board-search-select-people.md`. Waiting on Oz or Sonia's OK.
 - Why only here for now: asked for by Protopia; meant for core (written as a core change note).
 - Files: `web/src/modules/m07-ops/{OpsClient.tsx,ProjectModal.tsx,TaskModal.tsx,PersonPicker.tsx,types.ts,ops-v4.css,task-window.css}`,
