@@ -17,16 +17,22 @@ function ResetPasswordForm() {
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [verified, setVerified] = useState(false)
+
+  // A ?token_hash= link (the reset email) is only spent when the new password is sent, so a mail
+  // scanner opening the link first can't use it up, and it works in any browser
+  const tokenHash = searchParams.get('token_hash')
 
   useEffect(() => {
-    // Links arrive as ?code= (asked for on this site) or #access_token= (sent by an
-    // admin or from Supabase); a failed link carries error_description instead
+    // Links arrive as ?token_hash= (the reset email), ?code= (older emails, asked for on this
+    // site) or #access_token= (sent by an admin); a failed link carries error_description instead
     const hash = new URLSearchParams(window.location.hash.slice(1))
     const code = searchParams.get('code')
     const failed = hash.get('error_description') ?? searchParams.get('error_description')
-    const expired = 'This reset link has expired or was already used. Links work once, for an hour, in the same browser you asked from. Request a new one below.'
+    const expired = 'This reset link has expired or was already used. Links work once, for an hour. Request a new one below.'
 
     if (failed) { setError(expired); return }
+    if (tokenHash) { setReady(true); return }
     if (hash.get('access_token') && hash.get('refresh_token')) {
       supabase.auth.setSession({ access_token: hash.get('access_token')!, refresh_token: hash.get('refresh_token')! })
         .then(({ error }) => {
@@ -37,10 +43,18 @@ function ResetPasswordForm() {
       return
     }
     if (!code) { setError('This page needs the link from your reset email. Request a new one below.'); return }
-    supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) setError(expired)
-      else setReady(true)
-    })
+    // The browser client trades a ?code= for a session by itself as it starts (detectSessionInUrl).
+    // Trading it a second time here always failed, which showed "expired" on every fresh link:
+    // wait for its start (getSession does), and only trade the code if it didn't
+    ;(async () => {
+      const { data } = await supabase.auth.getSession()
+      if (data.session) { window.history.replaceState(null, '', window.location.pathname); setReady(true); return }
+      const { error } = await supabase.auth.exchangeCodeForSession(code)
+      if (!error) { setReady(true); return }
+      setError(/verifier/i.test(error.message)
+        ? 'This link has to be opened in the same browser you asked for it from. Open it there, or request a new one below.'
+        : expired)
+    })()
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -49,6 +63,17 @@ function ResetPasswordForm() {
     if (password.length < 6) { setError('Password must be at least 6 characters'); return }
     setError('')
     setLoading(true)
+    // Once spent, the link's session stays: a second try (say the password was refused) skips it
+    if (tokenHash && !verified) {
+      const { error: linkError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+      if (linkError) {
+        setReady(false)
+        setError('This reset link has expired or was already used. Links work once, for an hour. Request a new one below.')
+        setLoading(false)
+        return
+      }
+      setVerified(true)
+    }
     const { error } = await supabase.auth.updateUser({ password })
     if (error) {
       setError(error.message)
