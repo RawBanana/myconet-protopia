@@ -17,6 +17,10 @@ const COMMUNITY = 'Protopia'
 const PORTAL = `${COMMUNITY} Portal`
 const SITE = 'https://portal.protopia.community'
 const LINK = '{{ .ConfirmationURL }}'
+// The reset link goes straight to the portal with the token; the portal spends it only when the new password is
+// sent (web/src/app/auth/reset-password). {{ .ConfirmationURL }} spent it on Supabase's side as soon as anything
+// opened the link (mail scanners do), and its ?code= worked only in the browser that asked
+const RESET_LINK = `${SITE}/auth/reset-password?token_hash={{ .TokenHash }}&type=recovery`
 const NAME = '{{ if .Data.first_name }}, {{ .Data.first_name }}{{ end }}'
 const REACH = 'Questions? Just reply to this email: it reaches the team.'
 
@@ -34,7 +38,7 @@ const emails: Record<string, StayMessage> = {
     subject: `Choose a new password for the ${PORTAL}`,
     headline: `Choose a new password${NAME}`,
     lines: ['Someone asked to reset the password of your account. Follow the button to choose a new one.', 'The link works once, for one hour.'],
-    button: { label: 'Choose a new password', url: LINK },
+    button: { label: 'Choose a new password', url: RESET_LINK },
     reach: REACH,
     why: "If you didn't ask, ignore this email: your password stays as it is.",
   },
