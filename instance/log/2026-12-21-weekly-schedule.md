@@ -8,6 +8,8 @@
   fill/build/publish/set_cell, daily cron `protopia-weekly-schedule` 12:00 UTC) and
   `20270210900100_protopia_weekly_schedule_board.sql` (the board of 21 Dec: regulars, this week's cells, RJ/Marius/Ciara
   marked on site from 21 Dec). Tested on local Postgres 16 with stubs; not applied to live yet (waits on Roux).
+- Days off (Roux, 21 Dec: Xenia off Thu 24 + Fri 25 for Christmas): `schedule_days_off`, anyone, both days included;
+  they get nothing those days and their regular duties are covered from who is on site. Team adds them on /schedule.
 - Open: Lynne, Gonzo, Xenia have no portal profile; Ava has two profiles and two stays (one "confirmed" duplicate);
   Alex's stay ended 20 Dec but Alex is on the board. The onboarding interview will later use `schedule_duties.skills`
   and `schedule_people.likes` (not read yet).

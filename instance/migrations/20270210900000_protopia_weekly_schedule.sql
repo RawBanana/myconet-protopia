@@ -14,6 +14,9 @@
 --                       on days that person is on site; with a name only (Xenia, who cooks) they always count
 --   schedule_people     per person: the name on the board, left out of the automatic rota (in_rota = false), and
 --                       notes for later
+--   schedule_days_off   anyone's days off (Roux, 21 Dec: "Xenia is taking Christmas off, so we'll need people to make the
+--                       meals"): they aren't put on anything those days, and their regular duties are covered from who
+--                       is on site
 --   schedule_weeks      a week (its Monday): draft or published. A published week stays as it is; drafts are
 --                       rebuilt every night so arrivals and departures show
 --   schedule_slots      who does what on which day: from a regular, filled automatically, or set by hand. Hand slots
@@ -90,6 +93,21 @@ create table if not exists public.schedule_people (
   updated_by  uuid references public.user_profiles(id) on delete set null
 );
 
+create table if not exists public.schedule_days_off (
+  id          uuid primary key default gen_random_uuid(),
+  profile_id  uuid references public.user_profiles(id) on delete cascade,
+  -- As on the board; matches regulars and slots by name too (Xenia has no profile)
+  name        text not null check (length(trim(name)) between 1 and 60),
+  -- Both days included: Thursday and Friday off is 24 to 25
+  starts_on   date not null,
+  ends_on     date not null,
+  note        text check (length(note) <= 200),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.user_profiles(id) on delete set null,
+  check (ends_on >= starts_on)
+);
+create index if not exists schedule_days_off_when on public.schedule_days_off (starts_on, ends_on);
+
 create table if not exists public.schedule_weeks (
   week_start    date primary key check (extract(isodow from week_start) = 1),
   status        text not null default 'draft' check (status in ('draft', 'published')),
@@ -120,18 +138,19 @@ alter table public.schedule_duties enable row level security;
 alter table public.schedule_regulars enable row level security;
 alter table public.schedule_people enable row level security;
 alter table public.schedule_weeks enable row level security;
+alter table public.schedule_days_off enable row level security;
 alter table public.schedule_slots enable row level security;
 revoke all on public.schedule_settings, public.schedule_duties, public.schedule_regulars, public.schedule_people,
-  public.schedule_weeks, public.schedule_slots from anon;
+  public.schedule_weeks, public.schedule_slots, public.schedule_days_off from anon;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_weeks', 'schedule_slots'] loop
+  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_weeks', 'schedule_slots', 'schedule_days_off'] loop
     execute format('drop policy if exists "schedule: signed in reads" on public.%I', t);
     execute format('create policy "schedule: signed in reads" on public.%I for select to authenticated using (true)', t);
   end loop;
-  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_people', 'schedule_weeks', 'schedule_slots'] loop
+  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_people', 'schedule_weeks', 'schedule_slots', 'schedule_days_off'] loop
     execute format('drop policy if exists "schedule: the team changes" on public.%I', t);
     execute format('create policy "schedule: the team changes" on public.%I for all to authenticated '
       'using ((select private.stays_host())) with check ((select private.stays_host()))', t);
@@ -205,9 +224,20 @@ $$;
 revoke all on function public.schedule_on_site(date, date) from public, anon;
 grant execute on function public.schedule_on_site(date, date) to authenticated;
 
+-- Is this person (by profile, else by name) off on that day?
+create or replace function private.schedule_is_off(p_day date, p_profile uuid, p_name text)
+ returns boolean language sql stable security definer set search_path to ''
+as $$
+  select exists (select 1 from public.schedule_days_off o
+                  where p_day between o.starts_on and o.ends_on
+                    and ((p_profile is not null and o.profile_id = p_profile) or lower(trim(o.name)) = lower(trim(p_name))))
+$$;
+revoke all on function private.schedule_is_off(date, uuid, text) from public, anon, authenticated;
+
 -- ── Building a week ──────────────────────────────────────────────────────────
 -- Keeps hand slots, and a cell with one is left as the team set it. From p_from (default: the whole week) takes away the regular and automatic slots and fills them
--- again: first the regulars who are here that day, then, for duties with auto_fill, the people on site (not on the day
+-- again: first the regulars who are here that day and not off (someone on site covers a regular who is off, on any
+-- duty), then, for duties with auto_fill, the people on site (not on the day
 -- they arrive) with the fewest slots this week, preferring someone with no other meal or crew slot that day and who
 -- didn't do the same duty the day before. Ties are broken by a hash of the
 -- person and the day, so a rebuild with the same people gives the same week.
@@ -222,6 +252,7 @@ declare
   r record;
   v_need int;
   v_made int := 0;
+  v_cover int;
 begin
   if extract(isodow from p_week) <> 1 then
     raise exception 'A week starts on a Monday' using errcode = '22023';
@@ -235,16 +266,23 @@ begin
       create temp table _here (profile_id uuid, name text, arriving boolean) on commit drop;
     end if;
     truncate _here;
-    insert into _here select h.profile_id, h.name, h.arriving from private.schedule_here(v_day) h;
+    insert into _here select h.profile_id, h.name, h.arriving from private.schedule_here(v_day) h
+     where not private.schedule_is_off(v_day, h.profile_id, h.name);
 
     for d in select * from public.schedule_duties where active and v_dow = any(days) order by sort, name loop
       -- A cell the team set by hand is theirs: nothing added to it
       continue when exists (select 1 from public.schedule_slots s where s.day = v_day and s.duty_id = d.id and s.source = 'hand');
-      -- Regulars who are here (or have no profile: staff who come in)
+      -- Regulars on a day off: someone on site covers each of them, also on a duty that isn't on the rota
+      select count(*) into v_cover from public.schedule_regulars g
+       where g.duty_id = d.id and v_dow = any(g.days)
+         and (g.starts_on is null or g.starts_on <= v_day) and (g.ends_on is null or g.ends_on > v_day)
+         and private.schedule_is_off(v_day, g.profile_id, g.name);
+      -- Regulars who are here (or have no profile: staff who come in), and not off
       for r in select g.* from public.schedule_regulars g
                 where g.duty_id = d.id and v_dow = any(g.days)
                   and (g.starts_on is null or g.starts_on <= v_day) and (g.ends_on is null or g.ends_on > v_day)
                   and (g.profile_id is null or exists (select 1 from _here h where h.profile_id = g.profile_id))
+                  and not private.schedule_is_off(v_day, g.profile_id, g.name)
                 order by g.created_at loop
         insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
         values (v_day, p_week, d.id, r.profile_id, trim(r.name), 'regular')
@@ -252,8 +290,10 @@ begin
         get diagnostics v_need = row_count; v_made := v_made + v_need;
       end loop;
 
-      if d.auto_fill then
-        v_need := d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id);
+      v_need := case when d.auto_fill
+                     then d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id)
+                     else v_cover end;
+      begin  -- fill the open places
         if v_need > 0 then
           with picked as (
             select h.profile_id, h.name from _here h
@@ -279,7 +319,7 @@ begin
           on conflict do nothing;
           get diagnostics v_need = row_count; v_made := v_made + v_need;
         end if;
-      end if;
+      end;
     end loop;
   end loop;
 

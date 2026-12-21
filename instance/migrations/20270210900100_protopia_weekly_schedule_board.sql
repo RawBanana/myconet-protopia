@@ -6,7 +6,8 @@
 --    (public.presence, the team's word over the bookings), so the schedule counts them: RJ, Marius, Ciara.
 --    Lynne, Gonzo and Xenia have no profile: Lynne and Xenia are regulars by name only; Gonzo is only on Monday's crew.
 -- 2. The standing assignments written next to each role, and Xenia on breakfast and lunch on weekdays.
--- 3. This week's meals and crew (Monday as written, the empty days filled), then the week is built and published.
+-- 3. Xenia's days off (24–25 Dec), this week's meals and crew (Monday as written, the empty days filled), then the
+--    week is built and published.
 -- Safe to run again: regulars are added once, presence and Monday's cells are set again.
 
 -- 1 ─ On site with no stay
@@ -59,6 +60,12 @@ begin
   end loop;
 end $$;
 
+-- Xenia takes Christmas off: Thursday 24 and Friday 25 (Roux, 21 Dec). Her breakfast and lunch those days are covered
+-- below (what the portal's own cover gave); later weeks are covered by the fill itself.
+insert into public.schedule_days_off (name, starts_on, ends_on, note)
+select 'Xenia', date '2026-12-24', date '2026-12-25', 'Christmas off (Roux, 21 Dec 2026)'
+ where not exists (select 1 from public.schedule_days_off where lower(name) = 'xenia' and starts_on = date '2026-12-24');
+
 -- 3 ─ This week's meals and crew. Monday as written on the board; Tuesday to Sunday were empty and are filled from who
 --     is on site (what the portal's own fill gave on a copy of the live data, 21 Dec), set by hand so the week stays
 --     exactly as it was written on the board. Then the week is built (regulars) and published.
@@ -78,10 +85,12 @@ begin
       ('Lunch',                  date '2026-12-23', '{Xenia,Roux}'),
       ('Dinner',                 date '2026-12-23', '{Jimena,Lewis,RJ}'),
       ('Cleaning crew: kitchen', date '2026-12-23', '{Ava,Ciara,Odette}'),
-      ('Lunch',                  date '2026-12-24', '{Xenia,Alban}'),
+      ('Breakfast',              date '2026-12-24', '{Ava}'),
+      ('Lunch',                  date '2026-12-24', '{Alban,Lewis}'),
       ('Dinner',                 date '2026-12-24', '{Ciara,Roux,Shiva}'),
       ('Cleaning crew: kitchen', date '2026-12-24', '{Jimena,Marius,RJ}'),
-      ('Lunch',                  date '2026-12-25', '{Xenia,Ava}'),
+      ('Breakfast',              date '2026-12-25', '{Jimena}'),
+      ('Lunch',                  date '2026-12-25', '{Ava,RJ}'),
       ('Dinner',                 date '2026-12-25', '{Alban,Lewis,Sebas}'),
       ('Cleaning crew: kitchen', date '2026-12-25', '{Ciara,Roux,Shiva}'),
       ('Brunch',                 date '2026-12-26', '{Marius,RJ}'),

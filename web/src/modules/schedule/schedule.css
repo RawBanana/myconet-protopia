@@ -51,3 +51,5 @@
 .sched-days button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rv-line, #d1d5db); font-size: 12px; }
 .sched-days button.is-on { background: #111827; color: #fff; border-color: #111827; }
 .sched-regular { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.sched-name.is-off { text-decoration: line-through; opacity: .6; }
+.sched-regular input { padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; }

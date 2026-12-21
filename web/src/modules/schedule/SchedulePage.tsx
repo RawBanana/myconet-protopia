@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, SECTION_LABEL, splitNames, weekDays,
-  type Duty, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+  addDays, DAY_SHORT, daysLabel, isOff, SECTION_LABEL, splitNames, weekDays,
+  type DayOff, type Duty, type Here, type Regular, type Section, type Settings, type Slot, type Week,
 } from './store'
 import './schedule.css'
 
@@ -28,7 +28,7 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
 
 export default function SchedulePage(props: {
   team: boolean; today: string; thisWeek: string; week: string; settings: Settings
-  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; initialError: string
+  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; initialError: string
 }) {
   const { team, today, thisWeek, week, onSite } = props
   const router = useRouter()
@@ -39,6 +39,7 @@ export default function SchedulePage(props: {
   const [settings, setSettings] = useState(props.settings)
   const [error, setError] = useState(props.initialError)
   const [busy, setBusy] = useState('')
+  const [daysOff, setDaysOff] = useState(props.daysOff)
   const [editing, setEditing] = useState<{ day: string; duty: string } | null>(null)
   const days = weekDays(week)
 
@@ -55,6 +56,7 @@ export default function SchedulePage(props: {
   const hereOn = (day: string) => onSite.filter(h => h.day === day)
   const active = duties.filter(d => d.active)
   const publishDay = DAY_LONG[settings.publish_dow - 1]
+  const offThisWeek = daysOff.filter(o => o.starts_on <= days[6] && o.ends_on >= days[0])
 
   async function act(label: string, body: Record<string, unknown>) {
     setBusy(label); setError('')
@@ -93,6 +95,9 @@ export default function SchedulePage(props: {
           </div>
         )}
       </div>
+      {offThisWeek.length > 0 && (
+        <p className="v4-hint">Days off: {offThisWeek.map((o, i) => <span key={o.id}>{i > 0 && ' · '}<b>{o.name}</b> {offLabel(o)}{o.note ? ` (${o.note})` : ''}</span>)}</p>
+      )}
       {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
 
       {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows below: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
@@ -157,8 +162,9 @@ export default function SchedulePage(props: {
                     <td key={day} className={day === today ? 'is-today' : undefined}>
                       <b>{here.length}</b>
                       {here.map(h => (
-                        <span key={(h.profile_id ?? '') + h.name} className={`sched-name${day !== days[0] && !before.has(h.profile_id ?? h.name) ? ' is-new' : ''}`}
-                          title={h.until ? `Until ${fmtDate(h.until, 'day')}` : undefined}>{h.name}</span>
+                        <span key={(h.profile_id ?? '') + h.name}
+                          className={`sched-name${day !== days[0] && !before.has(h.profile_id ?? h.name) ? ' is-new' : ''}${isOff(daysOff, day, h.name, h.profile_id) ? ' is-off' : ''}`}
+                          title={isOff(daysOff, day, h.name, h.profile_id) ? 'Day off' : h.until ? `Until ${fmtDate(h.until, 'day')}` : undefined}>{h.name}</span>
                       ))}
                     </td>
                   )
@@ -170,12 +176,65 @@ export default function SchedulePage(props: {
       )}
       <p className="v4-hint sched-key">
         <span className="sched-name is-regular">Regular</span> standing role · <span className="sched-name is-auto">Rota</span> filled from who’s here ·{' '}
-        <span className="sched-name is-hand">Set by hand</span> · on site: <span className="sched-name is-new">arrives</span>
+        <span className="sched-name is-hand">Set by hand</span> · on site: <span className="sched-name is-new">arrives</span>{' '}
+        <span className="sched-name is-off">day off</span>
       </p>
+
+      {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
 
       {team && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
         onSettings={setSettings} onError={setError} />}
     </div>
+  )
+}
+
+const offLabel = (o: DayOff) =>
+  o.starts_on === o.ends_on ? fmtDate(o.starts_on, 'day') : `${fmtDate(o.starts_on, 'day')} – ${fmtDate(o.ends_on, 'day')}`
+
+/** The team: anyone's days off. Saving one fills the weeks it touches again, so their duties are covered */
+function DaysOff({ daysOff, today, onChange, onError, onSlots }: {
+  daysOff: DayOff[]; today: string; onChange: (d: DayOff[]) => void; onError: (e: string) => void; onSlots: () => void
+}) {
+  const [name, setName] = useState('')
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(today)
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const upcoming = daysOff.filter(o => o.ends_on >= today)
+  async function add() {
+    if (!name.trim()) return onError('Who is off?')
+    setSaving(true); onError('')
+    const { ok, data } = await call({ action: 'off', name, starts_on: from, ends_on: to < from ? from : to, note })
+    setSaving(false)
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    onChange([...daysOff, data.off as DayOff].sort((a, b) => a.starts_on.localeCompare(b.starts_on)))
+    setName(''); setNote(''); onSlots()
+  }
+  async function remove(id: string) {
+    const { ok, data } = await call({ action: 'off_delete', id })
+    if (!ok) return onError(String(data.error ?? 'Could not remove it.'))
+    onChange(daysOff.filter(o => o.id !== id)); onSlots()
+  }
+  return (
+    <>
+      <SectionHead title="Days off" />
+      <p className="v4-hint">Someone who’s off isn’t put on anything those days, and their regular duties (Xenia’s meals) go to people on site. Cells you set by hand stay as they are.</p>
+      <div className="sched-form">
+        {upcoming.map(o => (
+          <div key={o.id} className="sched-regular">
+            <b>{o.name}</b> {offLabel(o)}{o.note ? ` · ${o.note}` : ''}{' '}
+            <Button size="sm" variant="quiet" onClick={() => remove(o.id)}>Remove</Button>
+          </div>
+        ))}
+        <div className="sched-regular">
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Name" maxLength={60} />
+          <input type="date" value={from} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }} aria-label="First day off" />
+          <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} aria-label="Last day off" />
+          <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note (optional)" maxLength={200} />
+          <Button size="sm" variant="secondary" onClick={add} disabled={saving}>{saving ? 'Saving…' : 'Add'}</Button>
+        </div>
+      </div>
+    </>
   )
 }
 

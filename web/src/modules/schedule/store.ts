@@ -185,3 +185,38 @@ export async function profileForName(db: SupabaseClient, name: string, today: st
   const here = await readOnSite(db, today, addDays(today, 13)).catch(() => [] as Here[])
   return here.find(h => h.profile_id && h.name.toLowerCase() === name.toLowerCase())?.profile_id ?? null
 }
+
+// ── Days off (anyone: Xenia's Christmas): not put on anything, their regular duties covered from who's on site ──
+export interface DayOff { id: string; profile_id: string | null; name: string; starts_on: string; ends_on: string; note: string | null }
+
+/** Days off that touch from…to (both days included) */
+export async function readDaysOff(db: SupabaseClient, from: string, to: string): Promise<DayOff[]> {
+  const { data, error } = await db.from('schedule_days_off').select('id, profile_id, name, starts_on, ends_on, note')
+    .lte('starts_on', to).gte('ends_on', from).order('starts_on')
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as DayOff[]
+}
+
+export async function saveDayOff(db: SupabaseClient, o: { name: string; profile_id: string | null; starts_on: string; ends_on: string; note: string | null }, by: string): Promise<DayOff> {
+  const { data, error } = await db.from('schedule_days_off').insert({ ...o, created_by: by })
+    .select('id, profile_id, name, starts_on, ends_on, note').single()
+  if (error) throw new Error(storeError(error))
+  return data as DayOff
+}
+
+export async function deleteDayOff(db: SupabaseClient, id: string): Promise<DayOff | null> {
+  const { data, error } = await db.from('schedule_days_off').delete().eq('id', id).select('id, profile_id, name, starts_on, ends_on, note').maybeSingle()
+  if (error) throw new Error(storeError(error))
+  return (data as DayOff | null) ?? null
+}
+
+/** Is this name off on that day? */
+export const isOff = (off: DayOff[], day: string, name: string, profileId?: string | null) =>
+  off.some(o => day >= o.starts_on && day <= o.ends_on && ((profileId && o.profile_id === profileId) || o.name.toLowerCase() === name.toLowerCase()))
+
+/** The Mondays of the weeks a span touches (at most `max`) */
+export function mondaysBetween(from: string, to: string, max = 12): string[] {
+  const out: string[] = []
+  for (let m = mondayOf(from); m <= to && out.length < max; m = addDays(m, 7)) out.push(m)
+  return out
+}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanDuty, deleteDuty, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, cleanDuty, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -20,6 +20,9 @@ const fail = (e: unknown, status = 500) =>
  *   regular { duty_id, name, days }   a standing assignment
  *   regular_delete { id }
  *   settings { settings }
+ *   off { name, starts_on, ends_on, note }   someone's days off (both days included); the weeks it touches are filled
+ *                                            again (a published week from today on), so their duties get covered
+ *   off_delete { id }
  */
 export async function GET(req: NextRequest) {
   const who = await scheduleApi()
@@ -89,8 +92,30 @@ export async function POST(req: NextRequest) {
         await saveSettings(who.db, next, who.id)
         return NextResponse.json({ settings: next }, { headers: noStore })
       }
+      case 'off': {
+        const name = String(b.name ?? '').trim()
+        if (!name || name.length > 60) return fail('Who is off?', 400)
+        if (!isDay(b.starts_on)) return fail('From which day?', 400)
+        const ends = isDay(b.ends_on) ? b.ends_on : b.starts_on
+        if (ends < b.starts_on) return fail('The last day is before the first.', 400)
+        const note = String(b.note ?? '').trim().slice(0, 200) || null
+        const off = await saveDayOff(who.db, { name, profile_id: await profileForName(who.db, name, b.starts_on), starts_on: b.starts_on, ends_on: ends, note }, who.id)
+        await refill(who.db, off.starts_on, off.ends_on, who.today)
+        return NextResponse.json({ off }, { headers: noStore })
+      }
+      case 'off_delete': {
+        if (typeof b.id !== 'string') return fail('Which one?', 400)
+        const gone = await deleteDayOff(who.db, b.id)
+        if (gone) await refill(who.db, gone.starts_on, gone.ends_on, who.today)
+        return NextResponse.json({ ok: true }, { headers: noStore })
+      }
       default:
         return fail('Unknown action.', 400)
     }
   } catch (e) { return fail(e) }
+}
+
+/** Fill again the weeks a day off touches, from this week on (the database keeps a published week's past days) */
+async function refill(db: Parameters<typeof buildWeek>[0], from: string, to: string, today: string) {
+  for (const m of mondaysBetween(from < today ? today : from, to, 8)) await buildWeek(db, m)
 }
