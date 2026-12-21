@@ -59,7 +59,7 @@ create table if not exists public.schedule_duties (
   active      boolean not null default true,
   -- For the onboarding interview later: what this asks for ("cooking", "gardening")
   skills      text[] not null default '{}',
-  circle_id   uuid references public.circles(id) on delete set null,
+  circle      text references public.circles(slug) on update cascade on delete set null,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   updated_by  uuid references public.user_profiles(id) on delete set null
@@ -443,6 +443,6 @@ begin
     ('Sweeping overlord',           'role', 'Daily',                    '{1,2,3,4,5,6,7}', 1, false, 108, '{cleaning}'),
     ('Yoga shala: bathroom + sweep','role', 'Mon Wed Fri',              '{1,3,5}',         1, false, 109, '{cleaning}'),
     ('Hospitality team',            'role', null,                       '{1,2,3,4,5,6,7}', 1, false, 110, '{hosting}');
-  update public.schedule_duties set circle_id = (select id from public.circles where slug = 'kitchen') where section = 'meal';
-  update public.schedule_duties set circle_id = (select id from public.circles where slug = 'hospitality') where name = 'Hospitality team';
+  update public.schedule_duties set circle = 'kitchen' where section = 'meal' and exists (select 1 from public.circles where slug = 'kitchen');
+  update public.schedule_duties set circle = 'hospitality' where name = 'Hospitality team' and exists (select 1 from public.circles where slug = 'hospitality');
 end $$;
