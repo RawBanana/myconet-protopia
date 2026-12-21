@@ -13,6 +13,10 @@
 - Stay types (Roux, 21 Dec: people stay for different reasons; if they shouldn't do things, they shouldn't):
   `20270210900200_protopia_schedule_stay_types.sql` adds Team and Staff types, `schedule_type_rules` per type (on the
   rota, most slots a week, meals/crew) and each person's own word in `schedule_people`. Seeded so nothing changes.
+- Roux's corrections (21 Dec 18:52): `20270210900300_protopia_schedule_people_21_dec.sql` (types, Ciara left, RJ to 26 Dec,
+  guests and staff off the rota, Jimena 2/wk, Lewis 3/wk, ongoing stays). Time away = `schedule_days_off.kind = 'away'`.
+  The fill now replaces anyone no longer here (`schedule_mend`) and applies rules to slots already made
+  (`schedule_enforce`), also in published weeks from today. Run order on live: 0000 again, 0200, 0300.
 - Open: Lynne, Gonzo, Xenia have no portal profile; Ava has two profiles and two stays (one "confirmed" duplicate);
   Alex's stay ended 20 Dec but Alex is on the board. The onboarding interview will later use `schedule_duties.skills`
   and `schedule_people.likes` (not read yet).

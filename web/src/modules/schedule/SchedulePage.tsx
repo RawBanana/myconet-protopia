@@ -96,7 +96,7 @@ export default function SchedulePage(props: {
         )}
       </div>
       {offThisWeek.length > 0 && (
-        <p className="v4-hint">Days off: {offThisWeek.map((o, i) => <span key={o.id}>{i > 0 && ' · '}<b>{o.name}</b> {offLabel(o)}{o.note ? ` (${o.note})` : ''}</span>)}</p>
+        <p className="v4-hint">Off or away: {offThisWeek.map((o, i) => <span key={o.id}>{i > 0 && ' · '}<b>{o.name}</b> {o.kind === 'away' ? 'away ' : ''}{offLabel(o)}{o.note ? ` (${o.note})` : ''}</span>)}</p>
       )}
       {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
 
@@ -251,11 +251,20 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }:
       <p className="v4-hint">Everyone on site, their stay type and their own exceptions. A type set here wins over the stay’s.</p>
       <div className="sched-scroll">
         <table className="sched-table">
-          <thead><tr><th>Person</th><th>Stay type</th><th>On the rota</th><th>Most a week</th><th>Name on the board</th></tr></thead>
+          <thead><tr><th>Person</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Most a week</th><th>Name on the board</th></tr></thead>
           <tbody>
             {people.map(p => (
               <tr key={p.profile_id}>
-                <td><b>{p.name}</b>{p.until && <small> until {fmtDate(p.until, 'day')}</small>}</td>
+                <td><b>{p.name}</b>{p.until && <small> {p.ongoing ? 'latest' : 'until'} {fmtDate(p.until, 'day')}</small>}</td>
+                <td>{p.has_stay
+                  ? <input type="checkbox" checked={p.ongoing} title="No fixed end: the stay’s check-out is the latest they’d leave"
+                      onChange={async e => {
+                        const on = e.target.checked
+                        const { ok, data } = await call({ action: 'ongoing', profile_id: p.profile_id, ongoing: on })
+                        if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+                        setPeople(ps => ps.map(x => x.profile_id === p.profile_id ? { ...x, ongoing: on } : x))
+                      }} />
+                  : <small>{p.until ? '' : 'no end set'}</small>}</td>
                 <td>
                   <select value={p.type_set === 'person' ? p.stay_type : ''} onChange={e => savePerson(p, { stay_type: (e.target.value || null) as StayType | null })}>
                     <option value="">{p.type_set === 'person' ? 'From the stay' : `${STAY_TYPE_LABEL[p.stay_type]} (${TYPE_FROM[p.type_set]})`}</option>
@@ -293,12 +302,13 @@ function DaysOff({ daysOff, today, onChange, onError, onSlots }: {
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [note, setNote] = useState('')
+  const [kind, setKind] = useState<'off' | 'away'>('off')
   const [saving, setSaving] = useState(false)
   const upcoming = daysOff.filter(o => o.ends_on >= today)
   async function add() {
     if (!name.trim()) return onError('Who is off?')
     setSaving(true); onError('')
-    const { ok, data } = await call({ action: 'off', name, starts_on: from, ends_on: to < from ? from : to, note })
+    const { ok, data } = await call({ action: 'off', name, kind, starts_on: from, ends_on: to < from ? from : to, note })
     setSaving(false)
     if (!ok) return onError(String(data.error ?? 'Could not save it.'))
     onChange([...daysOff, data.off as DayOff].sort((a, b) => a.starts_on.localeCompare(b.starts_on)))
@@ -311,17 +321,21 @@ function DaysOff({ daysOff, today, onChange, onError, onSlots }: {
   }
   return (
     <>
-      <SectionHead title="Days off" />
-      <p className="v4-hint">Someone who’s off isn’t put on anything those days, and their regular duties (Xenia’s meals) go to people on site. Cells you set by hand stay as they are.</p>
+      <SectionHead title="Days off and time away" />
+      <p className="v4-hint">
+        <b>Day off</b>: here, but not on the schedule. <b>Away</b>: not on site at all (Carnival for two weeks), so they don’t count
+        as here either. Either way their regular duties (Xenia’s meals) and any slot they had go to people on site.
+      </p>
       <div className="sched-form">
         {upcoming.map(o => (
           <div key={o.id} className="sched-regular">
-            <b>{o.name}</b> {offLabel(o)}{o.note ? ` · ${o.note}` : ''}{' '}
+            <b>{o.name}</b> {o.kind === 'away' ? 'away' : 'off'} {offLabel(o)}{o.note ? ` · ${o.note}` : ''}{' '}
             <Button size="sm" variant="quiet" onClick={() => remove(o.id)}>Remove</Button>
           </div>
         ))}
         <div className="sched-regular">
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Name" maxLength={60} />
+          <select value={kind} onChange={e => setKind(e.target.value as 'off' | 'away')}><option value="off">Day off</option><option value="away">Away</option></select>
           <input type="date" value={from} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }} aria-label="First day off" />
           <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} aria-label="Last day off" />
           <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note (optional)" maxLength={200} />

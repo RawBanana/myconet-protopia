@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanDuty, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, cleanDuty, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -20,11 +20,12 @@ const fail = (e: unknown, status = 500) =>
  *   regular { duty_id, name, days }   a standing assignment
  *   regular_delete { id }
  *   settings { settings }
- *   off { name, starts_on, ends_on, note }   someone's days off (both days included); the weeks it touches are filled
+ *   off { name, kind, starts_on, ends_on, note }   someone's days off (kind off) or time away (kind away: not on site) (both days included); the weeks it touches are filled
  *                                            again (a published week from today on), so their duties get covered
  *   off_delete { id }
  *   type_rule { rule }             a stay type's rota rule (on the rota, most slots a week, which parts of the board)
  *   person { person }              one person's own word: stay type, on the rota, most slots a week, board name
+ *   ongoing { profile_id, ongoing }  their stay has no fixed end (its check-out is the latest they'd leave)
  * After type_rule and person the drafts ahead are filled again tonight (or with Fill again).
  */
 export async function GET(req: NextRequest) {
@@ -102,7 +103,7 @@ export async function POST(req: NextRequest) {
         const ends = isDay(b.ends_on) ? b.ends_on : b.starts_on
         if (ends < b.starts_on) return fail('The last day is before the first.', 400)
         const note = String(b.note ?? '').trim().slice(0, 200) || null
-        const off = await saveDayOff(who.db, { name, profile_id: await profileForName(who.db, name, b.starts_on), starts_on: b.starts_on, ends_on: ends, note }, who.id)
+        const off = await saveDayOff(who.db, { name, profile_id: await profileForName(who.db, name, b.starts_on), kind: b.kind === 'away' ? 'away' : 'off', starts_on: b.starts_on, ends_on: ends, note }, who.id)
         await refill(who.db, off.starts_on, off.ends_on, who.today)
         return NextResponse.json({ off }, { headers: noStore })
       }
@@ -123,6 +124,11 @@ export async function POST(req: NextRequest) {
         if (typeof p === 'string') return fail(p, 400)
         await savePerson(who.db, p, who.id)
         return NextResponse.json({ person: p }, { headers: noStore })
+      }
+      case 'ongoing': {
+        if (typeof b.profile_id !== 'string') return fail('Who?', 400)
+        await setOngoing(who.db, b.profile_id, !!b.ongoing)
+        return NextResponse.json({ ok: true }, { headers: noStore })
       }
       default:
         return fail('Unknown action.', 400)

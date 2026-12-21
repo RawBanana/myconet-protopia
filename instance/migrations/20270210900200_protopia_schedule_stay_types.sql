@@ -12,12 +12,36 @@
 --   - A person's type on a day: their own (schedule_people.stay_type), else their stay's (stay_staff.guest_type),
 --     else worked out like the portal does (10+ hours a week Volunteer, 28+ nights Digital nomad, else Guest),
 --     and Team for someone on site with no stay (the team's word in presence).
+--   - Ongoing stays (Roux, 21 Dec: "some people's time might change, some have fixed time; the latest she needs to
+--     leave is May"): stays.ongoing marks a stay with no fixed end; its check_out is the latest they'd leave. Time
+--     away in between (Carnival for 10–15 days) is schedule_days_off with kind 'away'.
 -- Regulars and cells set by hand are never filtered: they are the team's own choice. Safe to run again.
 
 -- ── Team and Staff as stay types ─────────────────────────────────────────────
 alter table public.stay_staff drop constraint if exists stay_staff_guest_type_check;
 alter table public.stay_staff add constraint stay_staff_guest_type_check
   check (guest_type in ('guest', 'digital_nomad', 'volunteer', 'apprentice', 'event', 'team', 'staff'));
+
+-- ── Ongoing stays ────────────────────────────────────────────────────────────
+alter table public.stays add column if not exists ongoing boolean not null default false;
+comment on column public.stays.ongoing is 'No fixed end: check_out is the latest they would leave (Roux, 21 Dec 2026)';
+
+-- The team: mark someone's current (or next) stay ongoing, with the latest day they'd leave
+create or replace function public.stay_set_ongoing(p_profile uuid, p_ongoing boolean)
+ returns void language plpgsql security definer set search_path to ''
+as $$
+begin
+  if not coalesce(private.stays_host(), false) then
+    raise exception 'Only admins and the hospitality lead can change a stay' using errcode = '42501';
+  end if;
+  update public.stays s set ongoing = p_ongoing
+   where s.id = (select s2.id from public.stays s2 join public.stay_people p on p.stay_id = s2.id
+                  where p.profile_id = p_profile and s2.check_out > private.community_today()
+                    and s2.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')
+                  order by s2.check_in limit 1);
+end $$;
+revoke all on function public.stay_set_ongoing(uuid, boolean) from public, anon;
+grant execute on function public.stay_set_ongoing(uuid, boolean) to authenticated;
 
 -- ── Rules per stay type ──────────────────────────────────────────────────────
 create table if not exists public.schedule_type_rules (
@@ -96,29 +120,30 @@ begin
 end $$;
 revoke all on function private.schedule_may(uuid, date, text, date) from public, anon, authenticated;
 
--- The rota's pick (private.schedule_fill) asks private.schedule_may instead of only schedule_people.in_rota.
--- 20270210900000 has it already; where an earlier copy of it was applied (live, 21 Dec), this swaps the one condition.
+-- The rota's pick (private.schedule_pick in 20270210900000) asks private.schedule_may. A copy of 20270210900000 from
+-- before 21 Dec 19:00 UTC doesn't: run that file again first.
 do $$
-declare v_src text;
 begin
-  select pg_get_functiondef('private.schedule_fill(date, date)'::regprocedure) into v_src;
-  if v_src like '%private.schedule_may(%' then return; end if;
-  v_src := replace(v_src,
-    'and not exists (select 1 from public.schedule_people p where p.profile_id = h.profile_id and not p.in_rota)',
-    'and private.schedule_may(h.profile_id, v_day, d.section, p_week)');
-  if v_src not like '%private.schedule_may(%' then
-    raise exception 'private.schedule_fill has changed; update this migration';
+  if to_regprocedure('private.schedule_pick(date, uuid, date, int)') is null then
+    raise exception 'Run instance/migrations/20270210900000_protopia_weekly_schedule.sql again first (it has the rota''s new pick)';
   end if;
-  execute v_src;
 end $$;
 
 -- For the team's page: everyone on site that day, their type and where it comes from, and the rota rule that applies
+drop function if exists public.schedule_people_on(date);
 create or replace function public.schedule_people_on(p_day date)
- returns table (profile_id uuid, name text, until date, stay_type text, type_set text, in_rota boolean,
-                max_per_week smallint, own_in_rota boolean, own_max smallint, board_name text)
+ returns table (profile_id uuid, name text, until date, ongoing boolean, has_stay boolean, stay_type text, type_set text,
+                in_rota boolean, max_per_week smallint, own_in_rota boolean, own_max smallint, board_name text)
  language sql stable security definer set search_path to ''
 as $$
   select h.profile_id, h.name, h.until,
+         coalesce((select s.ongoing from public.stays s join public.stay_people p on p.stay_id = s.id
+                    where p.profile_id = h.profile_id and s.check_in <= p_day and s.check_out > p_day
+                      and s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')
+                    order by s.check_out desc limit 1), h.until is null),
+         exists (select 1 from public.stays s join public.stay_people p on p.stay_id = s.id
+                  where p.profile_id = h.profile_id and s.check_in <= p_day and s.check_out > p_day
+                    and s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')),
          private.schedule_type_of(h.profile_id, p_day),
          case when sp.stay_type is not null then 'person'
               when exists (select 1 from public.stays s join public.stay_people p on p.stay_id = s.id

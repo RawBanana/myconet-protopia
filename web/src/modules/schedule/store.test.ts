@@ -36,7 +36,7 @@ test('a duty from the form', () => {
 
 test('days off', async () => {
   const { isOff, mondaysBetween } = await import('./store.ts')
-  const off = [{ id: '1', profile_id: null, name: 'Xenia', starts_on: '2026-12-24', ends_on: '2026-12-25', note: null }]
+  const off = [{ id: '1', profile_id: null, name: 'Xenia', kind: 'off' as const, starts_on: '2026-12-24', ends_on: '2026-12-25', note: null }]
   assert.ok(isOff(off, '2026-12-24', 'xenia') && isOff(off, '2026-12-25', 'Xenia'))
   assert.ok(!isOff(off, '2026-12-26', 'Xenia') && !isOff(off, '2026-12-24', 'Ava'))
   assert.deepEqual(mondaysBetween('2026-12-24', '2027-01-05'), ['2026-12-21', '2026-12-28', '2027-01-04'])

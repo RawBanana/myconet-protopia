@@ -14,7 +14,7 @@
 --                       on days that person is on site; with a name only (Xenia, who cooks) they always count
 --   schedule_people     per person: the name on the board, left out of the automatic rota (in_rota = false), and
 --                       notes for later
---   schedule_days_off   anyone's days off (Roux, 21 Dec: "Xenia is taking Christmas off, so we'll need people to make the
+--   schedule_days_off   anyone's days off, or time away (not on site at all) (Roux, 21 Dec: "Xenia is taking Christmas off, so we'll need people to make the
 --                       meals"): they aren't put on anything those days, and their regular duties are covered from who
 --                       is on site
 --   schedule_weeks      a week (its Monday): draft or published. A published week stays as it is; drafts are
@@ -98,6 +98,8 @@ create table if not exists public.schedule_days_off (
   profile_id  uuid references public.user_profiles(id) on delete cascade,
   -- As on the board; matches regulars and slots by name too (Xenia has no profile)
   name        text not null check (length(trim(name)) between 1 and 60),
+  -- off: here but not on the schedule (a day off) · away: not on site at all (Carnival for two weeks)
+  kind        text not null default 'off' check (kind in ('off', 'away')),
   -- Both days included: Thursday and Friday off is 24 to 25
   starts_on   date not null,
   ends_on     date not null,
@@ -106,6 +108,7 @@ create table if not exists public.schedule_days_off (
   created_by  uuid references public.user_profiles(id) on delete set null,
   check (ends_on >= starts_on)
 );
+alter table public.schedule_days_off add column if not exists kind text not null default 'off' check (kind in ('off', 'away'));
 create index if not exists schedule_days_off_when on public.schedule_days_off (starts_on, ends_on);
 
 create table if not exists public.schedule_weeks (
@@ -206,6 +209,11 @@ as $$
     left join public.user_profiles u on u.id = o.profile_id
     left join public.schedule_people sp on sp.profile_id = o.profile_id
    where not o.is_child
+     -- away (schedule_days_off.kind): not on site those days, whatever the stay says
+     and not exists (select 1 from public.schedule_days_off a
+                      where a.kind = 'away' and p_day between a.starts_on and a.ends_on
+                        and (a.profile_id = o.profile_id
+                             or lower(trim(a.name)) = lower(coalesce(nullif(trim(sp.board_name), ''), nullif(trim(u.first_name), ''), o.first_name))))
 $$;
 revoke all on function private.schedule_here(date) from public, anon, authenticated;
 
@@ -235,12 +243,103 @@ $$;
 revoke all on function private.schedule_is_off(date, uuid, text) from public, anon, authenticated;
 
 -- ── Building a week ──────────────────────────────────────────────────────────
--- Keeps hand slots, and a cell with one is left as the team set it. From p_from (default: the whole week) takes away the regular and automatic slots and fills them
--- again: first the regulars who are here that day and not off (someone on site covers a regular who is off, on any
--- duty), then, for duties with auto_fill, the people on site (not on the day
--- they arrive) with the fewest slots this week, preferring someone with no other meal or crew slot that day and who
--- didn't do the same duty the day before. Ties are broken by a hash of the
--- person and the day, so a rebuild with the same people gives the same week.
+-- Who the rota picks for one duty on one day: people on site who aren't off or away, not on the day they arrive, whose
+-- stay type and own word allow it (private.schedule_may, 20270210900200), not already in that cell; the fewest meal or
+-- crew slots that day first, then not the same duty the day before, then the fewest rota slots this week. Ties are
+-- broken by a hash of the person and the day, so the same people give the same week.
+create or replace function private.schedule_pick(p_day date, p_duty uuid, p_week date, p_n int)
+ returns table (profile_id uuid, name text)
+ language plpgsql stable security definer set search_path to ''
+as $$
+begin
+  return query
+  select h.profile_id, h.name
+    from private.schedule_here(p_day) h, public.schedule_duties d
+   where d.id = p_duty and p_n > 0
+     and h.profile_id is not null and not h.arriving
+     and not private.schedule_is_off(p_day, h.profile_id, h.name)
+     and private.schedule_may(h.profile_id, p_day, d.section, p_week)
+     and not exists (select 1 from public.schedule_slots s
+                      where s.day = p_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
+   order by
+     (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
+       where s.day = p_day and s.profile_id = h.profile_id and x.section in ('meal', 'crew')),
+     (select count(*) from public.schedule_slots s
+       where s.day = p_day - 1 and s.duty_id = d.id and s.profile_id = h.profile_id),
+     (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
+       where s.week_start = p_week and s.profile_id = h.profile_id and x.auto_fill),
+     md5(h.profile_id::text || p_day::text || d.id::text)
+   limit greatest(p_n, 0);
+end $$;
+revoke all on function private.schedule_pick(date, uuid, date, int) from public, anon, authenticated;
+
+-- Someone on a slot who isn't here that day any more (left early, away, a day off): their place goes to the rota's
+-- pick, in any cell, set by hand too, so a published week stays right as plans change. Others in the cell stay.
+create or replace function private.schedule_mend(p_week date, p_from date)
+ returns int language plpgsql security definer set search_path to ''
+as $$
+declare
+  s record;
+  v_made int := 0;
+  v_n int;
+begin
+  for s in
+    select sl.* from public.schedule_slots sl
+     where sl.week_start = p_week and sl.day >= p_from and sl.profile_id is not null
+       and (not exists (select 1 from private.schedule_here(sl.day) h where h.profile_id = sl.profile_id)
+            or private.schedule_is_off(sl.day, sl.profile_id, sl.name))
+     order by sl.day
+  loop
+    delete from public.schedule_slots where id = s.id;
+    insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+    select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
+    on conflict do nothing;
+    get diagnostics v_n = row_count; v_made := v_made + v_n;
+  end loop;
+  return v_made;
+end $$;
+revoke all on function private.schedule_mend(date, date) from public, anon, authenticated;
+
+-- The rota's rules over slots already made (stay types and people's own word changed since): from p_from on, on rota
+-- duties, someone the rules keep off is replaced, and someone over their most slots a week loses their latest ones.
+create or replace function private.schedule_enforce(p_week date, p_from date)
+ returns int language plpgsql security definer set search_path to ''
+as $$
+declare
+  s record;
+  v_made int := 0;
+  v_n int;
+begin
+  for s in
+    with rota as (
+      select sl.*, x.section,
+             row_number() over (partition by sl.profile_id order by sl.day, x.sort) as nth
+        from public.schedule_slots sl join public.schedule_duties x on x.id = sl.duty_id
+       where sl.week_start = p_week and sl.profile_id is not null and x.auto_fill
+    )
+    select r.* from rota r
+     left join public.schedule_people pp on pp.profile_id = r.profile_id
+     left join public.schedule_type_rules tr on tr.stay_type = private.schedule_type_of(r.profile_id, r.day)
+     where r.day >= p_from
+       and (not coalesce(pp.in_rota, tr.in_rota, true)
+            or (tr.stay_type is not null and not (r.section = any(tr.sections)))
+            or r.nth > coalesce(pp.max_per_week, tr.max_per_week, 1000))
+     order by r.day desc
+  loop
+    delete from public.schedule_slots where id = s.id;
+    insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+    select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
+    on conflict do nothing;
+    get diagnostics v_n = row_count; v_made := v_made + v_n;
+  end loop;
+  return v_made;
+end $$;
+revoke all on function private.schedule_enforce(date, date) from public, anon, authenticated;
+
+-- Keeps hand slots, and a cell with one is left as the team set it (but someone in it who is no longer here is
+-- replaced: private.schedule_mend). From p_from (default: the whole week) takes away the regular and automatic slots
+-- and fills them again: first the regulars who are here and not off, and someone on site covers each regular who
+-- is off or not here (on any duty); then, for duties with auto_fill, the rota's pick (private.schedule_pick).
 create or replace function private.schedule_fill(p_week date, p_from date default null)
  returns int language plpgsql security definer set search_path to ''
 as $$
@@ -258,72 +357,47 @@ begin
     raise exception 'A week starts on a Monday' using errcode = '22023';
   end if;
   insert into public.schedule_weeks (week_start) values (p_week) on conflict (week_start) do nothing;
-  delete from public.schedule_slots where week_start = p_week and day >= v_from and source <> 'hand';
+  -- A cell with a hand slot keeps everything in it (a replacement put there by private.schedule_mend too)
+  delete from public.schedule_slots s
+   where s.week_start = p_week and s.day >= v_from and s.source <> 'hand'
+     and not exists (select 1 from public.schedule_slots h where h.day = s.day and h.duty_id = s.duty_id and h.source = 'hand');
 
   for v_day in select g::date from generate_series(v_from, p_week + 6, interval '1 day') g loop
     v_dow := extract(isodow from v_day)::int;
-    if to_regclass('pg_temp._here') is null then
-      create temp table _here (profile_id uuid, name text, arriving boolean) on commit drop;
-    end if;
-    truncate _here;
-    insert into _here select h.profile_id, h.name, h.arriving from private.schedule_here(v_day) h
-     where not private.schedule_is_off(v_day, h.profile_id, h.name);
 
     for d in select * from public.schedule_duties where active and v_dow = any(days) order by sort, name loop
       -- A cell the team set by hand is theirs: nothing added to it
       continue when exists (select 1 from public.schedule_slots s where s.day = v_day and s.duty_id = d.id and s.source = 'hand');
-      -- Regulars on a day off: someone on site covers each of them, also on a duty that isn't on the rota
-      select count(*) into v_cover from public.schedule_regulars g
-       where g.duty_id = d.id and v_dow = any(g.days)
-         and (g.starts_on is null or g.starts_on <= v_day) and (g.ends_on is null or g.ends_on > v_day)
-         and private.schedule_is_off(v_day, g.profile_id, g.name);
-      -- Regulars who are here (or have no profile: staff who come in), and not off
+      v_cover := 0;
       for r in select g.* from public.schedule_regulars g
                 where g.duty_id = d.id and v_dow = any(g.days)
                   and (g.starts_on is null or g.starts_on <= v_day) and (g.ends_on is null or g.ends_on > v_day)
-                  and (g.profile_id is null or exists (select 1 from _here h where h.profile_id = g.profile_id))
-                  and not private.schedule_is_off(v_day, g.profile_id, g.name)
                 order by g.created_at loop
-        insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
-        values (v_day, p_week, d.id, r.profile_id, trim(r.name), 'regular')
-        on conflict do nothing;
-        get diagnostics v_need = row_count; v_made := v_made + v_need;
+        if private.schedule_is_off(v_day, r.profile_id, r.name)
+           or (r.profile_id is not null and not exists (select 1 from private.schedule_here(v_day) h where h.profile_id = r.profile_id)) then
+          v_cover := v_cover + 1;
+        else
+          insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+          values (v_day, p_week, d.id, r.profile_id, trim(r.name), 'regular')
+          on conflict do nothing;
+          get diagnostics v_need = row_count; v_made := v_made + v_need;
+        end if;
       end loop;
 
       v_need := case when d.auto_fill
                      then d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id)
                      else v_cover end;
-      begin  -- fill the open places
-        if v_need > 0 then
-          with picked as (
-            select h.profile_id, h.name from _here h
-             where h.profile_id is not null and not h.arriving
-               -- the person's stay type and their own word allow it (private.schedule_may: 20270210900200)
-               and private.schedule_may(h.profile_id, v_day, d.section, p_week)
-               and not exists (select 1 from public.schedule_slots s
-                                where s.day = v_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
-             order by
-               -- already on a meal or the crew that day
-               (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
-                 where s.day = v_day and s.profile_id = h.profile_id and x.section in ('meal', 'crew')),
-               -- did this one yesterday
-               (select count(*) from public.schedule_slots s
-                 where s.day = v_day - 1 and s.duty_id = d.id and s.profile_id = h.profile_id),
-               -- rota slots so far this week
-               (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
-                 where s.week_start = p_week and s.profile_id = h.profile_id and x.auto_fill),
-               md5(h.profile_id::text || v_day::text || d.id::text)
-             limit v_need
-          )
-          insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
-          select v_day, p_week, d.id, picked.profile_id, picked.name, 'auto' from picked
-          on conflict do nothing;
-          get diagnostics v_need = row_count; v_made := v_made + v_need;
-        end if;
-      end;
+      if v_need > 0 then
+        insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+        select v_day, p_week, d.id, k.profile_id, k.name, 'auto' from private.schedule_pick(v_day, d.id, p_week, v_need) k
+        on conflict do nothing;
+        get diagnostics v_need = row_count; v_made := v_made + v_need;
+      end if;
     end loop;
   end loop;
 
+  v_made := v_made + private.schedule_mend(p_week, v_from);
+  v_made := v_made + private.schedule_enforce(p_week, v_from);
   update public.schedule_weeks set built_at = now() where week_start = p_week;
   return v_made;
 end $$;
@@ -409,6 +483,12 @@ begin
         perform private.schedule_fill(w);
       end if;
     end if;
+  end loop;
+
+  -- Anyone who left, is away or off since a week was made is replaced, from today on
+  for w in select (v_this + 7 * k)::date from generate_series(0, s.weeks_ahead) k loop
+    perform private.schedule_mend(w, greatest(w, v_today));
+    perform private.schedule_enforce(w, greatest(w, v_today));
   end loop;
 
   update public.schedule_weeks set status = 'published', published_at = now()

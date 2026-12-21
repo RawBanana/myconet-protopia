@@ -187,25 +187,27 @@ export async function profileForName(db: SupabaseClient, name: string, today: st
 }
 
 // ── Days off (anyone: Xenia's Christmas): not put on anything, their regular duties covered from who's on site ──
-export interface DayOff { id: string; profile_id: string | null; name: string; starts_on: string; ends_on: string; note: string | null }
+/** off: here but not on the schedule · away: not on site at all (Carnival) */
+export type OffKind = 'off' | 'away'
+export interface DayOff { id: string; profile_id: string | null; name: string; kind: OffKind; starts_on: string; ends_on: string; note: string | null }
 
 /** Days off that touch from…to (both days included) */
 export async function readDaysOff(db: SupabaseClient, from: string, to: string): Promise<DayOff[]> {
-  const { data, error } = await db.from('schedule_days_off').select('id, profile_id, name, starts_on, ends_on, note')
+  const { data, error } = await db.from('schedule_days_off').select('id, profile_id, name, kind, starts_on, ends_on, note')
     .lte('starts_on', to).gte('ends_on', from).order('starts_on')
   if (error) throw new Error(storeError(error))
   return (data ?? []) as DayOff[]
 }
 
-export async function saveDayOff(db: SupabaseClient, o: { name: string; profile_id: string | null; starts_on: string; ends_on: string; note: string | null }, by: string): Promise<DayOff> {
+export async function saveDayOff(db: SupabaseClient, o: { name: string; profile_id: string | null; kind: OffKind; starts_on: string; ends_on: string; note: string | null }, by: string): Promise<DayOff> {
   const { data, error } = await db.from('schedule_days_off').insert({ ...o, created_by: by })
-    .select('id, profile_id, name, starts_on, ends_on, note').single()
+    .select('id, profile_id, name, kind, starts_on, ends_on, note').single()
   if (error) throw new Error(storeError(error))
   return data as DayOff
 }
 
 export async function deleteDayOff(db: SupabaseClient, id: string): Promise<DayOff | null> {
-  const { data, error } = await db.from('schedule_days_off').delete().eq('id', id).select('id, profile_id, name, starts_on, ends_on, note').maybeSingle()
+  const { data, error } = await db.from('schedule_days_off').delete().eq('id', id).select('id, profile_id, name, kind, starts_on, ends_on, note').maybeSingle()
   if (error) throw new Error(storeError(error))
   return (data as DayOff | null) ?? null
 }
@@ -230,7 +232,9 @@ export const STAY_TYPE_LABEL: Record<StayType, string> = {
 export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; note: string | null }
 /** Someone on site on a day: their type and where it comes from, the rule that applies, and their own settings */
 export interface PersonOn {
-  profile_id: string; name: string; until: string | null; stay_type: StayType
+  profile_id: string; name: string; until: string | null
+  /** No fixed end: `until` is the latest they'd leave */
+  ongoing: boolean; has_stay: boolean; stay_type: StayType
   type_set: 'person' | 'stay' | 'guessed' | 'no_stay'
   in_rota: boolean; max_per_week: number | null; own_in_rota: boolean | null; own_max: number | null; board_name: string | null
 }
@@ -279,4 +283,9 @@ export function cleanPerson(b: Record<string, unknown>): Parameters<typeof saveP
     in_rota: b.in_rota === true ? true : b.in_rota === false ? false : null,
     max_per_week: asMax(b.max_per_week), board_name: board ? board.slice(0, 30) : null,
   }
+}
+
+export async function setOngoing(db: SupabaseClient, profileId: string, ongoing: boolean): Promise<void> {
+  const { error } = await db.rpc('stay_set_ongoing', { p_profile: profileId, p_ongoing: ongoing })
+  if (error) throw new Error(storeError(error))
 }
