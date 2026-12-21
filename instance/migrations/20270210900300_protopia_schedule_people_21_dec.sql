@@ -8,8 +8,8 @@
 --   Lewis      volunteer, fewer hours (content work): 3 a week
 --   Odette     guest, no cleaning: guests are off the rota
 --   Xenia      staff (cooks, some cleaning): only her regular duties
---   Marius     here for the next 4–6 months; volunteer (Roux didn't say: change it on /schedule)
---   RJ         leaves Saturday 26 Dec; volunteer (same)
+--   Marius     core team (will run the art program), here for the next 4–6 months
+--   RJ         volunteer, leaves Saturday 26 Dec
 --   Ciara      left this morning, 21 Dec
 --   Lynne, Gonzo (real name Alonso), Xenia: no portal account yet
 -- Safe to run again.
@@ -40,7 +40,7 @@ update public.stays s set ongoing = true
 insert into public.schedule_people (profile_id, stay_type, max_per_week, note)
 select u.id, v.t, v.max, v.note
   from (values ('albangeci', 'team', null::smallint, 'Owner, core team, always on site'),
-               ('mariuspeters', 'volunteer', null, 'Here 4–6 months (Roux, 21 Dec)'),
+               ('mariuspeters', 'team', null, 'Core team, will run the art program; here 4–6 months (Roux, 21 Dec)'),
                ('rj', 'volunteer', null, 'Leaves Sat 26 Dec'),
                ('jimena', null, 2, 'Core team: ops and sales, lighter rota'),
                ('lewis', null, 3, 'Fewer volunteer hours: content work')) v(username, t, max, note)
