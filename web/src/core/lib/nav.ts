@@ -33,9 +33,12 @@ export interface MenuGroup {
   items: MenuItem[]
 }
 
-/** Admin › WhatsApp: incoming WhatsApp messages, live (module 'whatsapp'; the page lets in admins only) */
+/**
+ * Admin › Inbox (was Admin › WhatsApp, Roux 21 Dec 2026): WhatsApp, email and portal booking requests in one list, live
+ * (module 'whatsapp'; email shows when the server has "inbox.email"; the page lets in admins only)
+ */
 const WHATSAPP_ITEM: MenuItem[] = moduleOn('whatsapp')
-  ? [{ key: 'whatsapp', name: 'WhatsApp', href: '/admin/whatsapp', icon: 'chat', admin: true }]
+  ? [{ key: 'inbox', name: 'Inbox', href: '/admin/inbox', icon: 'chat', admin: true }]
   : []
 
 export function menuGroups(communityName: string): MenuGroup[] {

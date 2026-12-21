@@ -188,6 +188,13 @@ function publicEnv(cfg) {
     STAYS_SIGNUP_EMAIL: cfg.stays?.requests === true && cfg.stays.signupEmail === true ? '1' : '',
     // The hour Stays' daily jobs run in the community's time zone (web/worker.ts; the key: STAYS_DAILY_SECRET)
     ...(staysDailyHour(cfg) !== null ? { STAYS_DAILY_HOUR: String(staysDailyHour(cfg)) } : {}),
+    // Admin › Inbox's email (modules/inbox/email.ts): "inbox": { "email", "smtpHost", "smtpPort", "smtpUser" }. Mail
+    // reaches it from Resend's webhook (secrets RESEND_API_KEY, RESEND_WEBHOOK_SECRET); replies go out by SMTP as
+    // that address (secret INBOX_SMTP_PASSWORD). No "inbox.email": the inbox shows WhatsApp and bookings only
+    ...(cfg.inbox?.email ? {
+      INBOX_EMAIL: cfg.inbox.email.toLowerCase(), INBOX_SMTP_HOST: cfg.inbox.smtpHost ?? 'smtp.gmail.com', INBOX_SMTP_PORT: String(cfg.inbox.smtpPort ?? 465),
+      INBOX_SMTP_USER: (cfg.inbox.smtpUser ?? cfg.inbox.email).toLowerCase(), INBOX_NAME: cfg.inbox.name ?? '',
+    } : {}),
     // The commit this build came from: /api/version reports it, and the deploy check compares it
     NEXT_PUBLIC_GIT_SHA: gitSha(),
     // The community hosts people on site: Edit profile asks what brings you, daily work, experience, ideas, diet

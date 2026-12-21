@@ -34,7 +34,16 @@ const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim()
 /** RFC 2047 encoded word, for subjects and display names with any characters */
 const encodeWord = (s: string) => `=?UTF-8?B?${b64(oneLine(s))}?=`
 
-export interface SmtpMessage { to: string; subject: string; text: string; html: string }
+export interface SmtpMessage {
+  to: string
+  subject: string
+  text: string
+  html: string
+  /** Optional threading (Admin › Inbox replies): our own "<id@domain>", and the email this answers */
+  messageId?: string
+  inReplyTo?: string | null
+  references?: string | null
+}
 
 export interface SmtpOptions {
   host: string
@@ -109,7 +118,9 @@ function buildMessage(o: SmtpOptions, m: SmtpMessage): string {
     `To: <${oneLine(m.to)}>`,
     `Subject: ${encodeWord(m.subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${crypto.randomUUID()}@${domain}>`,
+    `Message-ID: ${m.messageId ? oneLine(m.messageId) : `<${crypto.randomUUID()}@${domain}>`}`,
+    ...(m.inReplyTo ? [`In-Reply-To: ${oneLine(m.inReplyTo)}`] : []),
+    ...(m.references ? [`References: ${oneLine(m.references)}`] : []),
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ]

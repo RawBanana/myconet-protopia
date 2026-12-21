@@ -160,6 +160,13 @@
     "dailyHour": 6
   },
 
+  // Admin › Inbox (Roux, 21 Dec 2026: "info@protopia.community is the email we want to use"): emails to info@ show
+  // beside WhatsApp and booking requests and are answered from the portal. Gmail forwards info@ to Resend's receiving
+  // address; Resend calls /api/email/inbound. Replies go out through Google's SMTP as info@ (secret INBOX_SMTP_PASSWORD,
+  // an app password of the account in smtpUser), so they sit in Gmail's Sent folder too. Secrets: RESEND_API_KEY,
+  // RESEND_WEBHOOK_SECRET, INBOX_SMTP_PASSWORD. Database: instance/migrations/20270212900000_protopia_inbox_email.sql
+  "inbox": { "email": "info@protopia.community", "name": "Protopia", "smtpHost": "smtp.gmail.com", "smtpPort": 465, "smtpUser": "info@protopia.community" },
+
   // The small square mark in the menu, beside "Protopia on MyCoNet" (core v4.70.1): the spiral cut from the
   // logo, stored in the branding bucket (Sonia, 2026-11-20)
   "brandMark": "https://shekagkenahesvjdktqc.supabase.co/storage/v1/object/public/branding/mark-spiral.png",

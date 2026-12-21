@@ -76,7 +76,7 @@ export default function TeamAdmin() {
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '0 16px 40px' }}>
       <PageHeader eyebrow="Admin › WhatsApp" title="Team check-ins"
         subtitle="Send people their top tasks each morning and ask the team questions on WhatsApp. Their replies, typed or spoken, update the board."
-        actions={<a href="/admin/whatsapp" style={btn()}>Back to the inbox</a>} />
+        actions={<a href="/admin/inbox" style={btn()}>Back to the inbox</a>} />
 
       {error && <p role="alert" style={bad}>{error}</p>}
       {done && <p role="status" style={{ ...p, color: '#15803d' }}>{done}</p>}
