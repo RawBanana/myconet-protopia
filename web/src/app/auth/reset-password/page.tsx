@@ -6,6 +6,11 @@ import { Loader2 } from '@/core/components/v4/lucide-compat'
 import { AuthField, AuthFrame, AuthHead, AuthNotice } from '../AuthReview'
 import { CLAIM_KEY } from '@/modules/m05-join/join-now-screens'
 
+// The #part the page was opened with, read as it loads: the Supabase client signs in from an #access_token= by
+// itself as it starts and then clears it, which could happen before the page's own effect reads it. Used once
+// (only when this page is the one opened, not when its code is fetched ahead for another page)
+let arrivalHash = typeof window !== 'undefined' && window.location.pathname === '/auth/reset-password' ? window.location.hash : ''
+
 function ResetPasswordForm() {
   const supabase = createClient()
   const router = useRouter()
@@ -26,7 +31,8 @@ function ResetPasswordForm() {
   useEffect(() => {
     // Links arrive as ?token_hash= (the reset email), ?code= (older emails, asked for on this
     // site) or #access_token= (sent by an admin); a failed link carries error_description instead
-    const hash = new URLSearchParams(window.location.hash.slice(1))
+    const hash = new URLSearchParams((arrivalHash || window.location.hash).slice(1))
+    arrivalHash = ''
     const code = searchParams.get('code')
     const failed = hash.get('error_description') ?? searchParams.get('error_description')
     const expired = 'This reset link has expired or was already used. Links work once, for an hour. Request a new one below.'
