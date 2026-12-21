@@ -50,6 +50,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+const AUTH_HASH_LANDING = `(function(){try{var h=location.hash;if(h.indexOf('access_token=')<0&&h.indexOf('error_description=')<0)return;var p=location.pathname;if(p==='/auth/login'||p==='/auth/reset-password')return;var t=new URLSearchParams(h.slice(1)).get('type');location.replace((t==='recovery'||t==='invite'?'/auth/reset-password':'/auth/login')+h)}catch(e){}})()`
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
   const [{ data: { user } }, circles, branding] = await Promise.all([supabase.auth.getUser(), loadCircleRows(supabase), loadBranding(supabase)])
@@ -87,6 +89,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{
           __html: `(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;})()`
         }} />
+        {/* A link Supabase sends without PKCE (one sent from its dashboard, an invite, an admin's reset) lands on
+            the Site URL with #access_token=, which only the browser sees, and / sends it on to /join, which ignored
+            it: the person arrived signed out (Roux, 21 Dec: a magic link sent to Alban). Before anything else runs,
+            take it to the page that finishes it: a reset or invite to choosing a password, anything else to sign in */}
+        <script dangerouslySetInnerHTML={{ __html: AUTH_HASH_LANDING }} />
       </head>
       <body>
         <BrandingProvider branding={branding}>

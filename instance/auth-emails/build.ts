@@ -21,6 +21,8 @@ const LINK = '{{ .ConfirmationURL }}'
 // sent (web/src/app/auth/reset-password). {{ .ConfirmationURL }} spent it on Supabase's side as soon as anything
 // opened the link (mail scanners do), and its ?code= worked only in the browser that asked
 const RESET_LINK = `${SITE}/auth/reset-password?token_hash={{ .TokenHash }}&type=recovery`
+// The sign-in link likewise: /auth/magic spends it when "Sign me in" is pressed (Roux, 21 Dec)
+const MAGIC_LINK = `${SITE}/auth/magic?token_hash={{ .TokenHash }}&type=email`
 const NAME = '{{ if .Data.first_name }}, {{ .Data.first_name }}{{ end }}'
 const REACH = 'Questions? Just reply to this email: it reaches the team.'
 
@@ -46,7 +48,7 @@ const emails: Record<string, StayMessage> = {
     subject: `Your sign-in link for the ${PORTAL}`,
     headline: `Sign in to the ${PORTAL}${NAME}`,
     lines: ['Follow the button to sign in. No password needed.', 'The link works once, for one hour.'],
-    button: { label: 'Sign in', url: LINK },
+    button: { label: 'Sign in', url: MAGIC_LINK },
     reach: REACH,
     why: `You got this because someone asked to sign in to the ${PORTAL} with this email. If it wasn't you, ignore it.`,
   },
