@@ -4,7 +4,28 @@
 --   - Ava is off the schedule completely: no meals, crews or roles, from 22 Dec on (her Dorm bathroom lead days,
 --     Mon Wed Fri, have nobody until the team names someone)
 --   - Roux stays on the rota but doesn't do the cleaning crew: meals and roles only
+--   - Lynne showed twice under "On site now": she is on Marius's stay (R1) as a guest with no account, and 0600 gave
+--     her an account too. The stay's Lynne is now that account, and the account's "on site" mark goes (the stay says
+--     when she's here). The same for anyone else 0600 made an account for (Alonso, Xenia) once a stay names them.
 -- Safe to run again.
+
+-- One Lynne: the accounts made by 0600 take over the account-less guest of the same first name on a current stay
+with acc as (
+  select u.id, lower(trim(u.first_name)) as fn from auth.users a join public.user_profiles u on u.id = a.id
+   where a.email like '%.portal@protopia.community'
+)
+update public.stay_people p set profile_id = acc.id
+  from acc, public.stays s
+ where p.profile_id is null and s.id = p.stay_id and lower(trim(p.first_name)) = acc.fn
+   and s.check_out > private.community_today() and s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')
+   and (select count(*) from acc a2 where a2.fn = acc.fn) = 1;
+
+delete from public.presence t
+ where t.presence = 'on_site'
+   and t.profile_id in (select a.id from auth.users a where a.email like '%.portal@protopia.community')
+   and exists (select 1 from public.stay_people p join public.stays s on s.id = p.stay_id
+                where p.profile_id = t.profile_id and s.check_out > private.community_today()
+                  and s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site'));
 
 -- Ava, every account of hers
 insert into public.schedule_people (profile_id, in_rota, note)
