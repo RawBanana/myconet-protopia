@@ -13,7 +13,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 /** Names from the shared v4 icon set (core/components/v4/icons.ts) */
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
-  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop'
+  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
 
 export interface MenuItem {
   key: string
@@ -72,6 +72,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
     ] },
     { label: 'Community', line: 'Who we are and what’s here', items: [
       { key: 'about', name: `About ${communityName}`, href: '/about', icon: 'book' },
+      // The Playbook (module 'playbook'): each person sees the pages meant for them, visitors the public ones
+      ...(moduleOn('playbook') ? [{ key: 'playbook', name: 'Playbook', href: '/playbook', icon: 'list' as const }] : []),
       { key: 'members', name: 'Members', href: '/members', icon: 'users' },
       { key: 'calendar', name: 'Calendar', href: '/calendar', icon: 'calendar' },
       { key: 'circles', name: 'Circles', href: '/circles', icon: 'circles' },

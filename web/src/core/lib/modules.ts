@@ -7,8 +7,9 @@
  *   (`whatsapp_messages`, filled by the main website's webhook). Off: no menu item, the page and its API answer 404.
  * - laundry: the Laundry tab (/laundry): ask for laundry, and the ledger of what each room owes and paid
  *   (`laundry_requests`). With whatsapp on too, the number reads laundry requests and the laundry person's weights.
+ * - playbook: the Playbook (/playbook), how the place works for visitors, residents and the team (`playbook_pages`).
  */
-export type OptionalModule = 'meetings' | 'points' | 'whatsapp' | 'laundry'
+export type OptionalModule = 'meetings' | 'points' | 'whatsapp' | 'laundry' | 'playbook'
 
 const ON = new Set((process.env.NEXT_PUBLIC_MODULES ?? '').split(',').map(s => s.trim()).filter(Boolean))
 

@@ -30,7 +30,8 @@
   // Optional modules: "meetings" = Sonia's meeting notes via Fireflies (M18, core v4.19.0)
   // "whatsapp" = Admin › WhatsApp, incoming WhatsApp messages from whatsapp_messages, live (Roux, 2026-12-11)
   // "laundry" = the Laundry tab: laundry requests and what each room owes, with WhatsApp (Roux, 2026-12-11)
-  "modules": ["meetings", "whatsapp", "laundry"],
+  // "playbook" = the Playbook, internal and external in one place (Roux, 2026-12-21)
+  "modules": ["meetings", "whatsapp", "laundry", "playbook"],
 
   // The look: "v4" = Sonia's redesign (DESIGN-SYSTEM.md › v4). Turned on 2026-11-19 (Oscar).
   "design": "v4",
