@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanDuty, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -11,6 +11,8 @@ const fail = (e: unknown, status = 500) =>
 
 /**
  * GET /api/schedule?week=YYYY-MM-DD: one week (its Monday), its slots and who is on site each day. Anyone signed in.
+ * POST /api/schedule { action: 'my_away', from, to, note } or { action: 'my_away_cancel', id }: anyone signed in says
+ * they'll be away (not on site: off the schedule, not counted for meals), or takes it back.
  * POST /api/schedule { action, … }: the team (admins, the hospitality lead) changes it:
  *   build { week }                 fill the week again from who is on site (a published week only from today on)
  *   publish { week, published }    publish it (or take it back to draft)
@@ -39,10 +41,22 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const who = await scheduleApi({ team: true })
-  if (who instanceof NextResponse) return who
   const b = await req.json().catch(() => ({})) as Record<string, unknown>
+  const own = b.action === 'my_away' || b.action === 'my_away_cancel'
+  const who = await scheduleApi({ team: !own })
+  if (who instanceof NextResponse) return who
   try {
+    if (b.action === 'my_away') {
+      if (!isDay(b.from)) return fail('From which day?', 400)
+      const to = isDay(b.to) ? b.to : b.from
+      const id = await addMyAway(who.db, b.from, to, String(b.note ?? '').trim().slice(0, 200) || null)
+      return NextResponse.json({ id }, { headers: noStore })
+    }
+    if (b.action === 'my_away_cancel') {
+      if (typeof b.id !== 'string') return fail('Which one?', 400)
+      await cancelMyAway(who.db, b.id)
+      return NextResponse.json({ ok: true }, { headers: noStore })
+    }
     switch (b.action) {
       case 'build': {
         if (!isDay(b.week)) return fail('Which week?', 400)

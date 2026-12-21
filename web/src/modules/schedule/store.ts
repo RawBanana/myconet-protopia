@@ -289,3 +289,44 @@ export async function setOngoing(db: SupabaseClient, profileId: string, ongoing:
   const { error } = await db.rpc('stay_set_ongoing', { p_profile: profileId, p_ongoing: ongoing })
   if (error) throw new Error(storeError(error))
 }
+
+// ── Time away for oneself, and the kitchen's numbers (20270210900400) ──
+export interface Headcount { day: string; adults: number; children: number; vegetarian: number; vegan: number; gluten_free: number; other_diet: number; allergies: number; no_answer: number }
+export interface FoodNeed { name: string; diet: string[]; diet_other: string | null; allergies: string | null }
+
+export async function readHeadcount(db: SupabaseClient, from: string, to: string): Promise<Headcount[]> {
+  const { data, error } = await db.rpc('schedule_headcount', { p_from: from, p_to: to })
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as Headcount[]
+}
+
+/** Who needs what by name on a day: only for the kitchen, the team and that day's cooks (the database decides) */
+export async function readFood(db: SupabaseClient, day: string): Promise<FoodNeed[]> {
+  const { data, error } = await db.rpc('schedule_food', { p_day: day })
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as FoodNeed[]
+}
+
+export async function addMyAway(db: SupabaseClient, from: string, to: string, note: string | null): Promise<string> {
+  const { data, error } = await db.rpc('schedule_my_away', { p_from: from, p_to: to, p_note: note })
+  if (error) throw new Error(storeError(error))
+  return String(data)
+}
+
+export async function cancelMyAway(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.rpc('schedule_my_away_cancel', { p_id: id })
+  if (error) throw new Error(storeError(error))
+}
+
+const DIET_WORD: Record<string, string> = { vegetarian: 'vegetarian', vegan: 'vegan', gluten_free: 'gluten-free', other: 'other diet' }
+/** "2 vegan · 1 gluten-free · 1 allergy" */
+export function dietLine(h: Headcount): string {
+  const parts = [
+    h.vegetarian && `${h.vegetarian} ${DIET_WORD.vegetarian}`, h.vegan && `${h.vegan} ${DIET_WORD.vegan}`,
+    h.gluten_free && `${h.gluten_free} ${DIET_WORD.gluten_free}`, h.other_diet && `${h.other_diet} ${DIET_WORD.other}`,
+    h.allergies && `${h.allergies} ${h.allergies === 1 ? 'allergy' : 'allergies'}`,
+  ].filter(Boolean)
+  return parts.join(' · ')
+}
+export const dietWords = (f: FoodNeed) =>
+  [...f.diet.filter(d => d !== 'none' && d !== 'other').map(d => DIET_WORD[d] ?? d), ...(f.diet_other ? [f.diet_other] : [])].join(', ')

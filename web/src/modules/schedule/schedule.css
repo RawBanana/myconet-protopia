@@ -58,3 +58,9 @@
 .sched-table small { color: var(--rv-muted, #6b7280); }
 .sched-table input:not([type=checkbox]), .sched-table select { padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; max-width: 200px; }
 .sched-table input[type=number] { width: 90px; }
+.sched-eat td { font-size: 12px; }
+.sched-eat td b { display: block; font-size: 14px; }
+.sched-eat td span { display: block; }
+.sched-muted { color: var(--rv-muted, #6b7280); }
+.sched-food { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #fff7ed; font-size: 14px; }
+.sched-allergy { color: #b91c1c; font-weight: 600; }

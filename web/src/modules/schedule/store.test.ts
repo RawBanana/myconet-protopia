@@ -50,3 +50,9 @@ test('stay type rules and people from the form', async () => {
   assert.deepEqual(cleanPerson({ profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: '3', board_name: ' Roux ' }),
     { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Roux' })
 })
+
+test('diets as a line', async () => {
+  const { dietLine, dietWords } = await import('./store.ts')
+  assert.equal(dietLine({ day: 'x', adults: 9, children: 0, vegetarian: 2, vegan: 1, gluten_free: 0, other_diet: 0, allergies: 1, no_answer: 3 }), '2 vegetarian · 1 vegan · 1 allergy')
+  assert.equal(dietWords({ name: 'Ava', diet: ['vegan', 'gluten_free', 'other'], diet_other: 'no onions', allergies: null }), 'vegan, gluten-free, no onions')
+})

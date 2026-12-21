@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, isOff, SECTION_LABEL, splitNames, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
-  type DayOff, type Duty, type PersonOn, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+  addDays, DAY_SHORT, daysLabel, dietLine, dietWords, isOff, SECTION_LABEL, splitNames, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
 } from './store'
 import './schedule.css'
 
@@ -28,7 +28,7 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
 
 export default function SchedulePage(props: {
   team: boolean; today: string; thisWeek: string; week: string; settings: Settings
-  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; initialError: string
+  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; heads: Headcount[]; food: FoodNeed[]; myAway: DayOff[]; initialError: string
 }) {
   const { team, today, thisWeek, week, onSite } = props
   const router = useRouter()
@@ -95,6 +95,12 @@ export default function SchedulePage(props: {
           </div>
         )}
       </div>
+      {props.food.length > 0 && (
+        <div className="sched-food">
+          <b>For the cooks today:</b>{' '}
+          {props.food.map((f, i) => <span key={f.name + i}>{i > 0 && ' · '}<b>{f.name}</b>{dietWords(f) && ` ${dietWords(f)}`}{f.allergies && <> · <span className="sched-allergy">allergic: {f.allergies}</span></>}</span>)}
+        </div>
+      )}
       {offThisWeek.length > 0 && (
         <p className="v4-hint">Off or away: {offThisWeek.map((o, i) => <span key={o.id}>{i > 0 && ' · '}<b>{o.name}</b> {o.kind === 'away' ? 'away ' : ''}{offLabel(o)}{o.note ? ` (${o.note})` : ''}</span>)}</p>
       )}
@@ -153,6 +159,19 @@ export default function SchedulePage(props: {
             })}
             <tbody>
               <tr className="sched-section"><th colSpan={8}>On site</th></tr>
+              <tr className="sched-eat">
+                <th className="sched-duty"><b>Eating</b><span>Adults (+ children), diets from people’s profiles</span></th>
+                {days.map(day => {
+                  const h = props.heads.find(x => x.day === day)
+                  return (
+                    <td key={day} className={day === today ? 'is-today' : undefined}>
+                      {h ? <><b>{h.adults}{h.children ? ` + ${h.children}` : ''}</b>
+                        {dietLine(h) && <span>{dietLine(h)}</span>}
+                        {h.no_answer > 0 && <span className="sched-muted">{h.no_answer} haven’t said</span>}</> : null}
+                    </td>
+                  )
+                })}
+              </tr>
               <tr className="sched-here">
                 <th className="sched-duty"><b>Here</b><span>From stays and the team’s word</span></th>
                 {days.map(day => {
@@ -180,6 +199,8 @@ export default function SchedulePage(props: {
         <span className="sched-name is-off">day off</span>
       </p>
 
+      <MyAway initial={props.myAway} today={today} onError={setError} onChange={() => router.refresh()} />
+
       {team && <PeopleAndTypes rules={props.rules} people={props.people} onError={setError} />}
 
       {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
@@ -187,6 +208,47 @@ export default function SchedulePage(props: {
       {team && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
         onSettings={setSettings} onError={setError} />}
     </div>
+  )
+}
+
+/** Anyone: "I'll be away" (a holiday, Carnival). Off the schedule and not counted for meals those days */
+function MyAway({ initial, today, onError, onChange }: { initial: DayOff[]; today: string; onError: (e: string) => void; onChange: () => void }) {
+  const [list, setList] = useState(initial)
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(today)
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function add() {
+    setSaving(true); onError('')
+    const { ok, data } = await call({ action: 'my_away', from, to: to < from ? from : to, note })
+    setSaving(false)
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    setList(xs => [...xs, { id: String(data.id), profile_id: null, name: '', kind: 'away', starts_on: from, ends_on: to < from ? from : to, note: note || null }])
+    setNote(''); onChange()
+  }
+  async function remove(id: string) {
+    const { ok, data } = await call({ action: 'my_away_cancel', id })
+    if (!ok) return onError(String(data.error ?? 'Could not take it back.'))
+    setList(xs => xs.filter(x => x.id !== id)); onChange()
+  }
+  return (
+    <>
+      <SectionHead title="Away for a while?" />
+      <p className="v4-hint">Tell us when you won’t be here, so you’re not on the schedule and the kitchen cooks for the right number.</p>
+      <div className="sched-form">
+        {list.map(o => (
+          <div key={o.id} className="sched-regular">
+            Away {offLabel(o)}{o.note ? ` · ${o.note}` : ''} <Button size="sm" variant="quiet" onClick={() => remove(o.id)}>Take back</Button>
+          </div>
+        ))}
+        <div className="sched-regular">
+          <input type="date" value={from} min={today} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }} aria-label="First day away" />
+          <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} aria-label="Last day away" />
+          <input value={note} onChange={e => setNote(e.target.value)} placeholder="Where to? (optional)" maxLength={200} />
+          <Button size="sm" variant="secondary" onClick={add} disabled={saving}>{saving ? 'Saving…' : 'I’ll be away'}</Button>
+        </div>
+      </div>
+    </>
   )
 }
 

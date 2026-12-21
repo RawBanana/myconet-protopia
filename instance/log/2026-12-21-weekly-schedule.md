@@ -17,6 +17,10 @@
   guests and staff off the rota, Jimena 2/wk, Lewis 3/wk, ongoing stays). Time away = `schedule_days_off.kind = 'away'`.
   The fill now replaces anyone no longer here (`schedule_mend`) and applies rules to slots already made
   (`schedule_enforce`), also in published weeks from today. Run order on live: 0000 again, 0200, 0300.
+- Away and the kitchen (Roux, 21 Dec): `20270210900400_protopia_schedule_away_headcount.sql`: anyone logs their own time
+  away on /schedule (`schedule_my_away`), an Eating row per day with diets as numbers (`schedule_headcount`, from
+  `user_food`), and who needs what by name for the kitchen, the team and that day's cooks (`schedule_food`).
+  WhatsApp "I'm away" not built yet (the team step runs in the Lovable site).
 - Open: Lynne, Gonzo, Xenia have no portal profile; Ava has two profiles and two stays (one "confirmed" duplicate);
   Alex's stay ended 20 Dec but Alex is on the board. The onboarding interview will later use `schedule_duties.skills`
   and `schedule_people.likes` (not read yet).
