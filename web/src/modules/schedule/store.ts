@@ -22,6 +22,8 @@ export interface Duty {
   /** ISO days, 1 Monday … 7 Sunday; empty = as needed */
   days: number[]
   per_day: number
+  /** People who stand in for each regular who is off or away */
+  cover: number
   auto_fill: boolean
   sort: number
   active: boolean
@@ -73,7 +75,7 @@ export function splitNames(text: string): string[] {
   return [...new Set(text.split(/[,\n&+]|\band\b/i).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length > 0 && s.length <= 60))]
 }
 
-const DUTY_COLUMNS = 'id, name, section, times, note, days, per_day, auto_fill, sort, active, skills'
+const DUTY_COLUMNS = 'id, name, section, times, note, days, per_day, cover, auto_fill, sort, active, skills'
 
 export async function readSettings(db: SupabaseClient): Promise<Settings> {
   const { data, error } = await db.from('schedule_settings').select('is_on, publish_dow, weeks_ahead').eq('id', true).maybeSingle()
@@ -130,7 +132,7 @@ export const publishWeek = (db: SupabaseClient, monday: string, published: boole
 export const setCell = (db: SupabaseClient, day: string, dutyId: string, names: string[]) =>
   rpc(db, 'schedule_set_cell', { p_day: day, p_duty: dutyId, p_names: names })
 
-export interface DutyInput { id?: string; name: string; section: Section; times: string | null; note: string | null; days: number[]; per_day: number; auto_fill: boolean; sort: number; active: boolean; skills: string[] }
+export interface DutyInput { id?: string; name: string; section: Section; times: string | null; note: string | null; days: number[]; per_day: number; cover: number; auto_fill: boolean; sort: number; active: boolean; skills: string[] }
 
 export function cleanDuty(b: Record<string, unknown>): DutyInput | string {
   const name = String(b.name ?? '').trim()
@@ -143,6 +145,7 @@ export function cleanDuty(b: Record<string, unknown>): DutyInput | string {
   return {
     ...(typeof b.id === 'string' && b.id ? { id: b.id } : {}),
     name, section, days, per_day: per,
+    cover: Math.min(10, Math.max(0, Math.round(Number(b.cover ?? 1)) || 0)),
     times: text(b.times, 60), note: text(b.note, 300),
     auto_fill: !!b.auto_fill, active: b.active === undefined ? true : !!b.active,
     sort: Number.isFinite(Number(b.sort)) ? Math.round(Number(b.sort)) : 100,

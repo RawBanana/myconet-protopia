@@ -47,7 +47,7 @@ grant execute on function public.stay_set_ongoing(uuid, boolean) to authenticate
 create table if not exists public.schedule_type_rules (
   stay_type     text primary key check (stay_type in ('guest', 'digital_nomad', 'volunteer', 'apprentice', 'event', 'team', 'staff')),
   in_rota       boolean not null default true,
-  -- The most rota slots a week (null: no limit)
+  -- The most meal and crew slots a week (null: no limit)
   max_per_week  smallint check (max_per_week between 0 and 50),
   -- Which parts of the board the rota may put them on
   sections      text[] not null default '{meal,crew}' check (sections <@ '{meal,crew,role}'::text[]),
@@ -113,7 +113,7 @@ begin
   if r.stay_type is not null and not (p_section = any(r.sections)) then return false; end if;
   v_max := coalesce(p.max_per_week, r.max_per_week);
   if v_max is not null and (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
-                             where s.week_start = p_week and s.profile_id = p_profile and x.auto_fill) >= v_max then
+                             where s.week_start = p_week and s.profile_id = p_profile and x.section in ('meal', 'crew')) >= v_max then
     return false;
   end if;
   return true;

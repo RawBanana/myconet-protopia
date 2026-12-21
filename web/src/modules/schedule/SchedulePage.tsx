@@ -423,7 +423,7 @@ function CellEditor({ initial, names, onSave, onCancel }: { initial: string; nam
 
 // ── The team: the board's rows, standing assignments and when it publishes ──
 
-const BLANK: Omit<Duty, 'id'> = { name: '', section: 'role', times: '', note: '', days: [1, 2, 3, 4, 5, 6, 7], per_day: 1, auto_fill: false, sort: 100, active: true, skills: [] }
+const BLANK: Omit<Duty, 'id'> = { name: '', section: 'role', times: '', note: '', days: [1, 2, 3, 4, 5, 6, 7], per_day: 1, cover: 1, auto_fill: false, sort: 100, active: true, skills: [] }
 
 function TeamSetup({ duties, regulars, settings, onDuties, onRegulars, onSettings, onError }: {
   duties: Duty[]; regulars: Regular[]; settings: Settings
@@ -509,6 +509,7 @@ function DutyForm({ initial, onSaved, onDeleted, onError }: {
       <label>Days <DayPicker days={d.days} onChange={v => set('days', v)} /> <small>None: as needed</small></label>
       <label className="sched-check"><input type="checkbox" checked={d.auto_fill} onChange={e => set('auto_fill', e.target.checked)} /> Fill from who’s on site (rota)</label>
       <label>People a day <input type="number" min={0} max={20} value={d.per_day} onChange={e => set('per_day', Number(e.target.value))} /></label>
+      <label>Stand-ins for each regular who’s off <input type="number" min={0} max={10} value={d.cover} onChange={e => set('cover', Number(e.target.value))} /></label>
       <label>Order <input type="number" value={d.sort} onChange={e => set('sort', Number(e.target.value))} /></label>
       <label>Skills it asks for <input value={d.skills.join(', ')} onChange={e => set('skills', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="cooking, gardening" /></label>
       <label>Note <input value={d.note ?? ''} onChange={e => set('note', e.target.value)} maxLength={300} /></label>

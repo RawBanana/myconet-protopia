@@ -54,6 +54,8 @@ create table if not exists public.schedule_duties (
   -- ISO days it runs (1 Monday … 7 Sunday); empty = as needed, shown without days
   days        smallint[] not null default '{1,2,3,4,5,6,7}' check (days <@ '{1,2,3,4,5,6,7}'::smallint[]),
   per_day     smallint not null default 1 check (per_day between 0 and 20),
+  -- How many people stand in for each regular who is off or away (Roux: "if Xenia's not here, breakfast needs 2")
+  cover       smallint not null default 1 check (cover between 0 and 10),
   auto_fill   boolean not null default false,
   sort        int not null default 100,
   active      boolean not null default true,
@@ -64,6 +66,8 @@ create table if not exists public.schedule_duties (
   updated_at  timestamptz not null default now(),
   updated_by  uuid references public.user_profiles(id) on delete set null
 );
+
+alter table public.schedule_duties add column if not exists cover smallint not null default 1 check (cover between 0 and 10);
 
 create table if not exists public.schedule_regulars (
   id          uuid primary key default gen_random_uuid(),
@@ -247,6 +251,17 @@ revoke all on function private.schedule_is_off(date, uuid, text) from public, an
 -- stay type and own word allow it (private.schedule_may, 20270210900200), not already in that cell; the fewest meal or
 -- crew slots that day first, then not the same duty the day before, then the fewest rota slots this week. Ties are
 -- broken by a hash of the person and the day, so the same people give the same week.
+-- Who may take a slot by stay type is private.schedule_may (20270210900200). Until that runs, everyone may; made only
+-- when missing, so running this file again never undoes the stay-type rules.
+do $$
+begin
+  if to_regprocedure('private.schedule_may(uuid,date,text,date)') is null then
+    execute $f$create function private.schedule_may(p_profile uuid, p_day date, p_section text, p_week date)
+      returns boolean language sql stable set search_path to '' as 'select true'$f$;
+    execute 'revoke all on function private.schedule_may(uuid, date, text, date) from public, anon, authenticated';
+  end if;
+end $$;
+
 create or replace function private.schedule_pick(p_day date, p_duty uuid, p_week date, p_n int)
  returns table (profile_id uuid, name text)
  language plpgsql stable security definer set search_path to ''
@@ -257,17 +272,21 @@ begin
     from private.schedule_here(p_day) h, public.schedule_duties d
    where d.id = p_duty and p_n > 0
      and h.profile_id is not null and not h.arriving
+     -- someone here on two accounts is picked once
+     and not exists (select 1 from private.schedule_here(p_day) h2
+                      where lower(h2.name) = lower(h.name) and h2.profile_id < h.profile_id and not h2.arriving)
      and not private.schedule_is_off(p_day, h.profile_id, h.name)
      and private.schedule_may(h.profile_id, p_day, d.section, p_week)
      and not exists (select 1 from public.schedule_slots s
                       where s.day = p_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
    order by
+     -- by profile or by name: one person with two accounts is still one person
      (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
-       where s.day = p_day and s.profile_id = h.profile_id and x.section in ('meal', 'crew')),
+       where s.day = p_day and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)) and x.section in ('meal', 'crew')),
      (select count(*) from public.schedule_slots s
-       where s.day = p_day - 1 and s.duty_id = d.id and s.profile_id = h.profile_id),
+       where s.day = p_day - 1 and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name))),
      (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
-       where s.week_start = p_week and s.profile_id = h.profile_id and x.auto_fill),
+       where s.week_start = p_week and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)) and x.section in ('meal', 'crew')),
      md5(h.profile_id::text || p_day::text || d.id::text)
    limit greatest(p_n, 0);
 end $$;
@@ -300,8 +319,8 @@ begin
 end $$;
 revoke all on function private.schedule_mend(date, date) from public, anon, authenticated;
 
--- The rota's rules over slots already made (stay types and people's own word changed since): from p_from on, on rota
--- duties, someone the rules keep off is replaced, and someone over their most slots a week loses their latest ones.
+-- The rota's rules over slots already made (stay types and people's own word changed since): from p_from on, on meals
+-- and crews, someone the rules keep off is replaced, and someone over their most slots a week loses their latest ones.
 create or replace function private.schedule_enforce(p_week date, p_from date)
  returns int language plpgsql security definer set search_path to ''
 as $$
@@ -310,12 +329,14 @@ declare
   v_made int := 0;
   v_n int;
 begin
+  -- stay types come with 20270210900200; on a fresh database the board (0100) fills before they exist
+  if to_regclass('public.schedule_type_rules') is null then return 0; end if;
   for s in
     with rota as (
       select sl.*, x.section,
              row_number() over (partition by sl.profile_id order by sl.day, x.sort) as nth
         from public.schedule_slots sl join public.schedule_duties x on x.id = sl.duty_id
-       where sl.week_start = p_week and sl.profile_id is not null and x.auto_fill
+       where sl.week_start = p_week and sl.profile_id is not null and x.section in ('meal', 'crew')
     )
     select r.* from rota r
      left join public.schedule_people pp on pp.profile_id = r.profile_id
@@ -386,7 +407,7 @@ begin
 
       v_need := case when d.auto_fill
                      then d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id)
-                     else v_cover end;
+                     else v_cover * d.cover end;
       if v_need > 0 then
         insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
         select v_day, p_week, d.id, k.profile_id, k.name, 'auto' from private.schedule_pick(v_day, d.id, p_week, v_need) k
