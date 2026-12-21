@@ -15,6 +15,25 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-21 — Admin › WhatsApp becomes Admin › Inbox: WhatsApp, email and booking requests in one list (Claude, for Roux)
+- What: Roux (21 Dec): "upgrading the WhatsApp page to be the inbox ... things from the portal, things from the email,
+  things from the WhatsApp all in one place, correctly differentiated". `/admin/inbox` (menu "Inbox"; `/admin/whatsapp`
+  redirects there) lists WhatsApp chats, emails to info@protopia.community and portal booking requests, each with a
+  source mark, a filter per source, and chips linking the same person's chat, emails and booking (by phone and email).
+  Emails arrive by Gmail forwarding info@ to Resend, whose `email.received` webhook calls `POST /api/email/inbound`
+  (Svix-signed); replies go out by Gmail SMTP as info@ with In-Reply-To/References, so they thread and sit in Sent.
+- Roux's first look (21 Dec, localhost): Admin moved to the top of the menu with Inbox first; one tight toolbar
+  (search, source filters, labels, AI questions to answer, Live) instead of a header and a sentence; source marks use the
+  icon set (chat, mail, bed) with an instant hover label; each row says who the person is (Volunteer · GH1 · Here until
+  12 Jan); the right column is the person (stay, stage, dates, type, place, role, their words, diet and allergies) with
+  the AI assistant and automatic replies folded under it; polling only says it can't reach the portal after 3 misses.
+- Setup: migration `instance/migrations/20270212900000_protopia_inbox_email.sql` (table email_messages,
+  not applied); secrets RESEND_API_KEY, RESEND_WEBHOOK_SECRET, INBOX_SMTP_PASSWORD; Gmail forwarding info@ → Resend.
+- Files: `web/src/modules/inbox/*` (Inbox.tsx moved from whatsapp/WhatsAppInbox.tsx), `web/src/app/admin/inbox/page.tsx`,
+  `web/src/app/admin/whatsapp/page.tsx`, `web/src/app/api/email/inbound/route.ts`, `web/src/app/api/admin/inbox/**`,
+  `web/src/core/lib/nav.ts`, `web/src/modules/m18-meetings/lib/smtp.ts` (optional threading headers),
+  `web/scripts/instance.mjs` and `instance/config.jsonc` ("inbox").
+
 ## 2026-12-15 — Task board: search, Hide done, Select, change the lead, more people on a task (Claude, for Roux) · **core exception**
 - What: from Roux and Alban's board review. Search box, Hide done, Select to move several cards (and on touch screens),
   Lead editable in a task's window, Also on it (more than one person on a task or subtask), and the meeting assistant

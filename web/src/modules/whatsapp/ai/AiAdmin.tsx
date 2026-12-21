@@ -92,7 +92,7 @@ export default function AiAdmin() {
     <div style={{ maxWidth: 980, margin: '0 auto', padding: '48px 20px 80px' }}>
       <PageHeader eyebrow="Admin › WhatsApp" title="AI assistant"
         subtitle="What the AI knows and how it guides people to a booking, the questions it couldn’t answer, and a place to try it before you save."
-        actions={<a href="/admin/whatsapp" style={btn()}>Back to the inbox</a>} />
+        actions={<a href="/admin/inbox" style={btn()}>Back to the inbox</a>} />
 
       {error && <p role="alert" style={bad}>{error}</p>}
 
