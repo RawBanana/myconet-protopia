@@ -337,6 +337,9 @@ begin
              row_number() over (partition by sl.profile_id order by sl.day, x.sort) as nth
         from public.schedule_slots sl join public.schedule_duties x on x.id = sl.duty_id
        where sl.week_start = p_week and sl.profile_id is not null and x.section in ('meal', 'crew')
+         -- a duty that is someone's regular is the team's own choice for them (Xenia is staff, yet cooks): the rules leave it be
+         and sl.source <> 'regular'
+         and not exists (select 1 from public.schedule_regulars g where g.profile_id = sl.profile_id and g.duty_id = sl.duty_id)
     )
     select r.* from rota r
      left join public.schedule_people pp on pp.profile_id = r.profile_id
