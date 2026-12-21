@@ -1,8 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { EmptyState, PageHeader } from '@/core/components/v4'
-import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { EmptyState } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import type { WhatsAppMessage } from '@/modules/whatsapp/messages'
 import { windowFrom } from '@/modules/whatsapp/rules'
@@ -15,8 +14,9 @@ import { baseSubject, bodyOf, splitQuoted } from './email-parse'
 import type { InboxBooking } from './bookings'
 import { EmailComposer, EmailMessages } from './EmailThread'
 import BookingView from './BookingView'
-import { stageLabel } from '@/modules/m20-stays/lib/stages'
-import SourceIcon, { SOURCE_COLOR, SOURCE_LABEL, type Source } from './SourceIcon'
+import PersonPanel from './PersonPanel'
+import { personLine, pickStay, stayStatus, todayIn } from './person'
+import SourceIcon, { SOURCE_COLOR, SOURCE_SHORT, SOURCE_TIP_CSS, type Source } from './SourceIcon'
 
 /**
  * Admin › Inbox (was Admin › WhatsApp; Roux, 21 Dec 2026): every way people reach the community in one list, newest
@@ -90,7 +90,7 @@ function mergeRows<T extends { id: string }>(rows: T[], fresh: T[], at: (t: T) =
 }
 
 /** The short line under a conversation's name in the list */
-function convPreview(c: Conversation): string {
+function convPreview(c: Conversation, day: string): string {
   if (c.kind === 'whatsapp') {
     const last = c.messages[c.messages.length - 1]
     if (!last) return 'No messages yet'
@@ -103,8 +103,7 @@ function convPreview(c: Conversation): string {
     return `${last.direction === 'outbound' ? 'You: ' : ''}${baseSubject(last.subject) || '(no subject)'}${first ? ` · ${first}` : ''}`
   }
   const b = c.booking
-  const dates = b.check_in ? `${fmtDate(b.check_in, 'day')}${b.check_out ? ` – ${fmtDate(b.check_out, 'day')}` : ''}` : ''
-  return [stageLabel(b.stage), b.place, dates].filter(Boolean).join(' · ') || b.wish || 'Booking request'
+  return [b.guest_type, b.place_short, stayStatus(b, day)].filter(Boolean).join(' · ') || b.wish || 'Booking request'
 }
 
 export default function Inbox({ initial, initialEmails, initialBookings, initialError, whatsapp, email, canSendEmail, bookingsOn }: {
@@ -144,10 +143,23 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
 
+  // A request that fails to reach the server is often a blip (a restart, a laptop waking): only after three in a row
+  // does the page say so. Anything else that goes wrong says what it was
+  const misses = useRef(0)
   const check = useCallback(async () => {
     if (busy.current) return
     busy.current = true
     const problems: string[] = []
+    let unreachable = false
+    const get = async (url: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> } | null> => {
+      try {
+        const res = await fetch(url, { cache: 'no-store' })
+        return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) }
+      } catch {
+        unreachable = true
+        return null
+      }
+    }
     const mark = (ids: string[]) => {
       const added = ids.filter(id => !known.current.has(id))
       added.forEach(id => known.current.add(id))
@@ -155,11 +167,10 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     }
     try {
       if (whatsapp) {
-        const res = await fetch(`/api/admin/whatsapp${since.current ? `?since=${encodeURIComponent(since.current)}` : ''}`, { cache: 'no-store' })
-        const body = await res.json().catch(() => ({}))
-        if (!res.ok) problems.push(body.error ?? `Could not check for new WhatsApp messages (${res.status}).`)
-        else {
-          const got: WhatsAppMessage[] = body.messages ?? []
+        const r = await get(`/api/admin/whatsapp${since.current ? `?since=${encodeURIComponent(since.current)}` : ''}`)
+        if (r && !r.ok) problems.push(String(r.body.error ?? `Could not check for new WhatsApp messages (${r.status}).`))
+        else if (r) {
+          const got = (r.body.messages ?? []) as WhatsAppMessage[]
           if (got.length) {
             const newest = latest(got)
             if (newest > since.current) since.current = newest
@@ -169,24 +180,26 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
         }
       }
       if (email || bookingsOn) {
-        const res = await fetch(`/api/admin/inbox${sinceInbox.current ? `?since=${encodeURIComponent(sinceInbox.current)}` : ''}`, { cache: 'no-store' })
-        const body = await res.json().catch(() => ({}))
-        if (!res.ok) problems.push(body.error ?? `Could not check for new emails and bookings (${res.status}).`)
-        else {
-          const gotEmails: EmailMessage[] = body.emails ?? []
-          const gotBookings: InboxBooking[] = body.bookings ?? []
-          if (body.emailError) problems.push(body.emailError)
-          const newest = [...gotEmails, ...gotBookings].reduce((max, r) => (r.updated_at > max ? r.updated_at : max), '')
+        const r = await get(`/api/admin/inbox${sinceInbox.current ? `?since=${encodeURIComponent(sinceInbox.current)}` : ''}`)
+        if (r && !r.ok) problems.push(String(r.body.error ?? `Could not check for new emails and bookings (${r.status}).`))
+        else if (r) {
+          const gotEmails = (r.body.emails ?? []) as EmailMessage[]
+          const gotBookings = (r.body.bookings ?? []) as InboxBooking[]
+          if (r.body.emailError) problems.push(String(r.body.emailError))
+          const newest = [...gotEmails, ...gotBookings].reduce((max, x) => (x.updated_at > max ? x.updated_at : max), '')
           if (newest > sinceInbox.current) sinceInbox.current = newest
           if (gotEmails.length) { mark(gotEmails.filter(m => m.direction === 'inbound').map(m => m.id)); setEmails(es => mergeRows(es, gotEmails, emailWhen)) }
-          if (gotBookings.length) { mark(gotBookings.map(b => b.id)); setBookings(bs => mergeRows(bs, gotBookings, b => b.created_at)) }
+          if (gotBookings.length) { mark(gotBookings.filter(b => b.listed).map(b => b.id)); setBookings(bs => mergeRows(bs, gotBookings, b => b.created_at)) }
         }
       }
-      setError(problems.join(' '))
-      setChecked(new Date())
-    } catch {
-      setError('Could not reach the portal to check for new messages. Trying again…')
+    } catch (e) {
+      console.error('Inbox: reading new messages failed', e)
+      problems.push(`Could not show new messages (${e instanceof Error ? e.message : String(e)}). Reload the page.`)
     } finally {
+      misses.current = unreachable ? misses.current + 1 : 0
+      if (misses.current >= 3) problems.unshift('Can’t reach the portal to check for new messages. Trying again…')
+      setError(problems.join(' '))
+      if (!unreachable) setChecked(new Date())
       busy.current = false
     }
   }, [whatsapp, email, bookingsOn])
@@ -250,7 +263,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
         fresh: messages.filter(m => fresh.has(m.id)).length,
       })
     }
-    for (const b of bookings) out.push({ kind: 'portal', key: poKey(b.id), booking: b, name: b.name, at: b.created_at, fresh: fresh.has(b.id) ? 1 : 0 })
+    for (const b of bookings) if (b.listed) out.push({ kind: 'portal', key: poKey(b.id), booking: b, name: b.name, at: b.created_at, fresh: fresh.has(b.id) ? 1 : 0 })
     // Opened from a booking, nothing written yet
     for (const [key, name] of drafts) {
       if (out.some(c => c.key === key)) continue
@@ -339,23 +352,36 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const shownIds = new Set(waCurrent?.messages.map(m => m.wa_message_id))
   const bubbles = waCurrent?.messages.filter(m => m.message_type !== 'reaction' || !shownIds.has(m.reply_to_wa_message_id)) ?? []
 
-  const channels = [whatsapp && `${COMMUNITY_NAME}’s WhatsApp number`, email, bookingsOn && 'booking requests from the portal'].filter(Boolean) as string[]
+  // Who each person is (their stay that matters today), for the list and the panel on the right
+  const day = useMemo(() => todayIn(process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE), [])
+  const staysOf = (c: Conversation): InboxBooking[] => c.kind === 'portal'
+    ? [c.booking, ...bookings.filter(b => b.id !== c.booking.id && ((b.phone && b.phone === c.booking.phone) || (b.email && b.email === c.booking.email)))]
+    : c.kind === 'whatsapp' ? bookingsByPhone.get(digits(c.phone)) ?? [] : bookingsByEmail.get(c.email) ?? []
+  const stayOf = (c: Conversation) => (c.kind === 'portal' ? c.booking : pickStay(staysOf(c), day))
+
+  // The AI's open questions stay in sight (Roux: "the questions are outstanding, so that's really important")
+  const [aiOpen, setAiOpen] = useState(0)
+  useEffect(() => {
+    if (!whatsapp) return
+    fetch('/api/admin/whatsapp/ai/questions?show=open', { cache: 'no-store' }).then(r => r.json())
+      .then((b: { open?: number }) => { if (typeof b.open === 'number') setAiOpen(b.open) }).catch(() => {})
+  }, [whatsapp])
   const chip = (on: boolean, color = 'var(--ink)') => ({
     display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, borderRadius: 999, padding: '3px 9px', cursor: 'pointer',
     border: `1px solid ${on ? color : 'var(--rule)'}`, background: on ? `${color === 'var(--ink)' ? 'var(--rule)' : `${color}14`}` : 'transparent', color: on ? color : 'var(--ink-3)',
   }) as const
 
   return (
-    <div style={{ maxWidth: 1440, margin: '0 auto', padding: '48px 20px 40px' }}>
+    <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 20px 24px' }}>
       <style>{`
-        .wa-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - 220px); min-height: 480px; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--surface); }
+        .wa-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - 150px); min-height: 480px; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--surface); }
         .wa-list { border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
         .wa-chat { display: flex; flex-direction: column; min-height: 0; }
         .wa-panel { border-left: 1px solid var(--rule); overflow-y: auto; min-height: 0; }
         .wa-back { display: none; }
         @media (max-width: 1100px) {
           .wa-grid { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: auto; }
-          .wa-list, .wa-chat { height: calc(100vh - 220px); min-height: 480px; }
+          .wa-list, .wa-chat { height: calc(100vh - 150px); min-height: 480px; }
           .wa-panel { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); }
         }
         @media (max-width: 760px) {
@@ -364,23 +390,43 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
           .wa-grid[data-open="0"] .wa-chat { display: none; }
           .wa-back { display: inline-flex; }
         }
+        .inbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .inbox-bar input, .inbox-bar select { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--bg, var(--surface)); color: var(--ink); font-size: 13px; }
+        ${SOURCE_TIP_CSS}
       `}</style>
 
-      <PageHeader
-        eyebrow="Admin"
-        title="Inbox"
-        subtitle={<>Messages to {channels.length > 1 ? `${channels.slice(0, -1).join(', ')} and ${channels[channels.length - 1]}` : channels[0] ?? COMMUNITY_NAME}, as they arrive. <b>{today}</b> today.</>}
-        actions={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-            {whatsapp && <a href="/admin/whatsapp/team" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', border: '1px solid var(--rule)', borderRadius: 999, padding: '4px 11px', textDecoration: 'none' }}>Team check-ins</a>}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}
-              title={checked ? `Last checked ${fmtDate(checked, 'time')}` : undefined}>
-              <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
-              {live ? 'Live' : 'Paused while this tab is hidden'}
-            </span>
+      {/* One line instead of a header and a sentence (Roux, 21 Dec 2026: "tighten up everything") */}
+      <div className="inbox-bar">
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email or text…" aria-label="Search conversations" style={{ width: 260 }} />
+        {sources.length > 1 && (
+          <span role="group" aria-label="Show" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5 }}>
+            <button onClick={() => setFilter('all')} aria-pressed={filter === 'all'} style={chip(filter === 'all')}>All</button>
+            {sources.map(src => (
+              <button key={src} onClick={() => setFilter(f => (f === src ? 'all' : src))} aria-pressed={filter === src} style={chip(filter === src, SOURCE_COLOR[src])}>
+                <SourceIcon source={src} size={16} tip={false} />{SOURCE_SHORT[src]} <span style={{ fontWeight: 500 }}>{counts[src]}</span>
+              </button>
+            ))}
           </span>
-        }
-      />
+        )}
+        {labels.length > 0 && (filter === 'all' || filter === 'whatsapp') && (
+          <select value={onlyLabel} onChange={e => setOnlyLabel(e.target.value)} aria-label="Show one label" style={{ fontSize: 12.5, padding: '4px 10px' }}>
+            <option value="">All labels</option>
+            {labels.map(l => <option key={l.name} value={l.name}>{l.name} ({[...contacts.values()].filter(c => c.labels.includes(l.name)).length})</option>)}
+          </select>
+        )}
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}><b style={{ color: 'var(--ink)' }}>{today}</b> today</span>
+          {whatsapp && aiOpen > 0 && <a href="/admin/whatsapp/ai" style={{ ...chip(true, '#b45309'), textDecoration: 'none' }}>{aiOpen} AI {aiOpen === 1 ? 'question' : 'questions'} to answer</a>}
+          {whatsapp && <a href="/admin/whatsapp/ai" style={{ ...chip(false), textDecoration: 'none' }}>AI assistant</a>}
+          {whatsapp && <a href="/admin/whatsapp/team" style={{ ...chip(false), textDecoration: 'none' }}>Team check-ins</a>}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}
+            title={checked ? `Last checked ${fmtDate(checked, 'time')}` : undefined}>
+            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
+            {live ? 'Live' : 'Paused'}
+          </span>
+        </span>
+      </div>
+      {contactsError && <p style={{ margin: '0 0 8px', fontSize: 11.5, color: 'var(--ink-3)' }}>{contactsError}</p>}
 
       {error && <div role="alert" style={{ fontSize: 13, color: 'var(--rv-bad, #b91c1c)', background: 'var(--rv-bad-bg, #b91c1c12)', border: '1px solid var(--rv-bad-line, #b91c1c40)', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>{error}</div>}
 
@@ -389,34 +435,13 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
       ) : (
         <div className="wa-grid" data-open={current ? '1' : '0'}>
           <aside className="wa-list" aria-label="Conversations">
-            <div style={{ padding: 10, borderBottom: '1px solid var(--rule)' }}>
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email or text…" aria-label="Search conversations"
-                style={{ width: '100%', padding: '7px 12px', borderRadius: 999, border: '1px solid var(--rule)', background: 'var(--bg, var(--surface))', color: 'var(--ink)', fontSize: 13 }} />
-              {sources.length > 1 && (
-                <div role="group" aria-label="Show" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
-                  <button onClick={() => setFilter('all')} aria-pressed={filter === 'all'} style={chip(filter === 'all')}>All</button>
-                  {sources.map(s => (
-                    <button key={s} onClick={() => setFilter(f => (f === s ? 'all' : s))} aria-pressed={filter === s} style={chip(filter === s, SOURCE_COLOR[s])}>
-                      <SourceIcon source={s} size={15} />{s === 'portal' ? 'Bookings' : SOURCE_LABEL[s]} <span style={{ fontWeight: 500 }}>{counts[s]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {labels.length > 0 && (filter === 'all' || filter === 'whatsapp') && (
-                <select value={onlyLabel} onChange={e => setOnlyLabel(e.target.value)} aria-label="Show one label"
-                  style={{ width: '100%', marginTop: 6, padding: '5px 10px', borderRadius: 999, border: '1px solid var(--rule)', background: 'var(--bg, var(--surface))', color: 'var(--ink)', fontSize: 12.5 }}>
-                  <option value="">Everyone</option>
-                  {labels.map(l => <option key={l.name} value={l.name}>{l.name} ({[...contacts.values()].filter(c => c.labels.includes(l.name)).length})</option>)}
-                </select>
-              )}
-              {contactsError && <p style={{ margin: '6px 2px 0', fontSize: 11.5, color: 'var(--ink-3)' }}>{contactsError}</p>}
-            </div>
             <div style={{ overflowY: 'auto', flex: 1 }}>
               {listed.length === 0 && <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)' }}>No conversations match.</p>}
               {listed.map(c => {
                 const on = c.key === open
                 const color = SOURCE_COLOR[c.kind]
                 const isNewBooking = c.kind === 'portal' && c.booking.stage === 'new'
+                const who = c.kind === 'portal' ? '' : personLine(stayOf(c), day)
                 return (
                   <button key={c.key} onClick={() => choose(c.key)} aria-current={on || undefined}
                     style={{ display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', textAlign: 'left', padding: '11px 14px', border: 0, borderBottom: '1px solid var(--rule)', cursor: 'pointer',
@@ -433,11 +458,12 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
                       </span>
                       <span style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 3 }}>
                         <span style={{ fontSize: 13, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                          {c.kind === 'portal' && <b style={{ fontWeight: 600 }}>{c.booking.ref} · </b>}{convPreview(c)}
+                          {c.kind === 'portal' && <b style={{ fontWeight: 600 }}>{c.booking.ref} · </b>}{convPreview(c, day)}
                         </span>
                         {c.fresh > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: color, borderRadius: 999, padding: '1px 7px' }}>{c.kind === 'portal' ? 'New' : c.fresh}</span>}
                         {!c.fresh && isNewBooking && <span style={{ fontSize: 11, fontWeight: 700, color, border: `1px solid ${color}66`, borderRadius: 999, padding: '0 6px' }}>To answer</span>}
                       </span>
+                      {who && <span style={{ display: 'block', marginTop: 3, fontSize: 12, fontWeight: 600, color: 'var(--ink-2, var(--ink))', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who}</span>}
                       {c.kind === 'whatsapp' && <LabelChips labels={contacts.get(c.phone)?.labels ?? []} />}
                     </span>
                   </button>
@@ -527,14 +553,21 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
             )}
           </section>
 
-          {current?.kind === 'whatsapp' || (!current && whatsapp)
-            ? <RulesPanel name={waCurrent?.name ?? null} phone={waCurrent?.phone ?? null} window={win} />
-            : (
-              <aside className="wa-panel" aria-label="About this conversation" style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
-                {current?.kind === 'email' && <p style={{ margin: 0 }}>Emails to {email} land here as Gmail receives them. A reply goes out from {email} in the same thread, and is in Gmail’s Sent folder too. Replies written in Gmail itself don’t show here.</p>}
-                {current?.kind === 'portal' && <p style={{ margin: 0 }}>A booking request from the portal. Decide it on its page (Open the booking); talk with them here on WhatsApp or by email.</p>}
-              </aside>
+          <aside className="wa-panel" aria-label="About this person">
+            {current ? (() => {
+              const all = staysOf(current)
+              const stay = stayOf(current)
+              return (
+                <PersonPanel name={current.name} stay={stay} others={all.filter(b => b.id !== stay?.id)}
+                  contact={current.kind === 'whatsapp' ? contacts.get(current.phone) ?? null : null} window={win} today={day} />
+              )
+            })() : (
+              <p style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
+                Choose a conversation to see who it is: their stay, its stage and dates, the kind of stay, their place, and what they told us.
+              </p>
             )}
+            {whatsapp && <RulesPanel folded name={waCurrent?.name ?? null} phone={waCurrent?.phone ?? null} window={win} />}
+          </aside>
         </div>
       )}
     </div>

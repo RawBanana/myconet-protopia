@@ -43,6 +43,27 @@ const WHATSAPP_ITEM: MenuItem[] = moduleOn('whatsapp')
 
 export function menuGroups(communityName: string): MenuGroup[] {
   return [
+    // Admin, organised around what the team does (Sonia, 28 Nov): the stays CRM first, then the places, the people, and
+    // applications only while one waits (MenuV4 hides it with joining at once). The old addresses redirect
+    // Admin is People and Bookings (Sonia, 28 Nov: "a people list with contacts as a regular CRM, and bookings with a
+    // calendar as we have now"). People is the CRM (applications to review on top, contacts, roles); Bookings the
+    // calendar, rooms, tools and spaces. Without Stays: Applications, Bookings and People (roles) as before
+    // Roux (21 Dec 2026): Admin first in the menu, the Inbox at its top ("one of the most important things, especially if
+    // you're an admin"). Members without admin items don't see the group at all (MenuV4 drops an empty group)
+    { label: 'Admin', items: STAYS_ON ? [
+      // The Inbox, then Bookings, then People (Sonia: "call it bookings and then people"), then Applications only while one is
+      // pending (MenuV4). The pages let in admins and the hospitality lead, and circle leads for rooms, tools and spaces
+      ...WHATSAPP_ITEM,
+      { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
+      { key: 'people', name: 'People', href: '/admin/people', icon: 'users' as const, admin: true },
+      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
+    ] : [
+      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
+      { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'box' as const, admin: true },
+      // Circle leads may look; only admins change it (the page decides)
+      { key: 'permissions', name: 'Permissions', href: '/admin/permissions', icon: 'shield' as const, admin: true },
+      ...WHATSAPP_ITEM,
+    ] },
     { label: 'You', items: [
       // Design review (decision #83): "Dashboard", without "My"
       { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
@@ -64,25 +85,6 @@ export function menuGroups(communityName: string): MenuGroup[] {
       ...([]),
       ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'chat' as const, joiningUp: true }] : []),
       { key: 'governance', name: 'Governance', href: '/governance', icon: 'scale' },
-    ] },
-    // Admin, organised around what the team does (Sonia, 28 Nov): the stays CRM first, then the places, the people, and
-    // applications only while one waits (MenuV4 hides it with joining at once). The old addresses redirect
-    // Admin is People and Bookings (Sonia, 28 Nov: "a people list with contacts as a regular CRM, and bookings with a
-    // calendar as we have now"). People is the CRM (applications to review on top, contacts, roles); Bookings the
-    // calendar, rooms, tools and spaces. Without Stays: Applications, Bookings and People (roles) as before
-    { label: 'Admin', items: STAYS_ON ? [
-      // Bookings first, then People (Sonia: "call it bookings and then people"), then Applications only while one is
-      // pending (MenuV4). The pages let in admins and the hospitality lead, and circle leads for rooms, tools and spaces
-      { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
-      { key: 'people', name: 'People', href: '/admin/people', icon: 'users' as const, admin: true },
-      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
-      ...WHATSAPP_ITEM,
-    ] : [
-      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
-      { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'box' as const, admin: true },
-      // Circle leads may look; only admins change it (the page decides)
-      { key: 'permissions', name: 'Permissions', href: '/admin/permissions', icon: 'shield' as const, admin: true },
-      ...WHATSAPP_ITEM,
     ] },
   ]
 }

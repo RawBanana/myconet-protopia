@@ -14,7 +14,20 @@ import AiPanel from './ai/AiPanel'
  * The right-hand column of Admin › WhatsApp: the chosen conversation's 24-hour window, the AI assistant (ai/AiPanel), the automatic-reply rules (list,
  * editor, Test, log) and WhatsApp's own rules for sending, in plain words.
  */
-export default function RulesPanel({ name, phone, window: w }: { name: string | null; phone?: string | null; window: Window | null }) {
+export default function RulesPanel({ name, phone, window: w, folded }: { name: string | null; phone?: string | null; window: Window | null; folded?: boolean }) {
+  // Admin › Inbox (Roux, 21 Dec 2026): these are settings, so there they sit folded under the person's details
+  if (folded) {
+    return (
+      <details className="wa-auto" style={{ borderTop: '1px solid var(--rule)' }}>
+        <summary style={{ cursor: 'pointer', padding: '10px 14px', fontSize: 13, fontWeight: 700, color: 'var(--ink-3)', listStyle: 'revert' }}>
+          AI assistant and automatic replies
+        </summary>
+        <AiPanel phone={phone ?? null} name={name} />
+        <AutoReplies phone={phone ?? null} name={name} />
+        <WhatsAppRules />
+      </details>
+    )
+  }
   return (
     <aside className="wa-panel" aria-label="Rules">
       {name && w && (

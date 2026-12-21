@@ -22,7 +22,12 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   source mark, a filter per source, and chips linking the same person's chat, emails and booking (by phone and email).
   Emails arrive by Gmail forwarding info@ to Resend, whose `email.received` webhook calls `POST /api/email/inbound`
   (Svix-signed); replies go out by Gmail SMTP as info@ with In-Reply-To/References, so they thread and sit in Sent.
-- Setup (not done yet): migration `instance/migrations/20270212900000_protopia_inbox_email.sql` (table email_messages,
+- Roux's first look (21 Dec, localhost): Admin moved to the top of the menu with Inbox first; one tight toolbar
+  (search, source filters, labels, AI questions to answer, Live) instead of a header and a sentence; source marks use the
+  icon set (chat, mail, bed) with an instant hover label; each row says who the person is (Volunteer · GH1 · Here until
+  12 Jan); the right column is the person (stay, stage, dates, type, place, role, their words, diet and allergies) with
+  the AI assistant and automatic replies folded under it; polling only says it can't reach the portal after 3 misses.
+- Setup: migration `instance/migrations/20270212900000_protopia_inbox_email.sql` (table email_messages,
   not applied); secrets RESEND_API_KEY, RESEND_WEBHOOK_SECRET, INBOX_SMTP_PASSWORD; Gmail forwarding info@ → Resend.
 - Files: `web/src/modules/inbox/*` (Inbox.tsx moved from whatsapp/WhatsAppInbox.tsx), `web/src/app/admin/inbox/page.tsx`,
   `web/src/app/admin/whatsapp/page.tsx`, `web/src/app/api/email/inbound/route.ts`, `web/src/app/api/admin/inbox/**`,

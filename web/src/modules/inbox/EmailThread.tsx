@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Icon } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import type { EmailMessage } from './email'
 import { baseSubject, bodyOf, splitQuoted } from './email-parse'
@@ -62,8 +63,8 @@ function EmailCard({ m, isNew, showSubject }: { m: EmailMessage; isNew: boolean;
           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {m.attachments.map(a => (
               <a key={a.id} href={`/api/admin/inbox/email/attachment?m=${m.id}&a=${encodeURIComponent(a.id)}`} target="_blank" rel="noreferrer"
-                style={{ fontSize: 12.5, color: 'var(--ink)', border: '1px solid var(--rule)', borderRadius: 999, padding: '2px 10px', textDecoration: 'none', background: 'var(--surface)' }}>
-                📎 {a.filename || 'file'}{a.size ? ` · ${Math.max(1, Math.round(a.size / 1024))} KB` : ''}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, color: 'var(--ink)', border: '1px solid var(--rule)', borderRadius: 999, padding: '2px 10px', textDecoration: 'none', background: 'var(--surface)' }}>
+                <Icon name="file" size={13} /> {a.filename || 'file'}{a.size ? ` · ${Math.max(1, Math.round(a.size / 1024))} KB` : ''}
               </a>
             ))}
           </div>
