@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, isOff, SECTION_LABEL, splitNames, weekDays,
-  type DayOff, type Duty, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+  addDays, DAY_SHORT, daysLabel, isOff, SECTION_LABEL, splitNames, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  type DayOff, type Duty, type PersonOn, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
 } from './store'
 import './schedule.css'
 
@@ -28,7 +28,7 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
 
 export default function SchedulePage(props: {
   team: boolean; today: string; thisWeek: string; week: string; settings: Settings
-  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; initialError: string
+  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; initialError: string
 }) {
   const { team, today, thisWeek, week, onSite } = props
   const router = useRouter()
@@ -180,11 +180,105 @@ export default function SchedulePage(props: {
         <span className="sched-name is-off">day off</span>
       </p>
 
+      {team && <PeopleAndTypes rules={props.rules} people={props.people} onError={setError} />}
+
       {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
 
       {team && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
         onSettings={setSettings} onError={setError} />}
     </div>
+  )
+}
+
+const TYPE_FROM: Record<PersonOn['type_set'], string> = { person: 'set here', stay: 'set on the stay', guessed: 'guessed from the stay', no_stay: 'no stay' }
+
+/**
+ * The team: what each stay type does on the rota, and each person on site with their type and own exceptions
+ * (Roux, 21 Dec: people stay for different reasons; if they shouldn't be doing things, they shouldn't be).
+ * Regulars and cells set by hand aren't touched by these rules.
+ */
+function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }: { rules: TypeRule[]; people: PersonOn[]; onError: (e: string) => void }) {
+  const [rules, setRules] = useState(initialRules)
+  const [people, setPeople] = useState(initialPeople)
+  const [saved, setSaved] = useState('')
+  async function saveRule(r: TypeRule) {
+    setRules(rs => rs.map(x => x.stay_type === r.stay_type ? r : x))
+    const { ok, data } = await call({ action: 'type_rule', rule: r })
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    setSaved(`${STAY_TYPE_LABEL[r.stay_type]} saved. Drafts follow tonight, or press Fill again.`)
+  }
+  async function savePerson(p: PersonOn, change: Partial<{ stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null }>) {
+    const next = {
+      profile_id: p.profile_id,
+      stay_type: 'stay_type' in change ? change.stay_type ?? null : p.type_set === 'person' ? p.stay_type : null,
+      in_rota: 'in_rota' in change ? change.in_rota ?? null : p.own_in_rota,
+      max_per_week: 'max_per_week' in change ? change.max_per_week ?? null : p.own_max,
+      board_name: 'board_name' in change ? change.board_name ?? null : p.board_name,
+    }
+    const { ok, data } = await call({ action: 'person', person: next })
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    setPeople(ps => ps.map(x => x.profile_id !== p.profile_id ? x : {
+      ...x, board_name: next.board_name, own_in_rota: next.in_rota, own_max: next.max_per_week,
+      stay_type: next.stay_type ?? x.stay_type, type_set: next.stay_type ? 'person' : x.type_set === 'person' ? 'guessed' : x.type_set,
+    }))
+    setSaved(`${p.name} saved. Drafts follow tonight, or press Fill again.`)
+  }
+  if (!rules.length && !people.length) return null
+  return (
+    <>
+      <SectionHead title="Stay types and the rota" />
+      <p className="v4-hint">What each kind of stay does on the rota. Regulars and cells set by hand aren’t touched by these rules.</p>
+      <div className="sched-scroll">
+        <table className="sched-table">
+          <thead><tr><th>Type</th><th>On the rota</th><th>Most slots a week</th><th>Meals</th><th>Crew</th></tr></thead>
+          <tbody>
+            {rules.map(r => (
+              <tr key={r.stay_type}>
+                <td>{STAY_TYPE_LABEL[r.stay_type]}</td>
+                <td><input type="checkbox" checked={r.in_rota} onChange={e => saveRule({ ...r, in_rota: e.target.checked })} /></td>
+                <td><input type="number" min={0} max={50} placeholder="no limit" defaultValue={r.max_per_week ?? ''}
+                  onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== r.max_per_week) saveRule({ ...r, max_per_week: v }) }} /></td>
+                {(['meal', 'crew'] as const).map(sec => (
+                  <td key={sec}><input type="checkbox" checked={r.sections.includes(sec)}
+                    onChange={e => saveRule({ ...r, sections: e.target.checked ? [...r.sections, sec] : r.sections.filter(x => x !== sec) })} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="v4-hint">Everyone on site, their stay type and their own exceptions. A type set here wins over the stay’s.</p>
+      <div className="sched-scroll">
+        <table className="sched-table">
+          <thead><tr><th>Person</th><th>Stay type</th><th>On the rota</th><th>Most a week</th><th>Name on the board</th></tr></thead>
+          <tbody>
+            {people.map(p => (
+              <tr key={p.profile_id}>
+                <td><b>{p.name}</b>{p.until && <small> until {fmtDate(p.until, 'day')}</small>}</td>
+                <td>
+                  <select value={p.type_set === 'person' ? p.stay_type : ''} onChange={e => savePerson(p, { stay_type: (e.target.value || null) as StayType | null })}>
+                    <option value="">{p.type_set === 'person' ? 'From the stay' : `${STAY_TYPE_LABEL[p.stay_type]} (${TYPE_FROM[p.type_set]})`}</option>
+                    {STAY_TYPES.map(t => <option key={t} value={t}>{STAY_TYPE_LABEL[t]}</option>)}
+                  </select>
+                </td>
+                <td>
+                  <select value={p.own_in_rota === null ? '' : p.own_in_rota ? 'yes' : 'no'}
+                    onChange={e => savePerson(p, { in_rota: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                    <option value="">As the type ({p.in_rota ? 'yes' : 'no'})</option><option value="yes">Yes</option><option value="no">No</option>
+                  </select>
+                </td>
+                <td><input type="number" min={0} max={50} placeholder={p.max_per_week === null ? 'as the type' : String(p.max_per_week)} defaultValue={p.own_max ?? ''}
+                  onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== p.own_max) savePerson(p, { max_per_week: v }) }} /></td>
+                <td><input defaultValue={p.board_name ?? ''} placeholder={p.name} maxLength={30}
+                  onBlur={e => { const v = e.target.value.trim() || null; if (v !== p.board_name) savePerson(p, { board_name: v }) }} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {saved && <p className="v4-hint">{saved}</p>}
+    </>
   )
 }
 

@@ -220,3 +220,63 @@ export function mondaysBetween(from: string, to: string, max = 12): string[] {
   for (let m = mondayOf(from); m <= to && out.length < max; m = addDays(m, 7)) out.push(m)
   return out
 }
+
+// ── Stay types and each person's own word (20270210900200): who the rota may put on what ──
+export const STAY_TYPES = ['team', 'staff', 'volunteer', 'apprentice', 'digital_nomad', 'guest', 'event'] as const
+export type StayType = (typeof STAY_TYPES)[number]
+export const STAY_TYPE_LABEL: Record<StayType, string> = {
+  team: 'Team', staff: 'Staff', volunteer: 'Volunteer', apprentice: 'Apprentice', digital_nomad: 'Digital nomad', guest: 'Guest', event: 'Event',
+}
+export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; note: string | null }
+/** Someone on site on a day: their type and where it comes from, the rule that applies, and their own settings */
+export interface PersonOn {
+  profile_id: string; name: string; until: string | null; stay_type: StayType
+  type_set: 'person' | 'stay' | 'guessed' | 'no_stay'
+  in_rota: boolean; max_per_week: number | null; own_in_rota: boolean | null; own_max: number | null; board_name: string | null
+}
+
+export async function readTypeRules(db: SupabaseClient): Promise<TypeRule[]> {
+  const { data, error } = await db.from('schedule_type_rules').select('stay_type, in_rota, max_per_week, sections, note')
+  if (error) throw new Error(storeError(error))
+  const rows = (data ?? []) as TypeRule[]
+  return STAY_TYPES.map(t => rows.find(r => r.stay_type === t)).filter((r): r is TypeRule => !!r)
+}
+
+export async function saveTypeRule(db: SupabaseClient, r: TypeRule, by: string): Promise<void> {
+  const { error } = await db.from('schedule_type_rules').upsert({ ...r, updated_at: new Date().toISOString(), updated_by: by })
+  if (error) throw new Error(storeError(error))
+}
+
+export async function readPeopleOn(db: SupabaseClient, day: string): Promise<PersonOn[]> {
+  const { data, error } = await db.rpc('schedule_people_on', { p_day: day })
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as PersonOn[]
+}
+
+export async function savePerson(db: SupabaseClient, p: { profile_id: string; stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null }, by: string): Promise<void> {
+  const { error } = await db.from('schedule_people').upsert({ ...p, updated_at: new Date().toISOString(), updated_by: by })
+  if (error) throw new Error(storeError(error))
+}
+
+const asType = (v: unknown): StayType | null => (STAY_TYPES as readonly string[]).includes(String(v)) ? v as StayType : null
+const asMax = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Math.round(Number(v)); return n >= 0 && n <= 50 ? n : null
+}
+
+export function cleanTypeRule(b: Record<string, unknown>): TypeRule | string {
+  const t = asType(b.stay_type)
+  if (!t) return 'Which stay type?'
+  const sections = Array.isArray(b.sections) ? b.sections.filter((s): s is Section => s === 'meal' || s === 'crew' || s === 'role') : ['meal', 'crew'] as Section[]
+  return { stay_type: t, in_rota: !!b.in_rota, max_per_week: asMax(b.max_per_week), sections, note: String(b.note ?? '').trim().slice(0, 300) || null }
+}
+
+export function cleanPerson(b: Record<string, unknown>): Parameters<typeof savePerson>[1] | string {
+  if (typeof b.profile_id !== 'string' || !b.profile_id) return 'Who?'
+  const board = String(b.board_name ?? '').trim()
+  return {
+    profile_id: b.profile_id, stay_type: asType(b.stay_type),
+    in_rota: b.in_rota === true ? true : b.in_rota === false ? false : null,
+    max_per_week: asMax(b.max_per_week), board_name: board ? board.slice(0, 30) : null,
+  }
+}

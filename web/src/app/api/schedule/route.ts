@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanDuty, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, cleanDuty, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -23,6 +23,9 @@ const fail = (e: unknown, status = 500) =>
  *   off { name, starts_on, ends_on, note }   someone's days off (both days included); the weeks it touches are filled
  *                                            again (a published week from today on), so their duties get covered
  *   off_delete { id }
+ *   type_rule { rule }             a stay type's rota rule (on the rota, most slots a week, which parts of the board)
+ *   person { person }              one person's own word: stay type, on the rota, most slots a week, board name
+ * After type_rule and person the drafts ahead are filled again tonight (or with Fill again).
  */
 export async function GET(req: NextRequest) {
   const who = await scheduleApi()
@@ -108,6 +111,18 @@ export async function POST(req: NextRequest) {
         const gone = await deleteDayOff(who.db, b.id)
         if (gone) await refill(who.db, gone.starts_on, gone.ends_on, who.today)
         return NextResponse.json({ ok: true }, { headers: noStore })
+      }
+      case 'type_rule': {
+        const r = cleanTypeRule((b.rule ?? {}) as Record<string, unknown>)
+        if (typeof r === 'string') return fail(r, 400)
+        await saveTypeRule(who.db, r, who.id)
+        return NextResponse.json({ rule: r }, { headers: noStore })
+      }
+      case 'person': {
+        const p = cleanPerson((b.person ?? {}) as Record<string, unknown>)
+        if (typeof p === 'string') return fail(p, 400)
+        await savePerson(who.db, p, who.id)
+        return NextResponse.json({ person: p }, { headers: noStore })
       }
       default:
         return fail('Unknown action.', 400)

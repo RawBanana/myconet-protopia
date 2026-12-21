@@ -1,8 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { scheduleUser } from '@/modules/schedule/gate'
 import {
-  addDays, DEFAULT_SETTINGS, isDay, mondayOf, readDaysOff, readDuties, readOnSite, readRegulars, readSettings, readWeek, readWeeks,
-  weekDays, type DayOff, type Duty, type Here, type Regular, type Settings, type Slot, type Week,
+  addDays, DEFAULT_SETTINGS, isDay, mondayOf, readDaysOff, readDuties, readPeopleOn, readTypeRules, readOnSite, readRegulars, readSettings, readWeek, readWeeks,
+  weekDays, type DayOff, type Duty, type Here, type PersonOn, type TypeRule, type Regular, type Settings, type Slot, type Week,
 } from '@/modules/schedule/store'
 import SchedulePage from '@/modules/schedule/SchedulePage'
 
@@ -23,7 +23,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const week = mondayOf(isDay(asked) ? asked : who.today)
 
   let settings: Settings = DEFAULT_SETTINGS
-  let duties: Duty[] = [], regulars: Regular[] = [], slots: Slot[] = [], onSite: Here[] = [], weeks: Week[] = [], daysOff: DayOff[] = []
+  let duties: Duty[] = [], regulars: Regular[] = [], slots: Slot[] = [], onSite: Here[] = [], weeks: Week[] = [], daysOff: DayOff[] = [], rules: TypeRule[] = [], people: PersonOn[] = []
   let status: Week['status'] | null = null
   let error = ''
   try {
@@ -34,9 +34,13 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       readOnSite(who.db, week, weekDays(week)[6]), readWeeks(who.db, addDays(thisWeek, -7), last),
       readDaysOff(who.db, who.team && who.today < week ? who.today : week, who.team ? addDays(last, 6) : weekDays(week)[6]),
     ])
+    if (who.team) {
+      const day = week > who.today ? week : who.today
+      ;[rules, people] = await Promise.all([readTypeRules(who.db), readPeopleOn(who.db, day)]).catch(() => [[], []] as [TypeRule[], PersonOn[]])
+    }
     duties = d; regulars = r; slots = w.slots; status = w.week?.status ?? null; onSite = here; weeks = ws; daysOff = off
   } catch (e) { error = e instanceof Error ? e.message : 'Could not read the schedule.' }
 
   return <SchedulePage team={who.team} today={who.today} thisWeek={thisWeek} week={week} settings={settings}
-    duties={duties} regulars={regulars} slots={slots} status={status} onSite={onSite} weeks={weeks} daysOff={daysOff} initialError={error} />
+    duties={duties} regulars={regulars} slots={slots} status={status} onSite={onSite} weeks={weeks} daysOff={daysOff} rules={rules} people={people} initialError={error} />
 }

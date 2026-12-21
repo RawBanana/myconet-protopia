@@ -10,6 +10,9 @@
   marked on site from 21 Dec). Tested on local Postgres 16 with stubs; not applied to live yet (waits on Roux).
 - Days off (Roux, 21 Dec: Xenia off Thu 24 + Fri 25 for Christmas): `schedule_days_off`, anyone, both days included;
   they get nothing those days and their regular duties are covered from who is on site. Team adds them on /schedule.
+- Stay types (Roux, 21 Dec: people stay for different reasons; if they shouldn't do things, they shouldn't):
+  `20270210900200_protopia_schedule_stay_types.sql` adds Team and Staff types, `schedule_type_rules` per type (on the
+  rota, most slots a week, meals/crew) and each person's own word in `schedule_people`. Seeded so nothing changes.
 - Open: Lynne, Gonzo, Xenia have no portal profile; Ava has two profiles and two stays (one "confirmed" duplicate);
   Alex's stay ended 20 Dec but Alex is on the board. The onboarding interview will later use `schedule_duties.skills`
   and `schedule_people.likes` (not read yet).

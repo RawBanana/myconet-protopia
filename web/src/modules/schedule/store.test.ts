@@ -41,3 +41,12 @@ test('days off', async () => {
   assert.ok(!isOff(off, '2026-12-26', 'Xenia') && !isOff(off, '2026-12-24', 'Ava'))
   assert.deepEqual(mondaysBetween('2026-12-24', '2027-01-05'), ['2026-12-21', '2026-12-28', '2027-01-04'])
 })
+
+test('stay type rules and people from the form', async () => {
+  const { cleanTypeRule, cleanPerson } = await import('./store.ts')
+  assert.equal(typeof cleanTypeRule({ stay_type: 'nope' }), 'string')
+  assert.deepEqual(cleanTypeRule({ stay_type: 'guest', in_rota: false, max_per_week: '', sections: ['meal', 'x'] }),
+    { stay_type: 'guest', in_rota: false, max_per_week: null, sections: ['meal'], note: null })
+  assert.deepEqual(cleanPerson({ profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: '3', board_name: ' Roux ' }),
+    { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Roux' })
+})

@@ -298,7 +298,8 @@ begin
           with picked as (
             select h.profile_id, h.name from _here h
              where h.profile_id is not null and not h.arriving
-               and not exists (select 1 from public.schedule_people p where p.profile_id = h.profile_id and not p.in_rota)
+               -- the person's stay type and their own word allow it (private.schedule_may: 20270210900200)
+               and private.schedule_may(h.profile_id, v_day, d.section, p_week)
                and not exists (select 1 from public.schedule_slots s
                                 where s.day = v_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
              order by
