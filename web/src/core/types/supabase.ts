@@ -291,6 +291,7 @@ export type Database = {
           admins_approve: boolean
           capacity: number | null
           category: string
+          code: string | null
           circle: string | null
           created_at: string
           created_by: string | null
@@ -314,6 +315,7 @@ export type Database = {
           admins_approve?: boolean
           capacity?: number | null
           category: string
+          code?: string | null
           circle?: string | null
           created_at?: string
           created_by?: string | null
@@ -336,6 +338,7 @@ export type Database = {
           admins_approve?: boolean
           capacity?: number | null
           category?: string
+          code?: string | null
           circle?: string | null
           created_at?: string
           created_by?: string | null
@@ -3506,6 +3509,108 @@ export type Database = {
       }
       stay_arrived: {
         Args: { p_stay: string | null }
+        Returns: {
+          agreed_at: string | null
+          agreements_version: string | null
+          answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          balance_link: string | null
+          booked_before: boolean
+          booker_id: string | null
+          booking_id: string | null
+          check_in: string | null
+          check_out: string | null
+          closed_as: string | null
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          deal_note: string | null
+          decided_at: string | null
+          decided_by: string | null
+          deposit_amount: number | null
+          entered_via: string
+          hold_until: string | null
+          hours_per_week: number | null
+          id: string
+          item_id: string | null
+          nothing_free: boolean
+          pay_link: string | null
+          purge_after: string | null
+          ref: string
+          signature_path: string | null
+          signed_name: string | null
+          skills: string[]
+          source_by: string | null
+          source_channel: string | null
+          source_note: string | null
+          stage: string
+          stage_changed_at: string
+          total_amount: number | null
+          updated_at: string
+          wish: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "stays"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      stay_assign_bed: {
+        Args: { p_stay: string; p_item?: string | null }
+        Returns: {
+          agreed_at: string | null
+          agreements_version: string | null
+          answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          balance_link: string | null
+          booked_before: boolean
+          booker_id: string | null
+          booking_id: string | null
+          check_in: string | null
+          check_out: string | null
+          closed_as: string | null
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          deal_note: string | null
+          decided_at: string | null
+          decided_by: string | null
+          deposit_amount: number | null
+          entered_via: string
+          hold_until: string | null
+          hours_per_week: number | null
+          id: string
+          item_id: string | null
+          nothing_free: boolean
+          pay_link: string | null
+          purge_after: string | null
+          ref: string
+          signature_path: string | null
+          signed_name: string | null
+          skills: string[]
+          source_by: string | null
+          source_channel: string | null
+          source_note: string | null
+          stage: string
+          stage_changed_at: string
+          total_amount: number | null
+          updated_at: string
+          wish: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "stays"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      stay_skip_payment: {
+        Args: { p_stay: string }
         Returns: {
           agreed_at: string | null
           agreements_version: string | null

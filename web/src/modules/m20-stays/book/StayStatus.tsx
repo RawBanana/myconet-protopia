@@ -129,9 +129,11 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
 
   // One main action
   const payRest = booker && booked && x.due > 0 && !x.waiting
-  const finish = booker && s.stage === 'confirmed' && !x.waiting
+  // Brought in with the payment skipped (Booked before) and not signed yet: their answers and the agreements, no payment
+  const signUp = booker && !!s.booked_before && !s.agreed_at && ['fully_paid', 'arriving', 'on_site'].includes(s.stage)
+  const finish = booker && ((s.stage === 'confirmed' && !x.waiting) || signUp)
   const main: { label: React.ReactNode; icon: IconName; onClick?: () => void; href?: string } | null =
-    finish ? { label: s.agreed_at ? 'Go on with payment' : <>Finish booking<span className="rs-long"> by {day(s.hold_until)}</span></>, icon: 'right', onClick: () => onFinish('all') }
+    finish ? { label: signUp ? 'Finish signing up' : s.agreed_at ? 'Go on with payment' : <>Finish booking<span className="rs-long"> by {day(s.hold_until)}</span></>, icon: 'right', onClick: () => onFinish('all') }
     : payRest ? { label: <>Pay the rest<span className="rs-long"> · {money(x.due, s.currency)}</span></>, icon: 'right', onClick: () => onFinish('balance') }
     : canChange ? { label: <>Change<span className="rs-long"> your request</span></>, icon: 'pencil', onClick: onChange }
     : s.stage === 'not_coming' ? { label: 'Ask for other dates', icon: 'calendar', href: '/book' }

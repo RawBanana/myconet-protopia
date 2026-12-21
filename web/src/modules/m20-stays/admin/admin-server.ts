@@ -11,7 +11,9 @@ import type { Unmatched } from './UnmatchedMoney'
 import type { Db } from '@/core/types/database'
 
 export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
-export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown }
+export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown
+  /** The bed's short name said to guests (D1-1 = Dorm 1, bed 1); undefined until 20270210900000_protopia_beds.sql */
+  code?: string | null }
 /** `account`: their own account (a confirmed email, not a placeholder); `approved`: shown in Members */
 export interface ProfileLite { id: string; username: string | null; approved: boolean; account: boolean }
 
@@ -86,7 +88,8 @@ export async function loadStay(supabase: Db, id: string) {
     supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
     supabase.from('stay_events').select('*').eq('stay_id', id).order('at', { ascending: false }).limit(200),
     // The place's photo and prices too, for the stay page's Accommodation section
-    supabase.from('booking_items').select('id, name, photo_url, stay_prices, tags').eq('category', 'accommodation').order('name'),
+    // '*': with the bed's code (D1-1) once 20270210900000_protopia_beds.sql is applied, and no error before it
+    supabase.from('booking_items').select('*').eq('category', 'accommodation').order('name'),
     supabase.from('stay_charges').select('*').eq('stay_id', id).order('created_at'),
   ])
   const personIds = (people.data ?? []).map(p => p.id)

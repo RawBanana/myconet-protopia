@@ -202,6 +202,14 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             <div className="sty-more__menu">
               {linkEmail && primary?.label !== linkEmail && <Button size="sm" variant="secondary" icon="mail" disabled={!!busy} onClick={() => run('link', () => fetch(`/api/stays/admin/${stay.id}/send-link`, { method: 'POST' }))}>{linkEmail}</Button>}
               {booker && !booker.is_child && !closed && primary?.icon !== 'link' && <Button size="sm" variant="secondary" icon="link" disabled={!!busy} onClick={() => void copyLink()}>Copy their private link</Button>}
+              {/* Into the portal without the payment step: a walk-in, cash, WhatsApp only (Roux, 21 Dec 2026). Booked before,
+                  a bed booked, and their link asks only for their answers and the agreements (public.stay_skip_payment) */}
+              {access.admin && !closed && !stay.booked_before && stay.check_in && stay.check_out && (stay.item_id || stay.booking_id) && (
+                <Button size="sm" variant="secondary" icon="check" disabled={!!busy} onClick={() => {
+                  if (!window.confirm('Skip the payment for this stay? It is booked now and their link only asks for their answers and the agreements. Record any money they paid in Deal and payment.')) return
+                  setMoreOpen(false); void run('skip', async () => await supabase.rpc('stay_skip_payment', { p_stay: stay.id }))
+                }}>Skip payment</Button>
+              )}
               {meetLink && [...EARLY, 'waiting_list'].includes(stay.stage) && <Button size="sm" variant="secondary" icon="calendar" onClick={() => { void navigator.clipboard?.writeText(meetLink); void supabase.from('stay_events').insert({ stay_id: stay.id, kind: 'call', body: 'Copied the Meet booking link' }) }}>Copy the Meet link</Button>}
               {stages.length > 1 && (
                 <label className="sty-stage">
@@ -216,7 +224,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
         </div>
         {emailed && <p className="sty-sub" role="status">Email sent, with a fresh private link.</p>}
         {link && <LinkBox link={link} wa={wa} onClose={() => setLink('')} />}
-        <Oops error={error} at={['link', 'stage', 'copy', 'arrived']} />
+        <Oops error={error} at={['link', 'stage', 'copy', 'arrived', 'skip']} />
       </header>
 
       {/* Sections in Sonia's order: About them · Contact · Accommodation · Work-trade · Deal and payment · Next step · Log */}
@@ -258,7 +266,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             <div className="sty-place">
               {roomRow?.photo_url ? <img src={roomRow.photo_url} alt="" /> : <span className="sty-place__ph"><Icon name="bed" size={22} /></span>}
               <span>
-                <b>{room ?? (stay.nothing_free ? 'Nothing they wanted was available' : 'No room yet')}</b>
+                <b>{roomRow?.code ? `${roomRow.code} · ` : ''}{room ?? (stay.nothing_free ? 'Nothing they wanted was available' : 'No room yet')}</b>
                 {/* The money is in Deal and payment, once (lib/money.ts): no second figure here */}
                 <small>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</small>
                 {stay.wish && <small>They&apos;d like: {stay.wish}</small>}
@@ -272,7 +280,17 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             )}
             {stay.booking_id && BOOKED.includes(stay.stage)
               ? <p className="sty-quiet">Booked in the calendar{stay.stage === 'confirmed' && stay.hold_until ? `, held until ${dayAt(stay.hold_until)}` : ''}. <Link href="/admin/bookings">Open in Bookings</Link></p>
-              : stay.stage === 'not_coming' && <p className="sty-quiet">Not booked: {stay.closed_as === 'declined' ? 'declined' : 'cancelled'}, so the bed is back on the calendar.</p>}
+              : stay.stage === 'not_coming' ? <p className="sty-quiet">Not booked: {stay.closed_as === 'declined' ? 'declined' : 'cancelled'}, so the bed is back on the calendar.</p>
+              // Booked or here with no bed (added by hand, imported, its bed cancelled): book the one they asked for, or the
+              // first free one of its kind (public.stay_assign_bed; Roux, 21 Dec 2026)
+              : [...BOOKED, 'on_site'].includes(stay.stage) && access.admin && (
+                <p className="sty-quiet">No bed booked yet.{' '}
+                  <Button size="sm" variant="secondary" icon="bed" disabled={!!busy || !stay.item_id || !stay.check_in || !stay.check_out}
+                    onClick={() => void run('bed', async () => await supabase.rpc('stay_assign_bed', { p_stay: stay.id }))}>Book a bed</Button>
+                  {!stay.item_id && ' Pick a room or dorm below first.'}
+                </p>
+              )}
+            <Oops error={error} at={['bed']} />
             <h3 className="sty-h3">Who&apos;s coming</h3>
             <ul className="sty-people">
               {d.people.map(p => {

@@ -38,7 +38,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     await service.from('stays').update({ answers }).eq('id', stay.id)
     return NextResponse.json({ ok: true })
   }
-  if (stay.stage !== 'confirmed') return NextResponse.json({ error: 'There is nothing to finish on this stay right now.' }, { status: 409 })
+  // Approved, or brought in with the payment skipped (Booked before: a walk-in, cash, WhatsApp only; Roux, 21 Dec 2026)
+  // and not signed yet: then only their answers and the agreements, never a payment
+  const signingUp = !!stay.booked_before && !stay.agreed_at && ['fully_paid', 'arriving', 'on_site'].includes(stay.stage)
+  if (stay.stage !== 'confirmed' && !signingUp) return NextResponse.json({ error: 'There is nothing to finish on this stay right now.' }, { status: 409 })
 
   switch (b.action) {
     case 'answers': {

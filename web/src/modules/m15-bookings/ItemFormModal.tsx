@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createClient } from '@/core/lib/supabase/client'
 import { ModalShell } from '@/core/components/ModalShell'
 import { useCircles } from '@/core/components/CirclesProvider'
 import type { CircleSlug } from '@/core/lib/circles'
@@ -67,6 +68,15 @@ export function ItemFormModal({
   const [saving, setSaving] = useState(false)
   const [photo, setPhoto] = useState<File | 'remove' | null>(null)
   const [preview, setPreview] = useState<string | null>(existing?.photo_url ?? null)
+  // The bed's code said to guests (D1-1 = Dorm 1, bed 1; Roux, 21 Dec 2026). Read and saved on its own, so this form keeps
+  // working where 20270210900000_protopia_beds.sql isn't applied (the column is missing: no field)
+  const [code, setCode] = useState<string | null>(null)
+  const [codeWas, setCodeWas] = useState('')
+  useEffect(() => {
+    if (!existing || existing.category !== 'accommodation') return
+    void createClient().from('booking_items').select('code').eq('id', existing.id).maybeSingle()
+      .then(({ data, error }) => { if (!error) { const c = (data as { code?: string | null } | null)?.code ?? ''; setCode(c); setCodeWas(c) } })
+  }, [existing])
 
   // Circle leads can only place items in circles they lead (or no circle)
   const circleAllowed = (c: CircleSlug) => role === 'admin' || leadCircles.includes(c) || existing?.circle === c
@@ -91,8 +101,16 @@ export function ItemFormModal({
       const n = (v: string) => (v.trim() ? Number(v) : undefined)
       stayPrices = toStayPrices({ night: n(price.night), week: n(price.week), month: n(price.month), two: { night: n(price.night2), week: n(price.week2), month: n(price.month2) } })
     }
+    const newCode = (code ?? '').trim().toUpperCase()
+    if (code !== null && newCode && !/^[A-Z][A-Z0-9]{0,5}(-[0-9]{1,3})?$/.test(newCode)) return setError('A code is a few capital letters or digits, then a dash and the bed number: D1-3, R4, GH1.')
     const allTags = tagInput.trim() ? [...new Set([...tags, ...tagInput.split(',').map(normalizeTag).filter(Boolean)])] : tags
     setSaving(true)
+    // The code first: saving the rest closes the form
+    if (existing && code !== null && newCode !== codeWas) {
+      const { error: codeErr } = await createClient().from('booking_items').update({ code: newCode || null }).eq('id', existing.id)
+      if (codeErr) { setSaving(false); return setError(codeErr.code === '23505' ? `Another place already has the code ${newCode}.` : `The code didn’t save: ${codeErr.message}`) }
+      setCodeWas(newCode)
+    }
     const err = await onSave({
       name: name.trim(),
       description: description.trim() || null,
@@ -177,6 +195,12 @@ export function ItemFormModal({
             <span>Location</span>
             <input className="v4-input" value={location} onChange={e => setLocation(e.target.value)} placeholder="Tool shed, north field…" />
           </label>
+          {code !== null && (
+            <label className="v4-field">
+              <span>Code <small>what guests are told: D1-1 is Dorm 1, bed 1</small></span>
+              <input className="v4-input" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="D1-1" maxLength={10} />
+            </label>
+          )}
           <label className="v4-field">
             <span>Capacity <small>people, optional</small></span>
             <input className="v4-input" value={capacity} onChange={e => setCapacity(e.target.value)} inputMode="numeric" placeholder="4" />
