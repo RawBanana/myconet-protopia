@@ -1,0 +1,13 @@
+# 2026-12-21 — Weekly schedule in the portal (/schedule): built, NOT applied or deployed yet
+- Roux (21 Dec): the kitchen whiteboard becomes part of the portal. Next week up by Sunday, anyone can look ahead, filled
+  from who is on site (stay dates + the team's word in `presence`), configurable duties because the roles change.
+  Changes are raised in person; the team edits cells by hand.
+- Code: `web/src/modules/schedule/` (page, store, gate, tests), `/schedule`, `/api/schedule`, module `schedule` in
+  `instance/config.jsonc`, menu item under You.
+- Migrations: `instance/migrations/20270210900000_protopia_weekly_schedule.sql` (tables, `private.on_site_on(day)`,
+  fill/build/publish/set_cell, daily cron `protopia-weekly-schedule` 12:00 UTC) and
+  `20270210900100_protopia_weekly_schedule_board.sql` (the board of 21 Dec: regulars, this week's cells, RJ/Marius/Ciara
+  marked on site from 21 Dec). Tested on local Postgres 16 with stubs; not applied to live yet (waits on Roux).
+- Open: Lynne, Gonzo, Xenia have no portal profile; Ava has two profiles and two stays (one "confirmed" duplicate);
+  Alex's stay ended 20 Dec but Alex is on the board. The onboarding interview will later use `schedule_duties.skills`
+  and `schedule_people.likes` (not read yet).

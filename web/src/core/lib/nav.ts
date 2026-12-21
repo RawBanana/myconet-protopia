@@ -45,6 +45,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
       // Laundry (module 'laundry'): ask for laundry and see what you owe; admins see every room's ledger
       ...(moduleOn('laundry') ? [{ key: 'laundry', name: 'Laundry', href: '/laundry', icon: 'drop' as const }] : []),
+      // Schedule (module 'schedule'): who cooks, cleans and holds which role each day, this week and the weeks ahead
+      ...(moduleOn('schedule') ? [{ key: 'schedule', name: 'Schedule', href: '/schedule', icon: 'calendar' as const }] : []),
     ] },
     { label: 'Community', line: 'Who we are and what’s here', items: [
       { key: 'about', name: `About ${communityName}`, href: '/about', icon: 'book' },

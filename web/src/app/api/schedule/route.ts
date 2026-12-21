@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { scheduleApi } from '@/modules/schedule/gate'
+import {
+  buildWeek, cleanDuty, deleteDuty, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
+} from '@/modules/schedule/store'
+
+const noStore = { 'Cache-Control': 'no-store' }
+const fail = (e: unknown, status = 500) =>
+  NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status, headers: noStore })
+
+/**
+ * GET /api/schedule?week=YYYY-MM-DD: one week (its Monday), its slots and who is on site each day. Anyone signed in.
+ * POST /api/schedule { action, … }: the team (admins, the hospitality lead) changes it:
+ *   build { week }                 fill the week again from who is on site (a published week only from today on)
+ *   publish { week, published }    publish it (or take it back to draft)
+ *   cell { day, duty_id, names }   who does that duty that day, by hand ("Lewis, Marius, Sebas"; empty clears it)
+ *   duty { duty }                  add or change a duty (a row of the board)
+ *   duty_delete { id }
+ *   regular { duty_id, name, days }   a standing assignment
+ *   regular_delete { id }
+ *   settings { settings }
+ */
+export async function GET(req: NextRequest) {
+  const who = await scheduleApi()
+  if (who instanceof NextResponse) return who
+  const week = mondayOf(isDay(req.nextUrl.searchParams.get('week')) ? req.nextUrl.searchParams.get('week')! : who.today)
+  try {
+    const [{ week: w, slots }, onSite] = await Promise.all([readWeek(who.db, week), readOnSite(who.db, week, weekDays(week)[6])])
+    return NextResponse.json({ week, status: w?.status ?? null, slots, onSite }, { headers: noStore })
+  } catch (e) { return fail(e) }
+}
+
+export async function POST(req: NextRequest) {
+  const who = await scheduleApi({ team: true })
+  if (who instanceof NextResponse) return who
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>
+  try {
+    switch (b.action) {
+      case 'build': {
+        if (!isDay(b.week)) return fail('Which week?', 400)
+        const made = await buildWeek(who.db, mondayOf(b.week))
+        const { slots, week } = await readWeek(who.db, mondayOf(b.week))
+        return NextResponse.json({ made, slots, status: week?.status ?? 'draft' }, { headers: noStore })
+      }
+      case 'publish': {
+        if (!isDay(b.week)) return fail('Which week?', 400)
+        await publishWeek(who.db, mondayOf(b.week), b.published !== false)
+        const { slots, week } = await readWeek(who.db, mondayOf(b.week))
+        return NextResponse.json({ slots, status: week?.status ?? 'draft' }, { headers: noStore })
+      }
+      case 'cell': {
+        if (!isDay(b.day) || typeof b.duty_id !== 'string') return fail('Which day and duty?', 400)
+        const names = Array.isArray(b.names) ? b.names.map(String) : splitNames(String(b.names ?? ''))
+        await setCell(who.db, b.day, b.duty_id, names)
+        const { slots } = await readWeek(who.db, mondayOf(b.day))
+        return NextResponse.json({ slots }, { headers: noStore })
+      }
+      case 'duty': {
+        const d = cleanDuty((b.duty ?? {}) as Record<string, unknown>)
+        if (typeof d === 'string') return fail(d, 400)
+        return NextResponse.json({ duty: await saveDuty(who.db, d, who.id) }, { headers: noStore })
+      }
+      case 'duty_delete': {
+        if (typeof b.id !== 'string') return fail('Which duty?', 400)
+        await deleteDuty(who.db, b.id)
+        return NextResponse.json({ ok: true, duties: await readDuties(who.db) }, { headers: noStore })
+      }
+      case 'regular': {
+        const name = String(b.name ?? '').trim()
+        if (typeof b.duty_id !== 'string' || !name || name.length > 60) return fail('Which duty, and who?', 400)
+        const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter(d => d >= 1 && d <= 7))].sort() : []
+        const profile_id = await profileForName(who.db, name, who.today)
+        return NextResponse.json({ regular: await saveRegular(who.db, { duty_id: b.duty_id, name, days, profile_id }, who.id) }, { headers: noStore })
+      }
+      case 'regular_delete': {
+        if (typeof b.id !== 'string') return fail('Which one?', 400)
+        await deleteRegular(who.db, b.id)
+        return NextResponse.json({ ok: true, regulars: await readRegulars(who.db) }, { headers: noStore })
+      }
+      case 'settings': {
+        const s = (b.settings ?? {}) as Record<string, unknown>
+        const cur = await readSettings(who.db)
+        const next = {
+          is_on: s.is_on === undefined ? cur.is_on : !!s.is_on,
+          publish_dow: Math.min(7, Math.max(1, Math.round(Number(s.publish_dow ?? cur.publish_dow)))),
+          weeks_ahead: Math.min(12, Math.max(1, Math.round(Number(s.weeks_ahead ?? cur.weeks_ahead)))),
+        }
+        await saveSettings(who.db, next, who.id)
+        return NextResponse.json({ settings: next }, { headers: noStore })
+      }
+      default:
+        return fail('Unknown action.', 400)
+    }
+  } catch (e) { return fail(e) }
+}

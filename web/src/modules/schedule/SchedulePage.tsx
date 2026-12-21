@@ -1,0 +1,354 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
+import { fmtDate } from '@/core/lib/format'
+import {
+  addDays, DAY_SHORT, daysLabel, SECTION_LABEL, splitNames, weekDays,
+  type Duty, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+} from './store'
+import './schedule.css'
+
+/**
+ * The Schedule tab (the kitchen whiteboard). One week at a time: the meals and the cleaning crew on top, the roles
+ * under them, and who is on site each day at the bottom. Everyone reads it; the team (admins, the hospitality lead)
+ * taps a cell to change it, rebuilds the week from who is on site, publishes it, and edits the duties and regulars.
+ * Writes go through /api/schedule.
+ */
+
+const SECTIONS: Section[] = ['meal', 'crew', 'role']
+const DAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  const res = await fetch('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+  const data = res ? await res.json().catch(() => ({})) : { error: 'No connection.' }
+  return { ok: !!res?.ok, data }
+}
+
+export default function SchedulePage(props: {
+  team: boolean; today: string; thisWeek: string; week: string; settings: Settings
+  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; initialError: string
+}) {
+  const { team, today, thisWeek, week, onSite } = props
+  const router = useRouter()
+  const [duties, setDuties] = useState(props.duties)
+  const [regulars, setRegulars] = useState(props.regulars)
+  const [slots, setSlots] = useState(props.slots)
+  const [status, setStatus] = useState(props.status)
+  const [settings, setSettings] = useState(props.settings)
+  const [error, setError] = useState(props.initialError)
+  const [busy, setBusy] = useState('')
+  const [editing, setEditing] = useState<{ day: string; duty: string } | null>(null)
+  const days = weekDays(week)
+
+  const weekLinks = useMemo(() => {
+    const out: { monday: string; label: string }[] = [{ monday: addDays(thisWeek, -7), label: 'Last week' }, { monday: thisWeek, label: 'This week' }]
+    for (let i = 1; i <= settings.weeks_ahead; i++) {
+      const m = addDays(thisWeek, 7 * i)
+      out.push({ monday: m, label: i === 1 ? 'Next week' : `From ${fmtDate(m, 'day')}` })
+    }
+    return out
+  }, [thisWeek, settings.weeks_ahead])
+
+  const cell = (day: string, dutyId: string) => slots.filter(s => s.day === day && s.duty_id === dutyId)
+  const hereOn = (day: string) => onSite.filter(h => h.day === day)
+  const active = duties.filter(d => d.active)
+  const publishDay = DAY_LONG[settings.publish_dow - 1]
+
+  async function act(label: string, body: Record<string, unknown>) {
+    setBusy(label); setError('')
+    const { ok, data } = await call(body)
+    setBusy('')
+    if (!ok) { setError(String(data.error ?? 'Something went wrong.')); return null }
+    if (Array.isArray(data.slots)) setSlots(data.slots as Slot[])
+    if (typeof data.status === 'string') setStatus(data.status as Week['status'])
+    return data
+  }
+
+  return (
+    <div className="v4-page sched">
+      <PageHeader title="Weekly schedule"
+        subtitle={<>Who cooks, cleans and holds which role each day, from who is on site. Next week is up every {publishDay}. Want to change something? Raise it in person with the team.</>} />
+      {error && <p className="v4-hint" style={{ color: 'var(--rv-bad, #b91c1c)' }}>{error}</p>}
+
+      <ChipRow>
+        {weekLinks.map(w => <Chip key={w.monday} on={w.monday === week} onClick={() => router.push(`/schedule?week=${w.monday}`)}>{w.label}</Chip>)}
+      </ChipRow>
+
+      <div className="sched-bar">
+        <div>
+          <b>{fmtDate(days[0], 'day')} – {fmtDate(days[6], 'year')}</b>{' '}
+          {status === 'published' ? <Result tone="good">Published</Result>
+            : slots.length ? <Result tone="attention">Draft: changes as people arrive and leave</Result>
+              : <Result tone="neutral">Not planned yet</Result>}
+        </div>
+        {team && (
+          <div className="sched-actions">
+            <Button size="sm" variant="secondary" disabled={!!busy}
+              onClick={() => act('build', { action: 'build', week })}>{busy === 'build' ? 'Filling…' : slots.length ? 'Fill again from who’s here' : 'Fill from who’s here'}</Button>
+            {status === 'published'
+              ? <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act('publish', { action: 'publish', week, published: false })}>Back to draft</Button>
+              : <Button size="sm" disabled={!!busy} onClick={() => act('publish', { action: 'publish', week, published: true })}>Publish</Button>}
+          </div>
+        )}
+      </div>
+      {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
+
+      {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows below: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
+        <div className="sched-scroll">
+          <table className="sched-grid">
+            <thead>
+              <tr>
+                <th className="sched-duty" />
+                {days.map((d, i) => <th key={d} className={d === today ? 'is-today' : undefined}>{DAY_SHORT[i]}<span>{fmtDate(d, 'day')}</span></th>)}
+              </tr>
+            </thead>
+            {SECTIONS.map(sec => {
+              const rows = active.filter(d => d.section === sec)
+              if (!rows.length) return null
+              return (
+                <tbody key={sec}>
+                  <tr className="sched-section"><th colSpan={8}>{SECTION_LABEL[sec]}</th></tr>
+                  {rows.map((duty, n) => {
+                    const regs = regulars.filter(r => r.duty_id === duty.id)
+                    return (
+                      <tr key={duty.id}>
+                        <th className="sched-duty">
+                          <b>{sec === 'role' ? `${n + 1}. ` : ''}{duty.name}</b>
+                          {duty.times && <span>{duty.times}</span>}
+                          {!duty.days.length && regs.length > 0 && <span>{regs.map(r => r.name).join(', ')}</span>}
+                        </th>
+                        {days.map((day, i) => {
+                          const runs = duty.days.includes(i + 1)
+                          const here = cell(day, duty.id)
+                          const open = editing?.day === day && editing.duty === duty.id
+                          return (
+                            <td key={day} className={[runs ? '' : 'is-off', day === today ? 'is-today' : '', here.length < duty.per_day && runs && duty.auto_fill ? 'is-short' : ''].join(' ')}>
+                              {open ? (
+                                <CellEditor initial={here.map(s => s.name).join(', ')} names={hereOn(day).map(h => h.name)}
+                                  onCancel={() => setEditing(null)}
+                                  onSave={async names => { if (await act('cell', { action: 'cell', day, duty_id: duty.id, names })) setEditing(null) }} />
+                              ) : (
+                                <button type="button" className="sched-cell" disabled={!team}
+                                  title={team ? 'Change who does this' : undefined}
+                                  onClick={() => team && setEditing({ day, duty: duty.id })}>
+                                  {here.map(s => <span key={s.id} className={`sched-name is-${s.source}`}>{s.name}</span>)}
+                                  {!here.length && runs && team && <span className="sched-empty">+</span>}
+                                </button>
+                              )}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              )
+            })}
+            <tbody>
+              <tr className="sched-section"><th colSpan={8}>On site</th></tr>
+              <tr className="sched-here">
+                <th className="sched-duty"><b>Here</b><span>From stays and the team’s word</span></th>
+                {days.map(day => {
+                  const here = hereOn(day)
+                  const before = new Set(hereOn(addDays(day, -1)).map(h => h.profile_id ?? h.name))
+                  return (
+                    <td key={day} className={day === today ? 'is-today' : undefined}>
+                      <b>{here.length}</b>
+                      {here.map(h => (
+                        <span key={(h.profile_id ?? '') + h.name} className={`sched-name${day !== days[0] && !before.has(h.profile_id ?? h.name) ? ' is-new' : ''}`}
+                          title={h.until ? `Until ${fmtDate(h.until, 'day')}` : undefined}>{h.name}</span>
+                      ))}
+                    </td>
+                  )
+                })}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="v4-hint sched-key">
+        <span className="sched-name is-regular">Regular</span> standing role · <span className="sched-name is-auto">Rota</span> filled from who’s here ·{' '}
+        <span className="sched-name is-hand">Set by hand</span> · on site: <span className="sched-name is-new">arrives</span>
+      </p>
+
+      {team && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
+        onSettings={setSettings} onError={setError} />}
+    </div>
+  )
+}
+
+function CellEditor({ initial, names, onSave, onCancel }: { initial: string; names: string[]; onSave: (names: string[]) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  return (
+    <form className="sched-edit" onSubmit={async e => { e.preventDefault(); setSaving(true); await onSave(splitNames(text)); setSaving(false) }}>
+      <input autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Names, with commas" list="sched-here-names"
+        onKeyDown={e => { if (e.key === 'Escape') onCancel() }} />
+      <datalist id="sched-here-names">{names.map(n => <option key={n} value={n} />)}</datalist>
+      <div><Button size="sm" type="submit" disabled={saving}>Save</Button> <Button size="sm" variant="quiet" type="button" onClick={onCancel}>Cancel</Button></div>
+    </form>
+  )
+}
+
+// ── The team: the board's rows, standing assignments and when it publishes ──
+
+const BLANK: Omit<Duty, 'id'> = { name: '', section: 'role', times: '', note: '', days: [1, 2, 3, 4, 5, 6, 7], per_day: 1, auto_fill: false, sort: 100, active: true, skills: [] }
+
+function TeamSetup({ duties, regulars, settings, onDuties, onRegulars, onSettings, onError }: {
+  duties: Duty[]; regulars: Regular[]; settings: Settings
+  onDuties: (d: Duty[]) => void; onRegulars: (r: Regular[]) => void; onSettings: (s: Settings) => void; onError: (e: string) => void
+}) {
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <>
+      <SectionHead title="Duties and regulars" />
+      <p className="v4-hint">
+        The rows of the board. <b>Fill from who’s here</b> puts the regulars on their days (when they’re on site), then fills
+        rota duties with people on site, fewest slots first, not on the day they arrive. Changes here show on the drafts
+        tonight, or straight away with Fill again.
+      </p>
+      <div className="sched-duties">
+        {duties.map(d => (
+          <div key={d.id} className={`sched-dutyrow${d.active ? '' : ' is-inactive'}`}>
+            <div className="sched-dutyhead" onClick={() => setOpen(open === d.id ? null : d.id)}>
+              <b>{d.name}</b>
+              <span>{SECTION_LABEL[d.section]} · {daysLabel(d.days)} · {d.auto_fill ? `rota, ${d.per_day} a day` : 'regulars only'}{d.active ? '' : ' · hidden'}</span>
+              <span className="sched-regs">{regulars.filter(r => r.duty_id === d.id).map(r => `${r.name} (${daysLabel(r.days)})`).join(' · ')}</span>
+            </div>
+            {open === d.id && (
+              <>
+                <DutyForm initial={d} onError={onError} onSaved={x => onDuties(duties.map(y => y.id === x.id ? x : y))}
+                  onDeleted={list => { onDuties(list); setOpen(null) }} />
+                <Regulars duty={d} regulars={regulars.filter(r => r.duty_id === d.id)} onError={onError}
+                  onAdd={r => onRegulars([...regulars, r])} onRemove={id => onRegulars(regulars.filter(r => r.id !== id))} />
+              </>
+            )}
+          </div>
+        ))}
+        <div className="sched-dutyrow">
+          <div className="sched-dutyhead" onClick={() => setOpen(open === 'new' ? null : 'new')}><b>+ Add a duty</b></div>
+          {open === 'new' && <DutyForm initial={{ ...BLANK, id: '' }} onError={onError} onSaved={x => { onDuties([...duties, x].sort((a, b) => a.sort - b.sort)); setOpen(x.id) }} />}
+        </div>
+      </div>
+      <SettingsForm settings={settings} onSaved={onSettings} onError={onError} />
+    </>
+  )
+}
+
+function DayPicker({ days, onChange }: { days: number[]; onChange: (d: number[]) => void }) {
+  return (
+    <span className="sched-days">
+      {DAY_SHORT.map((label, i) => {
+        const d = i + 1, on = days.includes(d)
+        return <button key={d} type="button" className={on ? 'is-on' : undefined}
+          onClick={() => onChange(on ? days.filter(x => x !== d) : [...days, d].sort())}>{label}</button>
+      })}
+    </span>
+  )
+}
+
+function DutyForm({ initial, onSaved, onDeleted, onError }: {
+  initial: Duty; onSaved: (d: Duty) => void; onDeleted?: (list: Duty[]) => void; onError: (e: string) => void
+}) {
+  const [d, setD] = useState({ ...initial, times: initial.times ?? '', note: initial.note ?? '', skills: initial.skills ?? [] })
+  const [saving, setSaving] = useState(false)
+  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD(x => ({ ...x, [k]: v }))
+  async function save() {
+    setSaving(true); onError('')
+    const { ok, data } = await call({ action: 'duty', duty: d.id ? d : { ...d, id: undefined } })
+    setSaving(false)
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    onSaved(data.duty as Duty)
+  }
+  async function remove() {
+    if (!onDeleted || !confirmDelete(d.name)) return
+    const { ok, data } = await call({ action: 'duty_delete', id: d.id })
+    if (!ok) return onError(String(data.error ?? 'Could not remove it.'))
+    onDeleted(data.duties as Duty[])
+  }
+  return (
+    <div className="sched-form">
+      <label>Name <input value={d.name} onChange={e => set('name', e.target.value)} maxLength={60} /></label>
+      <label>Where on the board
+        <select value={d.section} onChange={e => set('section', e.target.value as Section)}>
+          <option value="meal">Meals</option><option value="crew">Crew</option><option value="role">Roles</option>
+        </select>
+      </label>
+      <label>Times or how often <input value={d.times ?? ''} onChange={e => set('times', e.target.value)} maxLength={60} placeholder="Start 16h · Ready 18h" /></label>
+      <label>Days <DayPicker days={d.days} onChange={v => set('days', v)} /> <small>None: as needed</small></label>
+      <label className="sched-check"><input type="checkbox" checked={d.auto_fill} onChange={e => set('auto_fill', e.target.checked)} /> Fill from who’s on site (rota)</label>
+      <label>People a day <input type="number" min={0} max={20} value={d.per_day} onChange={e => set('per_day', Number(e.target.value))} /></label>
+      <label>Order <input type="number" value={d.sort} onChange={e => set('sort', Number(e.target.value))} /></label>
+      <label>Skills it asks for <input value={d.skills.join(', ')} onChange={e => set('skills', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} placeholder="cooking, gardening" /></label>
+      <label>Note <input value={d.note ?? ''} onChange={e => set('note', e.target.value)} maxLength={300} /></label>
+      <label className="sched-check"><input type="checkbox" checked={d.active} onChange={e => set('active', e.target.checked)} /> On the board</label>
+      <div>
+        <Button size="sm" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>{' '}
+        {onDeleted && d.id && <Button size="sm" variant="quiet" onClick={remove}>Remove</Button>}
+      </div>
+    </div>
+  )
+}
+
+const confirmDelete = (name: string) =>
+  typeof window !== 'undefined' && window.confirm(`Remove “${name}” and every week’s slots for it? To keep the past, untick “On the board” instead.`)
+
+function Regulars({ duty, regulars, onAdd, onRemove, onError }: {
+  duty: Duty; regulars: Regular[]; onAdd: (r: Regular) => void; onRemove: (id: string) => void; onError: (e: string) => void
+}) {
+  const [name, setName] = useState('')
+  const [days, setDays] = useState<number[]>(duty.days)
+  async function add() {
+    if (!name.trim()) return
+    const { ok, data } = await call({ action: 'regular', duty_id: duty.id, name, days })
+    if (!ok) return onError(String(data.error ?? 'Could not add them.'))
+    onAdd(data.regular as Regular); setName('')
+  }
+  async function remove(id: string) {
+    const { ok, data } = await call({ action: 'regular_delete', id })
+    if (!ok) return onError(String(data.error ?? 'Could not remove them.'))
+    onRemove(id)
+  }
+  return (
+    <div className="sched-form">
+      <b>Regulars</b>
+      {regulars.map(r => (
+        <div key={r.id} className="sched-regular">
+          {r.name} · {daysLabel(r.days)}{r.profile_id ? '' : ' · no portal profile: always counted'}
+          {' '}<Button size="sm" variant="quiet" onClick={() => remove(r.id)}>Remove</Button>
+        </div>
+      ))}
+      <div className="sched-regular">
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="Name" maxLength={60} />
+        <DayPicker days={days} onChange={setDays} />
+        <Button size="sm" variant="secondary" onClick={add}>Add</Button>
+      </div>
+    </div>
+  )
+}
+
+function SettingsForm({ settings, onSaved, onError }: { settings: Settings; onSaved: (s: Settings) => void; onError: (e: string) => void }) {
+  const [s, setS] = useState(settings)
+  async function save() {
+    const { ok, data } = await call({ action: 'settings', settings: s })
+    if (!ok) return onError(String(data.error ?? 'Could not save it.'))
+    onSaved(data.settings as Settings)
+  }
+  return (
+    <>
+      <SectionHead title="Publishing" />
+      <div className="sched-form">
+        <label>Publish next week on
+          <select value={s.publish_dow} onChange={e => setS({ ...s, publish_dow: Number(e.target.value) })}>
+            {DAY_LONG.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+          </select>
+        </label>
+        <label>Weeks planned ahead <input type="number" min={1} max={12} value={s.weeks_ahead} onChange={e => setS({ ...s, weeks_ahead: Number(e.target.value) })} /></label>
+        <label className="sched-check"><input type="checkbox" checked={s.is_on} onChange={e => setS({ ...s, is_on: e.target.checked })} /> Plan and publish every day by itself</label>
+        <div><Button size="sm" onClick={save}>Save</Button></div>
+      </div>
+    </>
+  )
+}

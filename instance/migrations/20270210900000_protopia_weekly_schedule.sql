@@ -1,0 +1,408 @@
+-- Protopia: the weekly schedule (the whiteboard in the kitchen), in the portal at /schedule.
+--
+-- Roux, 21 Dec 2026: the board is updated every Sunday by hand. Put it in the portal as core infrastructure: on Sunday
+-- the next week is already there, anyone can look at the weeks ahead, it knows who is here from the people on site
+-- (stay dates), and it is configurable because the roles change as we learn. Changes are raised in person for now; the
+-- team edits a cell by hand. Later the onboarding interview steers who does what (schedule_duties.skills,
+-- schedule_people.likes are kept for that and are not read yet).
+--
+--   schedule_settings   one row: on/off, the day next week is published (6 = Saturday, so it's up by Sunday), how
+--                       many weeks ahead are drafted
+--   schedule_duties     the board's rows: meals, the cleaning crew, the numbered roles. Name, times, which days, how
+--                       many people a day, and whether the portal fills it from who's on site (auto_fill)
+--   schedule_regulars   standing assignments ("Ava, dorm bathroom lead, Mon Wed Fri"). With a profile they count only
+--                       on days that person is on site; with a name only (Xenia, who cooks) they always count
+--   schedule_people     per person: the name on the board, left out of the automatic rota (in_rota = false), and
+--                       notes for later
+--   schedule_weeks      a week (its Monday): draft or published. A published week stays as it is; drafts are
+--                       rebuilt every night so arrivals and departures show
+--   schedule_slots      who does what on which day: from a regular, filled automatically, or set by hand. Hand slots
+--                       survive every rebuild
+--
+-- Who is on site on a day: private.on_site_on(day), the same rule as private.on_site_now() (member tiers,
+-- supabase/migrations/20270108000000_member_tiers.sql): booked stays whose nights cover the day, room bookings with no
+-- stay, and the team's word in public.presence (on site / away / test) on that day.
+--
+-- Everyone signed in reads the schedule; admins and the hospitality lead change it. Cron: every day at 12:00 UTC
+-- (06:00 Costa Rica) private.schedule_sweep() rebuilds the drafts and, from the publish day on, publishes next week.
+-- Safe to run again.
+
+-- ── Tables ───────────────────────────────────────────────────────────────────
+create table if not exists public.schedule_settings (
+  id           boolean primary key default true check (id),
+  is_on        boolean not null default true,
+  -- ISO day of the week (1 Monday … 7 Sunday) from which next week is published
+  publish_dow  smallint not null default 6 check (publish_dow between 1 and 7),
+  -- Weeks after this one that are drafted (and readable) ahead
+  weeks_ahead  smallint not null default 4 check (weeks_ahead between 1 and 12),
+  updated_at   timestamptz not null default now(),
+  updated_by   uuid references public.user_profiles(id) on delete set null
+);
+insert into public.schedule_settings (id) values (true) on conflict (id) do nothing;
+
+create table if not exists public.schedule_duties (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(trim(name)) between 1 and 60),
+  -- meals and the cleaning crew go on top of the board; roles are the numbered list under them
+  section     text not null default 'role' check (section in ('meal', 'crew', 'role')),
+  -- "Start 16h · Ready 18h", "3x a week", "as needed"
+  times       text check (length(times) <= 60),
+  note        text check (length(note) <= 300),
+  -- ISO days it runs (1 Monday … 7 Sunday); empty = as needed, shown without days
+  days        smallint[] not null default '{1,2,3,4,5,6,7}' check (days <@ '{1,2,3,4,5,6,7}'::smallint[]),
+  per_day     smallint not null default 1 check (per_day between 0 and 20),
+  auto_fill   boolean not null default false,
+  sort        int not null default 100,
+  active      boolean not null default true,
+  -- For the onboarding interview later: what this asks for ("cooking", "gardening")
+  skills      text[] not null default '{}',
+  circle_id   uuid references public.circles(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.user_profiles(id) on delete set null
+);
+
+create table if not exists public.schedule_regulars (
+  id          uuid primary key default gen_random_uuid(),
+  duty_id     uuid not null references public.schedule_duties(id) on delete cascade,
+  profile_id  uuid references public.user_profiles(id) on delete cascade,
+  -- As shown on the board; for someone with no profile, the only way to know them
+  name        text not null check (length(trim(name)) between 1 and 60),
+  days        smallint[] not null default '{1,2,3,4,5,6,7}' check (days <@ '{1,2,3,4,5,6,7}'::smallint[]),
+  starts_on   date,
+  ends_on     date,
+  note        text check (length(note) <= 200),
+  created_at  timestamptz not null default now(),
+  updated_by  uuid references public.user_profiles(id) on delete set null,
+  check (ends_on is null or starts_on is null or ends_on > starts_on)
+);
+create index if not exists schedule_regulars_duty on public.schedule_regulars (duty_id);
+
+create table if not exists public.schedule_people (
+  profile_id  uuid primary key references public.user_profiles(id) on delete cascade,
+  in_rota     boolean not null default true,
+  -- The name the board uses when it isn't their first name ("Roux", "RJ", "Sebas")
+  board_name  text check (length(trim(board_name)) between 1 and 30),
+  -- For the onboarding interview later: what they'd like to do and are good at
+  likes       text[] not null default '{}',
+  note        text check (length(note) <= 300),
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.user_profiles(id) on delete set null
+);
+
+create table if not exists public.schedule_weeks (
+  week_start    date primary key check (extract(isodow from week_start) = 1),
+  status        text not null default 'draft' check (status in ('draft', 'published')),
+  built_at      timestamptz,
+  published_at  timestamptz,
+  published_by  uuid references public.user_profiles(id) on delete set null,
+  note          text check (length(note) <= 500)
+);
+
+create table if not exists public.schedule_slots (
+  id          uuid primary key default gen_random_uuid(),
+  day         date not null,
+  week_start  date not null,
+  duty_id     uuid not null references public.schedule_duties(id) on delete cascade,
+  profile_id  uuid references public.user_profiles(id) on delete set null,
+  name        text not null check (length(trim(name)) between 1 and 60),
+  source      text not null check (source in ('regular', 'auto', 'hand')),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.user_profiles(id) on delete set null,
+  check (week_start = day - (extract(isodow from day)::int - 1))
+);
+create unique index if not exists schedule_slots_one on public.schedule_slots (day, duty_id, lower(name));
+create index if not exists schedule_slots_week on public.schedule_slots (week_start);
+
+-- ── Who may read and change ──────────────────────────────────────────────────
+alter table public.schedule_settings enable row level security;
+alter table public.schedule_duties enable row level security;
+alter table public.schedule_regulars enable row level security;
+alter table public.schedule_people enable row level security;
+alter table public.schedule_weeks enable row level security;
+alter table public.schedule_slots enable row level security;
+revoke all on public.schedule_settings, public.schedule_duties, public.schedule_regulars, public.schedule_people,
+  public.schedule_weeks, public.schedule_slots from anon;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_weeks', 'schedule_slots'] loop
+    execute format('drop policy if exists "schedule: signed in reads" on public.%I', t);
+    execute format('create policy "schedule: signed in reads" on public.%I for select to authenticated using (true)', t);
+  end loop;
+  foreach t in array array['schedule_settings', 'schedule_duties', 'schedule_regulars', 'schedule_people', 'schedule_weeks', 'schedule_slots'] loop
+    execute format('drop policy if exists "schedule: the team changes" on public.%I', t);
+    execute format('create policy "schedule: the team changes" on public.%I for all to authenticated '
+      'using ((select private.stays_host())) with check ((select private.stays_host()))', t);
+  end loop;
+end $$;
+
+-- ── Who is on site on a day ──────────────────────────────────────────────────
+-- private.on_site_now() for any day: one row per person, profile_id null for a companion with no profile.
+create or replace function private.on_site_on(p_day date)
+ returns table (profile_id uuid, person_id uuid, first_name text, last_name text, is_child boolean, until date)
+ language sql stable security definer set search_path to ''
+as $$
+  with rows as (
+    select p.profile_id, p.id as person_id, p.first_name, p.last_name, p.is_child, s.check_out as until
+      from public.stays s join public.stay_people p on p.stay_id = s.id
+     where s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')
+       and s.check_in <= p_day and s.check_out > p_day
+    union all
+    select b.user_id, null, null, null, false, private.booking_day(b.ends_at)
+      from public.bookings b join public.booking_items i on i.id = b.item_id
+     where i.category = 'accommodation' and b.status = 'confirmed'
+       and private.booking_day(b.starts_at) <= p_day and private.booking_day(b.ends_at) > p_day
+       and not exists (select 1 from public.stays s where s.booking_id = b.id)
+  ),
+  said as (
+    select t.profile_id, t.presence, t.ends_on from public.presence t
+     where t.presence = 'test' or (t.starts_on <= p_day and (t.ends_on is null or t.ends_on > p_day))
+  )
+  select distinct on (coalesce(r.profile_id, r.person_id)) r.profile_id, r.person_id, r.first_name, r.last_name, r.is_child, r.until
+    from (
+      select * from rows
+       where rows.profile_id is null
+          or not exists (select 1 from said s where s.profile_id = rows.profile_id and s.presence in ('away', 'test'))
+      union all
+      select s.profile_id, null, null, null, false, s.ends_on from said s where s.presence = 'on_site'
+    ) r
+   order by coalesce(r.profile_id, r.person_id), r.until desc nulls first
+$$;
+revoke all on function private.on_site_on(date) from public, anon, authenticated;
+
+-- Adults on site on a day, with the name the board uses (schedule_people.board_name, else first name, else username);
+-- arriving: not here the day before (they aren't put on the rota on the day they arrive)
+create or replace function private.schedule_here(p_day date)
+ returns table (profile_id uuid, name text, until date, arriving boolean)
+ language sql stable security definer set search_path to ''
+as $$
+  select o.profile_id,
+         coalesce(nullif(trim(sp.board_name), ''), nullif(trim(u.first_name), ''), nullif(trim(o.first_name), ''), u.username, 'Guest') as name,
+         o.until,
+         not exists (select 1 from private.on_site_on(p_day - 1) y
+                      where coalesce(y.profile_id, y.person_id) = coalesce(o.profile_id, o.person_id)) as arriving
+    from private.on_site_on(p_day) o
+    left join public.user_profiles u on u.id = o.profile_id
+    left join public.schedule_people sp on sp.profile_id = o.profile_id
+   where not o.is_child
+$$;
+revoke all on function private.schedule_here(date) from public, anon, authenticated;
+
+-- For the page: who is on site each day from p_from to p_to (first names only), for everyone signed in
+drop function if exists public.schedule_on_site(date, date);
+create or replace function public.schedule_on_site(p_from date, p_to date)
+ returns table (day date, profile_id uuid, name text, until date)
+ language sql stable security definer set search_path to ''
+as $$
+  select d::date, h.profile_id, h.name, h.until
+    from generate_series(p_from, least(p_to, p_from + 90), interval '1 day') d,
+         lateral private.schedule_here(d::date) h
+   where (select auth.uid()) is not null
+   order by 1, 3
+$$;
+revoke all on function public.schedule_on_site(date, date) from public, anon;
+grant execute on function public.schedule_on_site(date, date) to authenticated;
+
+-- ── Building a week ──────────────────────────────────────────────────────────
+-- Keeps hand slots, and a cell with one is left as the team set it. From p_from (default: the whole week) takes away the regular and automatic slots and fills them
+-- again: first the regulars who are here that day, then, for duties with auto_fill, the people on site (not on the day
+-- they arrive) with the fewest slots this week, preferring someone with no other meal or crew slot that day and who
+-- didn't do the same duty the day before. Ties are broken by a hash of the
+-- person and the day, so a rebuild with the same people gives the same week.
+create or replace function private.schedule_fill(p_week date, p_from date default null)
+ returns int language plpgsql security definer set search_path to ''
+as $$
+declare
+  v_from date := greatest(p_week, coalesce(p_from, p_week));
+  v_day date;
+  v_dow int;
+  d record;
+  r record;
+  v_need int;
+  v_made int := 0;
+begin
+  if extract(isodow from p_week) <> 1 then
+    raise exception 'A week starts on a Monday' using errcode = '22023';
+  end if;
+  insert into public.schedule_weeks (week_start) values (p_week) on conflict (week_start) do nothing;
+  delete from public.schedule_slots where week_start = p_week and day >= v_from and source <> 'hand';
+
+  for v_day in select g::date from generate_series(v_from, p_week + 6, interval '1 day') g loop
+    v_dow := extract(isodow from v_day)::int;
+    if to_regclass('pg_temp._here') is null then
+      create temp table _here (profile_id uuid, name text, arriving boolean) on commit drop;
+    end if;
+    truncate _here;
+    insert into _here select h.profile_id, h.name, h.arriving from private.schedule_here(v_day) h;
+
+    for d in select * from public.schedule_duties where active and v_dow = any(days) order by sort, name loop
+      -- A cell the team set by hand is theirs: nothing added to it
+      continue when exists (select 1 from public.schedule_slots s where s.day = v_day and s.duty_id = d.id and s.source = 'hand');
+      -- Regulars who are here (or have no profile: staff who come in)
+      for r in select g.* from public.schedule_regulars g
+                where g.duty_id = d.id and v_dow = any(g.days)
+                  and (g.starts_on is null or g.starts_on <= v_day) and (g.ends_on is null or g.ends_on > v_day)
+                  and (g.profile_id is null or exists (select 1 from _here h where h.profile_id = g.profile_id))
+                order by g.created_at loop
+        insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+        values (v_day, p_week, d.id, r.profile_id, trim(r.name), 'regular')
+        on conflict do nothing;
+        get diagnostics v_need = row_count; v_made := v_made + v_need;
+      end loop;
+
+      if d.auto_fill then
+        v_need := d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id);
+        if v_need > 0 then
+          with picked as (
+            select h.profile_id, h.name from _here h
+             where h.profile_id is not null and not h.arriving
+               and not exists (select 1 from public.schedule_people p where p.profile_id = h.profile_id and not p.in_rota)
+               and not exists (select 1 from public.schedule_slots s
+                                where s.day = v_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
+             order by
+               -- already on a meal or the crew that day
+               (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
+                 where s.day = v_day and s.profile_id = h.profile_id and x.section in ('meal', 'crew')),
+               -- did this one yesterday
+               (select count(*) from public.schedule_slots s
+                 where s.day = v_day - 1 and s.duty_id = d.id and s.profile_id = h.profile_id),
+               -- rota slots so far this week
+               (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
+                 where s.week_start = p_week and s.profile_id = h.profile_id and x.auto_fill),
+               md5(h.profile_id::text || v_day::text || d.id::text)
+             limit v_need
+          )
+          insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+          select v_day, p_week, d.id, picked.profile_id, picked.name, 'auto' from picked
+          on conflict do nothing;
+          get diagnostics v_need = row_count; v_made := v_made + v_need;
+        end if;
+      end if;
+    end loop;
+  end loop;
+
+  update public.schedule_weeks set built_at = now() where week_start = p_week;
+  return v_made;
+end $$;
+revoke all on function private.schedule_fill(date, date) from public, anon, authenticated;
+
+-- The team: build (or rebuild) a week. A published week is only rebuilt from p_from on (default today), so the days
+-- already behind us stay as they were.
+create or replace function public.schedule_build(p_week date, p_from date default null)
+ returns int language plpgsql security definer set search_path to ''
+as $$
+declare v_status text;
+begin
+  if not coalesce(private.stays_host(), false) then
+    raise exception 'Only admins and the hospitality lead can build the schedule' using errcode = '42501';
+  end if;
+  select status into v_status from public.schedule_weeks where week_start = p_week;
+  return private.schedule_fill(p_week,
+    case when v_status = 'published' then greatest(coalesce(p_from, private.community_today()), private.community_today()) else p_from end);
+end $$;
+revoke all on function public.schedule_build(date, date) from public, anon;
+grant execute on function public.schedule_build(date, date) to authenticated;
+
+create or replace function public.schedule_publish(p_week date, p_published boolean default true)
+ returns void language plpgsql security definer set search_path to ''
+as $$
+begin
+  if not coalesce(private.stays_host(), false) then
+    raise exception 'Only admins and the hospitality lead can publish the schedule' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.schedule_slots where week_start = p_week) then
+    perform private.schedule_fill(p_week);
+  end if;
+  insert into public.schedule_weeks (week_start, status, published_at, published_by)
+  values (p_week, case when p_published then 'published' else 'draft' end,
+          case when p_published then now() end, case when p_published then (select auth.uid()) end)
+  on conflict (week_start) do update set status = excluded.status, published_at = excluded.published_at,
+    published_by = excluded.published_by;
+end $$;
+revoke all on function public.schedule_publish(date, boolean) from public, anon;
+grant execute on function public.schedule_publish(date, boolean) to authenticated;
+
+-- The team: who does one duty on one day, by name. A name that matches someone on site that day is tied to their
+-- profile. Replaces whatever the cell held; these slots are 'hand' and survive rebuilds. An empty list clears the cell.
+create or replace function public.schedule_set_cell(p_day date, p_duty uuid, p_names text[])
+ returns void language plpgsql security definer set search_path to ''
+as $$
+declare v_week date := p_day - (extract(isodow from p_day)::int - 1);
+begin
+  if not coalesce(private.stays_host(), false) then
+    raise exception 'Only admins and the hospitality lead can change the schedule' using errcode = '42501';
+  end if;
+  insert into public.schedule_weeks (week_start) values (v_week) on conflict (week_start) do nothing;
+  delete from public.schedule_slots where day = p_day and duty_id = p_duty;
+  insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source, created_by)
+  select p_day, v_week, p_duty,
+         (select h.profile_id from private.schedule_here(p_day) h where lower(h.name) = lower(trim(n)) limit 1),
+         trim(n), 'hand', (select auth.uid())
+    from unnest(coalesce(p_names, '{}')) n
+   where length(trim(n)) between 1 and 60
+  on conflict do nothing;
+end $$;
+revoke all on function public.schedule_set_cell(date, uuid, text[]) from public, anon;
+grant execute on function public.schedule_set_cell(date, uuid, text[]) to authenticated;
+
+-- ── Every day ────────────────────────────────────────────────────────────────
+-- Rebuild the drafts ahead (arrivals and departures change them), publish next week from the publish day on, and
+-- publish this week if nobody did.
+create or replace function private.schedule_sweep()
+ returns void language plpgsql security definer set search_path to ''
+as $$
+declare
+  s public.schedule_settings;
+  v_today date := private.community_today();
+  v_this date := v_today - (extract(isodow from v_today)::int - 1);
+  w date;
+begin
+  select * into s from public.schedule_settings where id;
+  if not coalesce(s.is_on, false) then return; end if;
+
+  for w in select (v_this + 7 * k)::date from generate_series(0, s.weeks_ahead) k loop
+    if coalesce((select status from public.schedule_weeks where week_start = w), 'draft') = 'draft' then
+      if w > v_this or not exists (select 1 from public.schedule_slots where week_start = w) then
+        perform private.schedule_fill(w);
+      end if;
+    end if;
+  end loop;
+
+  update public.schedule_weeks set status = 'published', published_at = now()
+   where status = 'draft'
+     and (week_start = v_this or (week_start = v_this + 7 and extract(isodow from v_today) >= s.publish_dow));
+end $$;
+revoke all on function private.schedule_sweep() from public, anon, authenticated;
+
+select cron.unschedule(jobid) from cron.job where jobname = 'protopia-weekly-schedule';
+select cron.schedule('protopia-weekly-schedule', '0 12 * * *', 'select private.schedule_sweep()');
+
+comment on table public.schedule_duties is 'The weekly schedule''s rows (meals, crew, roles): configurable. /schedule';
+comment on table public.schedule_slots is 'Who does which duty on which day: regular, auto (from who is on site) or hand';
+
+-- ── The board as it was on 21 Dec 2026 ───────────────────────────────────────
+-- Only when there are no duties yet, so running this again never brings back a row the team removed.
+do $$
+begin
+  if exists (select 1 from public.schedule_duties) then return; end if;
+  insert into public.schedule_duties (name, section, times, days, per_day, auto_fill, sort, skills) values
+    ('Breakfast',                   'meal', 'Start 6h · Ready 9h',      '{1,2,3,4,5}',     1, false, 10, '{cooking}'),
+    ('Brunch',                      'meal', 'Start 8h30 · Ready 10h30', '{6,7}',           2, true,  15, '{cooking}'),
+    ('Lunch',                       'meal', 'Start 11h · Ready 13h',    '{1,2,3,4,5,6,7}', 2, true,  20, '{cooking}'),
+    ('Dinner',                      'meal', 'Start 16h · Ready 18h',    '{1,2,3,4,5,6,7}', 3, true,  30, '{cooking}'),
+    ('Cleaning crew: kitchen',      'crew', 'All day',                  '{1,2,3,4,5,6,7}', 3, true,  40, '{cleaning}'),
+    ('Dorm bathroom lead',          'role', '2 people',                 '{1,2,3,4,5,6}',   1, false, 101, '{cleaning}'),
+    ('Garden gnome: chickens + compost', 'role', null,                  '{1,3,5,7}',       2, false, 102, '{gardening}'),
+    ('Walkway sweeper',             'role', '3x a week',                '{1,3,5}',         1, false, 103, '{cleaning}'),
+    ('Compost toilets: art house',  'role', '3x a week',                '{1,3,5}',         1, false, 104, '{cleaning}'),
+    ('Surface overlord',            'role', 'Daily',                    '{1,2,3,4,5,6,7}', 1, false, 105, '{cleaning}'),
+    ('Water refill / trash',        'role', 'Daily',                    '{1,2,3,4,5,6,7}', 1, false, 106, '{}'),
+    ('Kombucha guide',              'role', 'As needed',                '{}',              1, false, 107, '{fermenting}'),
+    ('Sweeping overlord',           'role', 'Daily',                    '{1,2,3,4,5,6,7}', 1, false, 108, '{cleaning}'),
+    ('Yoga shala: bathroom + sweep','role', 'Mon Wed Fri',              '{1,3,5}',         1, false, 109, '{cleaning}'),
+    ('Hospitality team',            'role', null,                       '{1,2,3,4,5,6,7}', 1, false, 110, '{hosting}');
+  update public.schedule_duties set circle_id = (select id from public.circles where slug = 'kitchen') where section = 'meal';
+  update public.schedule_duties set circle_id = (select id from public.circles where slug = 'hospitality') where name = 'Hospitality team';
+end $$;

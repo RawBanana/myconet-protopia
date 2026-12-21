@@ -1,0 +1,187 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+/**
+ * The weekly schedule (the kitchen whiteboard): its rows (duties), standing assignments (regulars), weeks and slots.
+ * instance/migrations/20270210900000_protopia_weekly_schedule.sql; the tables aren't in the generated types, so the
+ * callers pass an untyped client. Reads work for anyone signed in; writes go through the signed-in person's own client,
+ * and the database lets only admins and the hospitality lead change anything (private.stays_host()).
+ */
+
+export const MIGRATION = 'instance/migrations/20270210900000_protopia_weekly_schedule.sql'
+
+export type Section = 'meal' | 'crew' | 'role'
+export const SECTION_LABEL: Record<Section, string> = { meal: 'Meals', crew: 'Crew', role: 'Roles' }
+export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+
+export interface Duty {
+  id: string
+  name: string
+  section: Section
+  times: string | null
+  note: string | null
+  /** ISO days, 1 Monday … 7 Sunday; empty = as needed */
+  days: number[]
+  per_day: number
+  auto_fill: boolean
+  sort: number
+  active: boolean
+  skills: string[]
+}
+export interface Regular { id: string; duty_id: string; profile_id: string | null; name: string; days: number[]; starts_on: string | null; ends_on: string | null; note: string | null }
+export interface Slot { id: string; day: string; duty_id: string; profile_id: string | null; name: string; source: 'regular' | 'auto' | 'hand' }
+export interface Week { week_start: string; status: 'draft' | 'published'; built_at: string | null; published_at: string | null }
+export interface Settings { is_on: boolean; publish_dow: number; weeks_ahead: number }
+export interface Here { day: string; profile_id: string | null; name: string; until: string | null }
+
+export const DEFAULT_SETTINGS: Settings = { is_on: true, publish_dow: 6, weeks_ahead: 4 }
+
+export function storeError(e: { code?: string; message: string }): string {
+  if (e.code === 'PGRST205' || e.code === '42P01' || e.code === 'PGRST202') return `The schedule needs a database change that hasn't been applied yet (${MIGRATION}).`
+  if (e.code === '42501') return 'Only admins and the hospitality lead can change the schedule.'
+  return e.message
+}
+
+// ── Dates (plain YYYY-MM-DD, counted in UTC so no time zone shifts a day) ──
+const toDate = (d: string) => new Date(`${d}T00:00:00Z`)
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+export const addDays = (d: string, n: number) => { const x = toDate(d); x.setUTCDate(x.getUTCDate() + n); return iso(x) }
+/** ISO day of the week, 1 Monday … 7 Sunday */
+export const isoDow = (d: string) => ((toDate(d).getUTCDay() + 6) % 7) + 1
+export const mondayOf = (d: string) => addDays(d, 1 - isoDow(d))
+export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(toDate(v).getTime())
+
+/** Today where the community is */
+export function todayIn(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  } catch { return iso(new Date()) }
+}
+
+/** "Mon Wed Fri", "Every day", "Weekdays", "As needed" */
+export function daysLabel(days: number[]): string {
+  const ds = [...new Set(days)].sort()
+  if (!ds.length) return 'As needed'
+  if (ds.length === 7) return 'Every day'
+  if (ds.join() === '1,2,3,4,5') return 'Weekdays'
+  if (ds.join() === '6,7') return 'Weekends'
+  return ds.map(d => DAY_SHORT[d - 1]).join(' ')
+}
+
+/** Names typed in a cell ("Lewis, Marius & Sebas") */
+export function splitNames(text: string): string[] {
+  return [...new Set(text.split(/[,\n&+]|\band\b/i).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length > 0 && s.length <= 60))]
+}
+
+const DUTY_COLUMNS = 'id, name, section, times, note, days, per_day, auto_fill, sort, active, skills'
+
+export async function readSettings(db: SupabaseClient): Promise<Settings> {
+  const { data, error } = await db.from('schedule_settings').select('is_on, publish_dow, weeks_ahead').eq('id', true).maybeSingle()
+  if (error) throw new Error(storeError(error))
+  return data ? { is_on: !!data.is_on, publish_dow: Number(data.publish_dow), weeks_ahead: Number(data.weeks_ahead) } : DEFAULT_SETTINGS
+}
+
+export async function readDuties(db: SupabaseClient): Promise<Duty[]> {
+  const { data, error } = await db.from('schedule_duties').select(DUTY_COLUMNS).order('sort').order('name')
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as Duty[]
+}
+
+export async function readRegulars(db: SupabaseClient): Promise<Regular[]> {
+  const { data, error } = await db.from('schedule_regulars').select('id, duty_id, profile_id, name, days, starts_on, ends_on, note').order('created_at')
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as Regular[]
+}
+
+export async function readWeek(db: SupabaseClient, monday: string): Promise<{ week: Week | null; slots: Slot[] }> {
+  const [w, s] = await Promise.all([
+    db.from('schedule_weeks').select('week_start, status, built_at, published_at').eq('week_start', monday).maybeSingle(),
+    db.from('schedule_slots').select('id, day, duty_id, profile_id, name, source').eq('week_start', monday).order('name'),
+  ])
+  if (w.error) throw new Error(storeError(w.error))
+  if (s.error) throw new Error(storeError(s.error))
+  return { week: (w.data as Week | null) ?? null, slots: (s.data ?? []) as Slot[] }
+}
+
+export async function readWeeks(db: SupabaseClient, from: string, to: string): Promise<Week[]> {
+  const { data, error } = await db.from('schedule_weeks').select('week_start, status, built_at, published_at')
+    .gte('week_start', from).lte('week_start', to).order('week_start')
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as Week[]
+}
+
+export async function readOnSite(db: SupabaseClient, from: string, to: string): Promise<Here[]> {
+  const { data, error } = await db.rpc('schedule_on_site', { p_from: from, p_to: to })
+  if (error) throw new Error(storeError(error))
+  return (data ?? []) as Here[]
+}
+
+// ── Changes (the person's own client: the database checks they're on the team) ──
+async function rpc(db: SupabaseClient, fn: string, args: Record<string, unknown>) {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) throw new Error(storeError(error))
+  return data
+}
+
+export const buildWeek = (db: SupabaseClient, monday: string, from?: string) =>
+  rpc(db, 'schedule_build', { p_week: monday, p_from: from ?? null }) as Promise<number>
+export const publishWeek = (db: SupabaseClient, monday: string, published: boolean) =>
+  rpc(db, 'schedule_publish', { p_week: monday, p_published: published })
+export const setCell = (db: SupabaseClient, day: string, dutyId: string, names: string[]) =>
+  rpc(db, 'schedule_set_cell', { p_day: day, p_duty: dutyId, p_names: names })
+
+export interface DutyInput { id?: string; name: string; section: Section; times: string | null; note: string | null; days: number[]; per_day: number; auto_fill: boolean; sort: number; active: boolean; skills: string[] }
+
+export function cleanDuty(b: Record<string, unknown>): DutyInput | string {
+  const name = String(b.name ?? '').trim()
+  if (!name || name.length > 60) return 'Give the duty a name (up to 60 characters).'
+  const section = (['meal', 'crew', 'role'] as const).find(s => s === b.section) ?? 'role'
+  const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter(d => d >= 1 && d <= 7))].sort() : []
+  const per = Math.round(Number(b.per_day ?? 1))
+  if (!(per >= 0 && per <= 20)) return 'People a day: 0 to 20.'
+  const text = (v: unknown, max: number) => { const t = String(v ?? '').trim(); return t ? t.slice(0, max) : null }
+  return {
+    ...(typeof b.id === 'string' && b.id ? { id: b.id } : {}),
+    name, section, days, per_day: per,
+    times: text(b.times, 60), note: text(b.note, 300),
+    auto_fill: !!b.auto_fill, active: b.active === undefined ? true : !!b.active,
+    sort: Number.isFinite(Number(b.sort)) ? Math.round(Number(b.sort)) : 100,
+    skills: Array.isArray(b.skills) ? b.skills.map(s => String(s).trim().toLowerCase()).filter(Boolean).slice(0, 10) : [],
+  }
+}
+
+export async function saveDuty(db: SupabaseClient, d: DutyInput, by: string): Promise<Duty> {
+  const row = { ...d, updated_at: new Date().toISOString(), updated_by: by }
+  const q = d.id ? db.from('schedule_duties').update(row).eq('id', d.id) : db.from('schedule_duties').insert(row)
+  const { data, error } = await q.select(DUTY_COLUMNS).single()
+  if (error) throw new Error(storeError(error))
+  return data as Duty
+}
+
+export async function deleteDuty(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from('schedule_duties').delete().eq('id', id)
+  if (error) throw new Error(storeError(error))
+}
+
+export async function saveRegular(db: SupabaseClient, r: { duty_id: string; name: string; days: number[]; profile_id: string | null }, by: string): Promise<Regular> {
+  const { data, error } = await db.from('schedule_regulars').insert({ ...r, updated_by: by })
+    .select('id, duty_id, profile_id, name, days, starts_on, ends_on, note').single()
+  if (error) throw new Error(storeError(error))
+  return data as Regular
+}
+
+export async function deleteRegular(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from('schedule_regulars').delete().eq('id', id)
+  if (error) throw new Error(storeError(error))
+}
+
+export async function saveSettings(db: SupabaseClient, s: Settings, by: string): Promise<void> {
+  const { error } = await db.from('schedule_settings').update({ ...s, updated_at: new Date().toISOString(), updated_by: by }).eq('id', true)
+  if (error) throw new Error(storeError(error))
+}
+
+/** A profile for a name typed for a regular: someone on site with that board name or first name */
+export async function profileForName(db: SupabaseClient, name: string, today: string): Promise<string | null> {
+  const here = await readOnSite(db, today, addDays(today, 13)).catch(() => [] as Here[])
+  return here.find(h => h.profile_id && h.name.toLowerCase() === name.toLowerCase())?.profile_id ?? null
+}
