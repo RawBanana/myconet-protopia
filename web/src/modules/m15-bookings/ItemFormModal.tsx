@@ -69,7 +69,7 @@ export function ItemFormModal({
   const [photo, setPhoto] = useState<File | 'remove' | null>(null)
   const [preview, setPreview] = useState<string | null>(existing?.photo_url ?? null)
   // The bed's code said to guests (D1-1 = Dorm 1, bed 1; Roux, 21 Dec 2026). Read and saved on its own, so this form keeps
-  // working where 20270210900000_protopia_beds.sql isn't applied (the column is missing: no field)
+  // working where 20270211900000_protopia_beds.sql isn't applied (the column is missing: no field)
   const [code, setCode] = useState<string | null>(null)
   const [codeWas, setCodeWas] = useState('')
   useEffect(() => {
