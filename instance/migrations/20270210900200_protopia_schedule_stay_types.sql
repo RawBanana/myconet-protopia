@@ -72,6 +72,10 @@ alter table public.schedule_people add column if not exists stay_type text
   check (stay_type in ('guest', 'digital_nomad', 'volunteer', 'apprentice', 'event', 'team', 'staff'));
 alter table public.schedule_people add column if not exists max_per_week smallint check (max_per_week between 0 and 50);
 -- in_rota: null = follow the type
+-- Which kinds of slot this person takes (meal, crew, role), over their type's; null follows the type (Roux, 21 Dec:
+-- Roux cooks but isn't on the cleaning crew)
+alter table public.schedule_people add column if not exists sections text[]
+  check (sections <@ '{meal,crew,role}'::text[]);
 alter table public.schedule_people alter column in_rota drop not null;
 alter table public.schedule_people alter column in_rota drop default;
 -- Rows made before this (board names) said true by default: that now means "follow the type"
@@ -110,7 +114,7 @@ begin
   select * into r from public.schedule_type_rules where stay_type = v_type;
   select * into p from public.schedule_people where profile_id = p_profile;
   if not coalesce(p.in_rota, r.in_rota, true) then return false; end if;
-  if r.stay_type is not null and not (p_section = any(r.sections)) then return false; end if;
+  if coalesce(p.sections, r.sections) is not null and not (p_section = any(coalesce(p.sections, r.sections))) then return false; end if;
   v_max := coalesce(p.max_per_week, r.max_per_week);
   if v_max is not null and (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
                              where s.week_start = p_week and s.profile_id = p_profile and x.section in ('meal', 'crew')) >= v_max then

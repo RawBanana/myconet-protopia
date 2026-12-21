@@ -272,6 +272,10 @@ begin
     from private.schedule_here(p_day) h, public.schedule_duties d
    where d.id = p_duty and p_n > 0
      and h.profile_id is not null and not h.arriving
+     -- never the same duty two days running (Roux, 21 Dec): not the day before, not the day after
+     and not exists (select 1 from public.schedule_slots s
+                      where s.duty_id = d.id and s.day in (p_day - 1, p_day + 1)
+                        and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
      -- someone here on two accounts is picked once
      and not exists (select 1 from private.schedule_here(p_day) h2
                       where lower(h2.name) = lower(h.name) and h2.profile_id < h.profile_id and not h2.arriving)
@@ -346,10 +350,26 @@ begin
      left join public.schedule_type_rules tr on tr.stay_type = private.schedule_type_of(r.profile_id, r.day)
      where r.day >= p_from
        and (not coalesce(pp.in_rota, tr.in_rota, true)
-            or (tr.stay_type is not null and not (r.section = any(tr.sections)))
+            or (coalesce(pp.sections, tr.sections) is not null and not (r.section = any(coalesce(pp.sections, tr.sections))))
             or r.nth > coalesce(pp.max_per_week, tr.max_per_week, 1000))
      order by r.day desc
   loop
+    delete from public.schedule_slots where id = s.id;
+    insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+    select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
+    on conflict do nothing;
+    get diagnostics v_n = row_count; v_made := v_made + v_n;
+  end loop;
+
+  -- The same duty two days running: the rota's slot (not one set by hand or a regular) goes to someone else
+  for s in
+    select sl.* from public.schedule_slots sl join public.schedule_duties x on x.id = sl.duty_id
+     where sl.week_start = p_week and sl.day >= p_from and sl.source = 'auto' and x.section in ('meal', 'crew')
+     order by sl.day
+  loop
+    continue when not exists (select 1 from public.schedule_slots y
+                               where y.duty_id = s.duty_id and y.day in (s.day - 1, s.day + 1) and y.id <> s.id
+                                 and (y.profile_id = s.profile_id or lower(y.name) = lower(s.name)));
     delete from public.schedule_slots where id = s.id;
     insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
     select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
