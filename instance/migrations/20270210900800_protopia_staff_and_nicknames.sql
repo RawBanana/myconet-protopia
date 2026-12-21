@@ -6,8 +6,7 @@
 --   - Staff live or work here without a stay: they are marked on site (public.presence) with stay type 'staff'
 --     (schedule_people), so they show under "On site now", are never asked about a booking, and the rota keeps them
 --     only on the duties set for them (Xenia's breakfast and lunch). Marcos (gardener, account made 15 Dec) joins Xenia.
---   - Jeremy Akers, known as Papa Pitta, arrived 21 Dec: account (placeholder email) and on site from today. His stay
---     type is still to be said (guest, volunteer or team); until then he follows the default and is on the rota.
+--   - Jeremy Akers, known as Papa Pitta, arrived 21 Dec: account (placeholder email), on site from today, volunteer.
 -- Run after 20270210900000–0700. Safe to run again.
 
 create table if not exists public.profile_real_names (
@@ -46,6 +45,9 @@ begin
   insert into public.presence (profile_id, presence, starts_on, ends_on, note, set_at)
   values (v_id, 'on_site', date '2026-12-21', null, 'Arrived 21 Dec 2026 (Roux)', now())
   on conflict (profile_id) do nothing;
+  insert into public.schedule_people (profile_id, stay_type, note)
+  values (v_id, 'volunteer', 'Volunteer, arrived 21 Dec (Roux)')
+  on conflict (profile_id) do update set stay_type = 'volunteer', note = excluded.note, updated_at = now();
 end $$;
 
 -- Staff: Xenia and Marcos, on site, stay type staff
