@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, dietLine, dietWords, isOff, SECTION_LABEL, splitNames, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  addDays, DAY_SHORT, daysLabel, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
   type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
 } from './store'
 import './schedule.css'
@@ -137,7 +137,7 @@ export default function SchedulePage(props: {
                           return (
                             <td key={day} className={[runs ? '' : 'is-off', day === today ? 'is-today' : '', here.length < duty.per_day && runs && duty.auto_fill ? 'is-short' : ''].join(' ')}>
                               {open ? (
-                                <CellEditor initial={here.map(s => s.name).join(', ')} names={hereOn(day).map(h => h.name)}
+                                <CellEditor initial={here.map(s => s.name)} seats={duty.auto_fill ? duty.per_day : 1} names={hereOn(day).filter(h => !isOff(daysOff, day, h.name, h.profile_id)).map(h => h.name)}
                                   onCancel={() => setEditing(null)}
                                   onSave={async names => { if (await act('cell', { action: 'cell', day, duty_id: duty.id, names })) setEditing(null) }} />
                               ) : (
@@ -145,7 +145,10 @@ export default function SchedulePage(props: {
                                   title={team ? 'Change who does this' : undefined}
                                   onClick={() => team && setEditing({ day, duty: duty.id })}>
                                   {here.map(s => <span key={s.id} className={`sched-name is-${s.source}`}>{s.name}</span>)}
-                                  {!here.length && runs && team && <span className="sched-empty">+</span>}
+                                  {runs && duty.auto_fill && Array.from({ length: Math.max(0, duty.per_day - here.length) }, (_, k) => (
+                                    <span key={'open' + k} className="sched-name is-open" title="Nobody on this yet">Open</span>
+                                  ))}
+                                  {!here.length && runs && team && !duty.auto_fill && <span className="sched-empty">+</span>}
                                 </button>
                               )}
                             </td>
@@ -195,7 +198,7 @@ export default function SchedulePage(props: {
       )}
       <p className="v4-hint sched-key">
         <span className="sched-name is-regular">Regular</span> standing role · <span className="sched-name is-auto">Rota</span> filled from who’s here ·{' '}
-        <span className="sched-name is-hand">Set by hand</span> · on site: <span className="sched-name is-new">arrives</span>{' '}
+        <span className="sched-name is-hand">Set by hand</span> · <span className="sched-name is-open">Open</span> nobody yet · on site: <span className="sched-name is-new">arrives</span>{' '}
         <span className="sched-name is-off">day off</span>
       </p>
 
@@ -408,15 +411,25 @@ function DaysOff({ daysOff, today, onChange, onError, onSlots }: {
   )
 }
 
-function CellEditor({ initial, names, onSave, onCancel }: { initial: string; names: string[]; onSave: (names: string[]) => void; onCancel: () => void }) {
-  const [text, setText] = useState(initial)
+function CellEditor({ initial, seats, names, onSave, onCancel }: { initial: string[]; seats: number; names: string[]; onSave: (names: string[]) => void; onCancel: () => void }) {
+  // One dropdown per seat, from who's here that day (and anyone already on it); empty seats stay open
+  const [picked, setPicked] = useState<string[]>(() => [...initial, ...Array(Math.max(0, seats - initial.length)).fill('')])
   const [saving, setSaving] = useState(false)
+  const options = [...new Set([...names, ...initial])].sort((a, b) => a.localeCompare(b))
+  const set = (i: number, v: string) => setPicked(p => p.map((x, k) => (k === i ? v : x)))
   return (
-    <form className="sched-edit" onSubmit={async e => { e.preventDefault(); setSaving(true); await onSave(splitNames(text)); setSaving(false) }}>
-      <input autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Names, with commas" list="sched-here-names"
-        onKeyDown={e => { if (e.key === 'Escape') onCancel() }} />
-      <datalist id="sched-here-names">{names.map(n => <option key={n} value={n} />)}</datalist>
-      <div><Button size="sm" type="submit" disabled={saving}>Save</Button> <Button size="sm" variant="quiet" type="button" onClick={onCancel}>Cancel</Button></div>
+    <form className="sched-edit" onSubmit={async e => { e.preventDefault(); setSaving(true); await onSave([...new Set(picked.filter(Boolean))]); setSaving(false) }}
+      onKeyDown={e => { if (e.key === 'Escape') onCancel() }}>
+      {picked.map((v, i) => (
+        <select key={i} autoFocus={i === 0} value={v} onChange={e => set(i, e.target.value)} aria-label={`Person ${i + 1}`}>
+          <option value="">Open</option>
+          {options.map(n => <option key={n} value={n} disabled={n !== v && picked.includes(n)}>{n}</option>)}
+        </select>
+      ))}
+      <div>
+        <Button size="sm" variant="quiet" type="button" onClick={() => setPicked(p => [...p, ''])}>+ Another</Button>{' '}
+        <Button size="sm" type="submit" disabled={saving}>Save</Button> <Button size="sm" variant="quiet" type="button" onClick={onCancel}>Cancel</Button>
+      </div>
     </form>
   )
 }

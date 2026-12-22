@@ -76,6 +76,8 @@ alter table public.schedule_people add column if not exists max_per_week smallin
 -- Roux cooks but isn't on the cleaning crew)
 alter table public.schedule_people add column if not exists sections text[]
   check (sections <@ '{meal,crew,role}'::text[]);
+-- Duties (by name) this person gets only when nobody else can take them (Roux, 21 Dec: Gonzo works here, so not lunch)
+alter table public.schedule_people add column if not exists avoid_duties text[];
 alter table public.schedule_people alter column in_rota drop not null;
 alter table public.schedule_people alter column in_rota drop default;
 -- Rows made before this (board names) said true by default: that now means "follow the type"

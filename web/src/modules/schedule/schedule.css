@@ -15,7 +15,9 @@
 .sched-section th { background: var(--rv-soft, #f6f6f4); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--rv-muted, #6b7280); }
 .sched-grid .is-today { background: rgba(250, 204, 21, .12); }
 .sched-grid td.is-off { background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, .03) 6px 12px); }
-.sched-grid td.is-short { box-shadow: inset 0 -2px 0 #f59e0b; }
+.sched-grid td.is-short { background: #fef2f2; box-shadow: inset 0 -2px 0 #ef4444; }
+.sched-name.is-open { background: #fee2e2; color: #b91c1c; border: 1px dashed #ef4444; font-weight: 600; }
+.sched-edit select { display: block; width: 100%; margin-bottom: 4px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--rv-line, #d1d5db); background: #fff; font: inherit; }
 
 .sched-cell { all: unset; display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; width: 100%; cursor: default; }
 .sched-cell:not(:disabled) { cursor: pointer; }

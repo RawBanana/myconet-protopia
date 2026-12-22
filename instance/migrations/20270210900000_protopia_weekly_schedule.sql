@@ -260,7 +260,16 @@ begin
       returns boolean language sql stable set search_path to '' as 'select true'$f$;
     execute 'revoke all on function private.schedule_may(uuid, date, text, date) from public, anon, authenticated';
   end if;
+  -- likewise each person's stay type (20270210900200)
+  if to_regprocedure('private.schedule_type_of(uuid,date)') is null then
+    execute $f$create function private.schedule_type_of(p_profile uuid, p_day date)
+      returns text language sql stable set search_path to '' as 'select null::text'$f$;
+    execute 'revoke all on function private.schedule_type_of(uuid, date) from public, anon, authenticated';
+  end if;
 end $$;
+
+-- Duties someone gets only when nobody else can (also in 20270210900200, which documents it)
+alter table public.schedule_people add column if not exists avoid_duties text[];
 
 create or replace function private.schedule_pick(p_day date, p_duty uuid, p_week date, p_n int)
  returns table (profile_id uuid, name text)
@@ -276,6 +285,11 @@ begin
      and not exists (select 1 from public.schedule_slots s
                       where s.duty_id = d.id and s.day in (p_day - 1, p_day + 1)
                         and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
+     -- never two meals in one day (Roux, 21 Dec: not lunch and dinner)
+     and (d.section <> 'meal'
+          or not exists (select 1 from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
+                          where s.day = p_day and x.section = 'meal'
+                            and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name))))
      -- someone here on two accounts is picked once
      and not exists (select 1 from private.schedule_here(p_day) h2
                       where lower(h2.name) = lower(h.name) and h2.profile_id < h.profile_id and not h2.arriving)
@@ -284,6 +298,10 @@ begin
      and not exists (select 1 from public.schedule_slots s
                       where s.day = p_day and s.duty_id = d.id and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
    order by
+     -- a duty this person avoids (schedule_people.avoid_duties) only when nobody else can take it
+     coalesce((select d.name = any(sp.avoid_duties) from public.schedule_people sp where sp.profile_id = h.profile_id), false),
+     -- volunteers and the like first; the core team (type team) only after them
+     coalesce(private.schedule_type_of(h.profile_id, p_day) = 'team', false),
      -- by profile or by name: one person with two accounts is still one person
      (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
        where s.day = p_day and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)) and x.section in ('meal', 'crew')),
@@ -354,6 +372,23 @@ begin
             or r.nth > coalesce(pp.max_per_week, tr.max_per_week, 1000))
      order by r.day desc
   loop
+    delete from public.schedule_slots where id = s.id;
+    insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
+    select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
+    on conflict do nothing;
+    get diagnostics v_n = row_count; v_made := v_made + v_n;
+  end loop;
+
+  -- Two meals in one day: the later one (not a regular duty) goes to someone else
+  for s in
+    select sl.* from public.schedule_slots sl join public.schedule_duties x on x.id = sl.duty_id
+     where sl.week_start = p_week and sl.day >= p_from and sl.source <> 'regular' and x.section = 'meal'
+       and not exists (select 1 from public.schedule_regulars g where g.profile_id = sl.profile_id and g.duty_id = sl.duty_id)
+     order by sl.day, x.sort desc
+  loop
+    continue when not exists (select 1 from public.schedule_slots y join public.schedule_duties z on z.id = y.duty_id
+                               where y.day = s.day and z.section = 'meal' and y.id <> s.id
+                                 and (y.profile_id = s.profile_id or lower(y.name) = lower(s.name)));
     delete from public.schedule_slots where id = s.id;
     insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)
     select s.day, p_week, s.duty_id, k.profile_id, k.name, 'auto' from private.schedule_pick(s.day, s.duty_id, p_week, 1) k
