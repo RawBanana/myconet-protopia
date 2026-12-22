@@ -283,7 +283,7 @@ begin
      and h.profile_id is not null and not h.arriving
      -- never the same duty two days running (Roux, 21 Dec): not the day before, not the day after
      and not exists (select 1 from public.schedule_slots s
-                      where s.duty_id = d.id and s.day in (p_day - 1, p_day + 1)
+                      where s.duty_id = d.id and (s.day = p_day - 1 or (s.day = p_day + 1 and s.week_start = p_week))
                         and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)))
      -- never two meals in one day (Roux, 21 Dec: not lunch and dinner)
      and (d.section <> 'meal'
@@ -590,7 +590,7 @@ begin
   insert into public.schedule_duties (name, section, times, days, per_day, auto_fill, sort, skills) values
     ('Breakfast',                   'meal', 'Start 6h · Ready 9h',      '{1,2,3,4,5}',     1, false, 10, '{cooking}'),
     ('Brunch',                      'meal', 'Start 8h30 · Ready 10h30', '{6,7}',           2, true,  15, '{cooking}'),
-    ('Lunch',                       'meal', 'Start 11h · Ready 13h',    '{1,2,3,4,5,6,7}', 2, true,  20, '{cooking}'),
+    ('Lunch',                       'meal', 'Start 11h · Ready 13h',    '{1,2,3,4,5}',     2, true,  20, '{cooking}'),
     ('Dinner',                      'meal', 'Start 16h · Ready 18h',    '{1,2,3,4,5,6,7}', 3, true,  30, '{cooking}'),
     ('Cleaning crew: kitchen',      'crew', 'All day',                  '{1,2,3,4,5,6,7}', 3, true,  40, '{cleaning}'),
     ('Dorm bathroom lead',          'role', '2 people',                 '{1,2,3,4,5,6}',   1, false, 101, '{cleaning}'),
