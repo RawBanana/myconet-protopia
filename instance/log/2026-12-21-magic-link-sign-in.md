@@ -1,0 +1,8 @@
+# 2026-12-21 — Sign in with a link by email, and dashboard-sent links that arrived signed out
+
+- **Who:** Roux (with Claude)
+- **Why:** Roux: people who don't know their password should be able to sign in with a link instead. And a magic link Roux sent Alban from the Supabase dashboard opened the portal, but not signed in.
+- **Sign-in link:** the login page has "Email me a sign-in link" (also from Reset your password). It posts to `/api/auth/magic`, which sends Supabase's magic link email to existing accounts only (no new accounts this way) and logs it in `auth_email_log` as kind `magic`.
+- **Signed out after a dashboard link:** links sent without PKCE (from the Supabase dashboard, invites, an admin's reset) land on the Site URL with `#access_token=`; `/` sent them on to `/join`, which ignored it. A script at the top of every page now takes such a landing to `/auth/login` (which signs in from it) or, for a reset or invite, to `/auth/reset-password`. Both pages read the `#` part as they load, before the Supabase client can clear it.
+- **To apply after deploy, not before:** the migration `instance/migrations/20270208900000_protopia_auth_email_log_magic.sql` (until then, sign-in link requests aren't logged; nothing else breaks), and the `magic_link` email template (`mailer_templates_magic_link_content` from `instance/auth-emails/magic_link.html`, as in `instance/auth-emails/README.md`), which links to `/auth/magic?token_hash=…`: spent only when "Sign me in" is pressed, works in any browser. Until it's applied, the email's link goes through `/auth/callback`, which works in the browser that asked.
+- **Still to apply from 17 Dec:** the `recovery` template (`2026-12-17-password-reset-links.md`).

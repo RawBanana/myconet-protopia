@@ -5,8 +5,14 @@ import { usePathname, useRouter } from 'next/navigation'
 import { COMMUNITY_NAME, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { AuthField, AuthFrame, AuthHead, AuthNotice } from '../AuthReview'
 import { knownGuest } from '@/modules/m20-stays/lib/known-guest'
+import { MAGIC_NEXT_KEY } from '../magic/next'
 
-type Mode = 'login' | 'register' | 'forgot'
+// The #part the page was opened with, read as it loads: the Supabase client signs in from an #access_token= by
+// itself as it starts and then clears it, which could happen before the page's own effect reads it. Used once
+// (only when this page is the one opened, not when its code is fetched ahead for another page)
+let arrivalHash = typeof window !== 'undefined' && window.location.pathname === '/auth/login' ? window.location.hash : ''
+
+type Mode = 'login' | 'register' | 'forgot' | 'magic'
 
 /**
  * Where to go once signed in: the page that sent them here (?next= from a page that needs the team, ?redirectTo= from
@@ -23,11 +29,11 @@ export default function AuthPage() {
   // Design review: /auth/signup opens Create account here (#65); without it /auth/signup still redirects to sign in
   const pathname = usePathname()
   const [mode, setMode] = useState<Mode>(pathname === '/auth/signup' ? 'register' : 'login')
-  // ?mode=forgot (from the reset page) or ?mode=register (from a public profile)
+  // ?mode=forgot (from the reset page), ?mode=magic (from the sign-in link page) or ?mode=register (from a public profile)
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get('mode')
     if (m === 'register' && JOIN_AT_ONCE) { window.location.replace('/join?step=signup'); return }
-    if (m === 'forgot' || m === 'register') setMode(m)
+    if (m === 'forgot' || m === 'magic' || m === 'register') setMode(m)
   }, [])
   const supabase = createClient()
   const router = useRouter()
@@ -60,13 +66,21 @@ export default function AuthPage() {
   const [forgotLoading, setForgotLoading] = useState(false)
   const [forgotSent, setForgotSent] = useState(false)
 
+  // Sign in with a link by email instead of a password (Roux, 21 Dec: for people who don't know their password)
+  const [magicEmail, setMagicEmail] = useState('')
+  const [magicError, setMagicError] = useState('')
+  const [magicLoading, setMagicLoading] = useState(false)
+  const [magicSent, setMagicSent] = useState(false)
+  const toMagic = (email: string) => { setMagicEmail(m => m || email); setMode('magic') }
+
   // A resent confirmation link lands here (via /auth/callback) as #access_token=:
   // Supabase's resend has no PKCE code. The address is confirmed by now, so sign in
   // and carry on as a normal confirmation would.
   useEffect(() => {
-    const hash = new URLSearchParams(window.location.hash.slice(1))
+    const hash = new URLSearchParams((arrivalHash || window.location.hash).slice(1))
+    arrivalHash = ''
     const onboarding = new URLSearchParams(window.location.search).get('onboarding')
-    const expired = 'That link has expired or was already used. Sign in with your email and password; if your email isn’t confirmed yet, you can ask for a new link here.'
+    const expired = 'That link has expired or was already used. Sign in with your email and password; if your email isn’t confirmed yet, you can ask for a new link here, or get a sign-in link by email.'
     const access_token = hash.get('access_token'), refresh_token = hash.get('refresh_token')
     const failed = hash.get('error_description')
     if (!failed && !(access_token && refresh_token)) return
@@ -148,6 +162,23 @@ export default function AuthPage() {
     setForgotLoading(false)
   }
 
+  async function handleMagic(e: React.FormEvent) {
+    e.preventDefault()
+    setMagicError('')
+    setMagicLoading(true)
+    // Where to land once the link is followed; kept in this browser, the link itself carries no page
+    try { window.localStorage.setItem(MAGIC_NEXT_KEY, afterSignIn()) } catch { /* private mode: Home */ }
+    try {
+      const resp = await fetch('/api/auth/magic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: magicEmail }) })
+      const data = await resp.json().catch(() => ({})) as { error?: string }
+      if (!resp.ok) setMagicError(data.error || 'The sign-in email couldn’t be sent. Try again in a minute.')
+      else setMagicSent(true)
+    } catch {
+      setMagicError('Couldn’t reach the portal. Check your connection and try again.')
+    }
+    setMagicLoading(false)
+  }
+
   // Design review (#65–#68): one job per page in a white card, the community's sentence under it, no feature
   // lists or side panel. Same state, handlers and messages as below; only the look and a few words differ.
   const backToSignIn = (reset: () => void) => (
@@ -180,6 +211,7 @@ export default function AuthPage() {
             )}
             <button type="submit" className="arv__btn" disabled={loginLoading}>{loginLoading ? 'Signing in…' : 'Sign in'}</button>
           </form>
+          <p className="arv__switch">Don’t know your password? <button type="button" className="arv__link" onClick={() => toMagic(loginEmail)}>Email me a sign-in link</button></p>
           <p className="arv__switch">New here? {JOIN_AT_ONCE
             ? <a className="arv__link" href="/join?step=signup">Sign up</a>
             : <button type="button" className="arv__link" onClick={() => setMode('register')}>Create account</button>}</p>
@@ -249,6 +281,27 @@ export default function AuthPage() {
             <button type="submit" className="arv__btn" disabled={forgotLoading}>{forgotLoading ? 'Sending…' : 'Send reset link'}</button>
           </form>
           <p className="arv__switch">Remembered it? <button type="button" className="arv__link" onClick={() => setMode('login')}>Sign in</button></p>
+          <p className="arv__switch">Or skip the password: <button type="button" className="arv__link" onClick={() => toMagic(forgotEmail)}>email me a sign-in link</button></p>
+        </>
+      ))}
+
+      {mode === 'magic' && (magicSent ? (
+        <AuthNotice icon="mail" title="Check your inbox">
+          <p>If <strong>{magicEmail}</strong> has an account, a sign-in link is on its way. It works once, for one hour.</p>
+          <p className="arv__meta">Nothing after a few minutes? Check spam, and that this is exactly the address you signed up with (for Gmail, dots count here).</p>
+          {backToSignIn(() => setMagicSent(false))}
+        </AuthNotice>
+      ) : (
+        <>
+          <AuthHead title="Sign in with a link" sub="We’ll email you a link that signs you in, no password needed." />
+          <form onSubmit={handleMagic} className="arv__form">
+            <AuthField id="magic-email" label="Email">
+              <input id="magic-email" className="arv__input" type="email" autoComplete="email" required value={magicEmail} onChange={e => setMagicEmail(e.target.value)} placeholder="you@example.com" />
+            </AuthField>
+            {magicError && <p className="arv__error" role="alert">{magicError}</p>}
+            <button type="submit" className="arv__btn" disabled={magicLoading}>{magicLoading ? 'Sending…' : 'Email me a sign-in link'}</button>
+          </form>
+          <p className="arv__switch">Know your password? <button type="button" className="arv__link" onClick={() => { setLoginEmail(l => l || magicEmail); setMode('login') }}>Sign in</button></p>
         </>
       ))}
     </AuthFrame>
