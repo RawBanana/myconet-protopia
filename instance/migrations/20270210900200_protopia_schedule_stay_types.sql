@@ -78,6 +78,9 @@ alter table public.schedule_people add column if not exists sections text[]
   check (sections <@ '{meal,crew,role}'::text[]);
 -- Duties (by name) this person gets only when nobody else can take them (Roux, 21 Dec: Gonzo works here, so not lunch)
 alter table public.schedule_people add column if not exists avoid_duties text[];
+-- The light rota: used only after everyone else (with a low weekly most, usually). Per type, and per person over it
+alter table public.schedule_type_rules add column if not exists light boolean not null default false;
+alter table public.schedule_people add column if not exists light boolean;
 alter table public.schedule_people alter column in_rota drop not null;
 alter table public.schedule_people alter column in_rota drop default;
 -- Rows made before this (board names) said true by default: that now means "follow the type"
@@ -102,6 +105,15 @@ as $$
     'team')
 $$;
 revoke all on function private.schedule_type_of(uuid, date) from public, anon, authenticated;
+
+create or replace function private.schedule_light(p_profile uuid, p_day date)
+ returns boolean language sql stable security definer set search_path to ''
+as $$
+  select coalesce((select sp.light from public.schedule_people sp where sp.profile_id = p_profile),
+                  (select r.light from public.schedule_type_rules r where r.stay_type = private.schedule_type_of(p_profile, p_day)),
+                  false)
+$$;
+revoke all on function private.schedule_light(uuid, date) from public, anon, authenticated;
 
 -- May the rota put this person on this part of the board this week?
 create or replace function private.schedule_may(p_profile uuid, p_day date, p_section text, p_week date)
@@ -139,7 +151,8 @@ end $$;
 drop function if exists public.schedule_people_on(date);
 create or replace function public.schedule_people_on(p_day date)
  returns table (profile_id uuid, name text, until date, ongoing boolean, has_stay boolean, stay_type text, type_set text,
-                in_rota boolean, max_per_week smallint, own_in_rota boolean, own_max smallint, board_name text)
+                in_rota boolean, max_per_week smallint, own_in_rota boolean, own_max smallint, board_name text,
+                light boolean, own_light boolean, sections text[], own_sections text[], avoid_duties text[])
  language sql stable security definer set search_path to ''
 as $$
   select h.profile_id, h.name, h.until,
@@ -163,7 +176,9 @@ as $$
               else 'no_stay' end,
          coalesce(sp.in_rota, r.in_rota, true),
          coalesce(sp.max_per_week, r.max_per_week),
-         sp.in_rota, sp.max_per_week, sp.board_name
+         sp.in_rota, sp.max_per_week, sp.board_name,
+         coalesce(sp.light, r.light, false), sp.light,
+         coalesce(sp.sections, r.sections, '{meal,crew,role}'), sp.sections, coalesce(sp.avoid_duties, '{}')
     from private.schedule_here(p_day) h
     left join public.schedule_people sp on sp.profile_id = h.profile_id
     left join public.schedule_type_rules r on r.stay_type = private.schedule_type_of(h.profile_id, p_day)

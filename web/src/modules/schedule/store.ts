@@ -232,7 +232,7 @@ export type StayType = (typeof STAY_TYPES)[number]
 export const STAY_TYPE_LABEL: Record<StayType, string> = {
   team: 'Team', staff: 'Staff', volunteer: 'Volunteer', apprentice: 'Apprentice', digital_nomad: 'Digital nomad', guest: 'Guest', event: 'Event',
 }
-export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; note: string | null }
+export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; light: boolean; note: string | null }
 /** Someone on site on a day: their type and where it comes from, the rule that applies, and their own settings */
 export interface PersonOn {
   profile_id: string; name: string; until: string | null
@@ -240,10 +240,16 @@ export interface PersonOn {
   ongoing: boolean; has_stay: boolean; stay_type: StayType
   type_set: 'person' | 'stay' | 'guessed' | 'no_stay'
   in_rota: boolean; max_per_week: number | null; own_in_rota: boolean | null; own_max: number | null; board_name: string | null
+  /** Light rota: used only after everyone else */
+  light: boolean; own_light: boolean | null
+  /** Kinds of slot they take (meal, crew, role), and their own choice over the type's */
+  sections: Section[]; own_sections: Section[] | null
+  /** Duties (by name) they get only when nobody else can */
+  avoid_duties: string[]
 }
 
 export async function readTypeRules(db: SupabaseClient): Promise<TypeRule[]> {
-  const { data, error } = await db.from('schedule_type_rules').select('stay_type, in_rota, max_per_week, sections, note')
+  const { data, error } = await db.from('schedule_type_rules').select('stay_type, in_rota, max_per_week, sections, light, note')
   if (error) throw new Error(storeError(error))
   const rows = (data ?? []) as TypeRule[]
   return STAY_TYPES.map(t => rows.find(r => r.stay_type === t)).filter((r): r is TypeRule => !!r)
@@ -260,7 +266,12 @@ export async function readPeopleOn(db: SupabaseClient, day: string): Promise<Per
   return (data ?? []) as PersonOn[]
 }
 
-export async function savePerson(db: SupabaseClient, p: { profile_id: string; stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null }, by: string): Promise<void> {
+export interface PersonRule {
+  profile_id: string; stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null
+  light: boolean | null; sections: Section[] | null; avoid_duties: string[] | null
+}
+
+export async function savePerson(db: SupabaseClient, p: PersonRule, by: string): Promise<void> {
   const { error } = await db.from('schedule_people').upsert({ ...p, updated_at: new Date().toISOString(), updated_by: by })
   if (error) throw new Error(storeError(error))
 }
@@ -275,16 +286,25 @@ export function cleanTypeRule(b: Record<string, unknown>): TypeRule | string {
   const t = asType(b.stay_type)
   if (!t) return 'Which stay type?'
   const sections = Array.isArray(b.sections) ? b.sections.filter((s): s is Section => s === 'meal' || s === 'crew' || s === 'role') : ['meal', 'crew'] as Section[]
-  return { stay_type: t, in_rota: !!b.in_rota, max_per_week: asMax(b.max_per_week), sections, note: String(b.note ?? '').trim().slice(0, 300) || null }
+  return { stay_type: t, in_rota: !!b.in_rota, max_per_week: asMax(b.max_per_week), sections, light: !!b.light, note: String(b.note ?? '').trim().slice(0, 300) || null }
 }
 
-export function cleanPerson(b: Record<string, unknown>): Parameters<typeof savePerson>[1] | string {
+const avoidList = (v: unknown): string[] | null => {
+  if (!Array.isArray(v)) return null
+  const list = [...new Set(v.map(x => String(x).trim().slice(0, 60)).filter(Boolean))].slice(0, 20)
+  return list.length ? list : null
+}
+
+export function cleanPerson(b: Record<string, unknown>): PersonRule | string {
   if (typeof b.profile_id !== 'string' || !b.profile_id) return 'Who?'
   const board = String(b.board_name ?? '').trim()
   return {
     profile_id: b.profile_id, stay_type: asType(b.stay_type),
     in_rota: b.in_rota === true ? true : b.in_rota === false ? false : null,
     max_per_week: asMax(b.max_per_week), board_name: board ? board.slice(0, 30) : null,
+    light: b.light === true ? true : b.light === false ? false : null,
+    sections: Array.isArray(b.sections) ? [...new Set(b.sections.filter((x): x is Section => x === 'meal' || x === 'crew' || x === 'role'))] : null,
+    avoid_duties: avoidList(b.avoid_duties),
   }
 }
 

@@ -268,6 +268,16 @@ begin
   end if;
 end $$;
 
+  -- and whether they're on the light rota (used after everyone else)
+do $$
+begin
+  if to_regprocedure('private.schedule_light(uuid,date)') is null then
+    execute $f$create function private.schedule_light(p_profile uuid, p_day date)
+      returns boolean language sql stable set search_path to '' as 'select false'$f$;
+    execute 'revoke all on function private.schedule_light(uuid, date) from public, anon, authenticated';
+  end if;
+end $$;
+
 -- Duties someone gets only when nobody else can (also in 20270210900200, which documents it)
 alter table public.schedule_people add column if not exists avoid_duties text[];
 
@@ -300,8 +310,8 @@ begin
    order by
      -- a duty this person avoids (schedule_people.avoid_duties) only when nobody else can take it
      coalesce((select d.name = any(sp.avoid_duties) from public.schedule_people sp where sp.profile_id = h.profile_id), false),
-     -- volunteers and the like first; the core team (type team) only after them
-     coalesce(private.schedule_type_of(h.profile_id, p_day) = 'team', false),
+     -- the light rota (by person or by type, set in Team setup; the core team by default) only after everyone else
+     coalesce(private.schedule_light(h.profile_id, p_day), false),
      -- by profile or by name: one person with two accounts is still one person
      (select count(*) from public.schedule_slots s join public.schedule_duties x on x.id = s.duty_id
        where s.day = p_day and (s.profile_id = h.profile_id or lower(s.name) = lower(h.name)) and x.section in ('meal', 'crew')),

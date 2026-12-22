@@ -66,3 +66,4 @@
 .sched-muted { color: var(--rv-muted, #6b7280); }
 .sched-food { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #fff7ed; font-size: 14px; }
 .sched-allergy { color: #b91c1c; font-weight: 600; }
+.sched-avoid { white-space: nowrap; font-size: 12px; } .sched-avoid label { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; }

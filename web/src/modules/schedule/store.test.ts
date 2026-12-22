@@ -46,9 +46,11 @@ test('stay type rules and people from the form', async () => {
   const { cleanTypeRule, cleanPerson } = await import('./store.ts')
   assert.equal(typeof cleanTypeRule({ stay_type: 'nope' }), 'string')
   assert.deepEqual(cleanTypeRule({ stay_type: 'guest', in_rota: false, max_per_week: '', sections: ['meal', 'x'] }),
-    { stay_type: 'guest', in_rota: false, max_per_week: null, sections: ['meal'], note: null })
+    { stay_type: 'guest', in_rota: false, max_per_week: null, sections: ['meal'], light: false, note: null })
   assert.deepEqual(cleanPerson({ profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: '3', board_name: ' Roux ' }),
-    { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Roux' })
+    { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Roux', light: null, sections: null, avoid_duties: null })
+  assert.deepEqual(cleanPerson({ profile_id: 'g', light: true, sections: ['meal', 'meal', 'x'], avoid_duties: [' Lunch ', 'Lunch', ''] }),
+    { profile_id: 'g', stay_type: null, in_rota: null, max_per_week: null, board_name: null, light: true, sections: ['meal'], avoid_duties: ['Lunch'] })
 })
 
 test('diets as a line', async () => {

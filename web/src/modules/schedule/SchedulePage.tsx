@@ -6,7 +6,7 @@ import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } fr
 import { fmtDate } from '@/core/lib/format'
 import {
   addDays, DAY_SHORT, daysLabel, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
-  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
 } from './store'
 import './schedule.css'
 
@@ -204,7 +204,7 @@ export default function SchedulePage(props: {
 
       <MyAway initial={props.myAway} today={today} onError={setError} onChange={() => router.refresh()} />
 
-      {team && <PeopleAndTypes rules={props.rules} people={props.people} onError={setError} />}
+      {team && <PeopleAndTypes rules={props.rules} people={props.people} rotaDuties={active.filter(d => d.auto_fill).map(d => d.name)} onError={setError} />}
 
       {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
 
@@ -262,7 +262,7 @@ const TYPE_FROM: Record<PersonOn['type_set'], string> = { person: 'set here', st
  * (Roux, 21 Dec: people stay for different reasons; if they shouldn't be doing things, they shouldn't be).
  * Regulars and cells set by hand aren't touched by these rules.
  */
-function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }: { rules: TypeRule[]; people: PersonOn[]; onError: (e: string) => void }) {
+function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties, onError }: { rules: TypeRule[]; people: PersonOn[]; rotaDuties: string[]; onError: (e: string) => void }) {
   const [rules, setRules] = useState(initialRules)
   const [people, setPeople] = useState(initialPeople)
   const [saved, setSaved] = useState('')
@@ -272,18 +272,23 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }:
     if (!ok) return onError(String(data.error ?? 'Could not save it.'))
     setSaved(`${STAY_TYPE_LABEL[r.stay_type]} saved. Drafts follow tonight, or press Fill again.`)
   }
-  async function savePerson(p: PersonOn, change: Partial<{ stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null }>) {
-    const next = {
+  async function savePerson(p: PersonOn, change: Partial<Omit<PersonRule, 'profile_id'>>) {
+    const next: PersonRule = {
       profile_id: p.profile_id,
       stay_type: 'stay_type' in change ? change.stay_type ?? null : p.type_set === 'person' ? p.stay_type : null,
       in_rota: 'in_rota' in change ? change.in_rota ?? null : p.own_in_rota,
       max_per_week: 'max_per_week' in change ? change.max_per_week ?? null : p.own_max,
       board_name: 'board_name' in change ? change.board_name ?? null : p.board_name,
+      light: 'light' in change ? change.light ?? null : p.own_light,
+      sections: 'sections' in change ? change.sections ?? null : p.own_sections,
+      avoid_duties: 'avoid_duties' in change ? change.avoid_duties ?? null : p.avoid_duties.length ? p.avoid_duties : null,
     }
     const { ok, data } = await call({ action: 'person', person: next })
     if (!ok) return onError(String(data.error ?? 'Could not save it.'))
     setPeople(ps => ps.map(x => x.profile_id !== p.profile_id ? x : {
       ...x, board_name: next.board_name, own_in_rota: next.in_rota, own_max: next.max_per_week,
+      own_light: next.light, light: next.light ?? x.light, own_sections: next.sections, sections: next.sections ?? x.sections,
+      avoid_duties: next.avoid_duties ?? [],
       stay_type: next.stay_type ?? x.stay_type, type_set: next.stay_type ? 'person' : x.type_set === 'person' ? 'guessed' : x.type_set,
     }))
     setSaved(`${p.name} saved. Drafts follow tonight, or press Fill again.`)
@@ -292,15 +297,16 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }:
   return (
     <>
       <SectionHead title="Stay types and the rota" />
-      <p className="v4-hint">What each kind of stay does on the rota. Regulars and cells set by hand aren’t touched by these rules.</p>
+      <p className="v4-hint">What each kind of stay does on the rota. The <b>light rota</b> is used only after everyone else. Always: nobody does two meals in a day, or the same duty two days running; a seat nobody can take stays open. Regulars aren’t touched by these rules.</p>
       <div className="sched-scroll">
         <table className="sched-table">
-          <thead><tr><th>Type</th><th>On the rota</th><th>Most slots a week</th><th>Meals</th><th>Crew</th></tr></thead>
+          <thead><tr><th>Type</th><th>On the rota</th><th>Light rota</th><th>Most slots a week</th><th>Meals</th><th>Crew</th></tr></thead>
           <tbody>
             {rules.map(r => (
               <tr key={r.stay_type}>
                 <td>{STAY_TYPE_LABEL[r.stay_type]}</td>
                 <td><input type="checkbox" checked={r.in_rota} onChange={e => saveRule({ ...r, in_rota: e.target.checked })} /></td>
+                <td><input type="checkbox" checked={r.light} title="Used only after everyone else" onChange={e => saveRule({ ...r, light: e.target.checked })} /></td>
                 <td><input type="number" min={0} max={50} placeholder="no limit" defaultValue={r.max_per_week ?? ''}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== r.max_per_week) saveRule({ ...r, max_per_week: v }) }} /></td>
                 {(['meal', 'crew'] as const).map(sec => (
@@ -316,7 +322,7 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }:
       <p className="v4-hint">Everyone on site, their stay type and their own exceptions. A type set here wins over the stay’s.</p>
       <div className="sched-scroll">
         <table className="sched-table">
-          <thead><tr><th>Person</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Most a week</th><th>Name on the board</th></tr></thead>
+          <thead><tr><th>Person</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Light rota</th><th>Most a week</th><th>Meals</th><th>Crew</th><th>Only if nobody else</th><th>Name on the board</th></tr></thead>
           <tbody>
             {people.map(p => (
               <tr key={p.profile_id}>
@@ -342,8 +348,24 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, onError }:
                     <option value="">As the type ({p.in_rota ? 'yes' : 'no'})</option><option value="yes">Yes</option><option value="no">No</option>
                   </select>
                 </td>
+                <td>
+                  <select value={p.own_light === null ? '' : p.own_light ? 'yes' : 'no'}
+                    onChange={e => savePerson(p, { light: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                    <option value="">As the type ({p.light ? 'yes' : 'no'})</option><option value="yes">Yes</option><option value="no">No</option>
+                  </select>
+                </td>
                 <td><input type="number" min={0} max={50} placeholder={p.max_per_week === null ? 'as the type' : String(p.max_per_week)} defaultValue={p.own_max ?? ''}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== p.own_max) savePerson(p, { max_per_week: v }) }} /></td>
+                {(['meal', 'crew'] as const).map(sec => (
+                  <td key={sec}><input type="checkbox" checked={p.sections.includes(sec)} title={p.own_sections ? 'Set for this person' : 'As the type'}
+                    onChange={e => savePerson(p, { sections: e.target.checked ? [...new Set([...p.sections, sec])] : p.sections.filter(x => x !== sec) })} /></td>
+                ))}
+                <td className="sched-avoid">
+                  {rotaDuties.map(n => (
+                    <label key={n}><input type="checkbox" checked={p.avoid_duties.includes(n)}
+                      onChange={e => savePerson(p, { avoid_duties: e.target.checked ? [...p.avoid_duties, n] : p.avoid_duties.filter(x => x !== n) })} /> {n}</label>
+                  ))}
+                </td>
                 <td><input defaultValue={p.board_name ?? ''} placeholder={p.name} maxLength={30}
                   onBlur={e => { const v = e.target.value.trim() || null; if (v !== p.board_name) savePerson(p, { board_name: v }) }} /></td>
               </tr>
