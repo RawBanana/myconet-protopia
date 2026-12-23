@@ -70,7 +70,7 @@ export function daysLabel(days: number[]): string {
   return ds.map(d => DAY_SHORT[d - 1]).join(' ')
 }
 
-/** Names typed in a cell ("Lewis, Marius & Sebas") */
+/** Names typed in a cell ("Theo, Felix & Noor") */
 export function splitNames(text: string): string[] {
   return [...new Set(text.split(/[,\n&+]|\band\b/i).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length > 0 && s.length <= 60))]
 }
@@ -189,7 +189,7 @@ export async function profileForName(db: SupabaseClient, name: string, today: st
   return here.find(h => h.profile_id && h.name.toLowerCase() === name.toLowerCase())?.profile_id ?? null
 }
 
-// ── Days off (anyone: Xenia's Christmas): not put on anything, their regular duties covered from who's on site ──
+// ── Days off (anyone: a cook's Christmas): not put on anything, their regular duties covered from who's on site ──
 /** off: here but not on the schedule · away: not on site at all (Carnival) */
 export type OffKind = 'off' | 'away'
 export interface DayOff { id: string; profile_id: string | null; name: string; kind: OffKind; starts_on: string; ends_on: string; note: string | null }

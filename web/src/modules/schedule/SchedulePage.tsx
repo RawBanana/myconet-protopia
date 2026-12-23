@@ -538,7 +538,7 @@ function DaysOff({ daysOff, today, onChange, onError, onSlots }: {
       <SectionHead title="Days off and time away" />
       <p className="v4-hint">
         <b>Day off</b>: here, but not on the schedule. <b>Away</b>: not on site at all (Carnival for two weeks), so they don’t count
-        as here either. Either way their regular duties (Xenia’s meals) and any slot they had go to people on site.
+        as here either. Either way their regular duties (a cook’s meals) and any slot they had go to people on site.
       </p>
       <div className="sched-form">
         {upcoming.map(o => (

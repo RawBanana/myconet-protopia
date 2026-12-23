@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cleanSettings, grouped, type Gap } from './store.ts'
 
 const gap = (x: Partial<Gap>): Gap => ({
-  id: Math.random().toString(36), kind: 'email', about: 'Lynne', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null,
+  id: Math.random().toString(36), kind: 'email', about: 'Cleo', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null,
   asked_to: null, asked_at: null, tries: 0, answer: null, answered_by: null, answered_at: null, via: null, ...x,
 })
 
@@ -13,18 +13,18 @@ test('one block per person, with the email first and the most missing on top', (
     gap({ profile_id: 'o', about: 'Olga', priority: 2 }), gap({ profile_id: 'x', status: 'answered' }), gap({ profile_id: 'y', status: 'skipped' }),
   ])
   assert.deepEqual(g.map(x => x.title), ['People here now', 'Arriving in the next two weeks'])
-  assert.deepEqual(g[0].subjects.map(s => s.about), ['Lynne', 'Ada'])
+  assert.deepEqual(g[0].subjects.map(s => s.about), ['Cleo', 'Ada'])
   assert.deepEqual(g[0].subjects[0].gaps.map(x => x.kind), ['email', 'diet'])
 })
 test('two people with the same name stay apart', () => {
-  assert.equal(grouped([gap({ profile_id: '1', about: 'Ava' }), gap({ profile_id: '2', about: 'Ava' })])[0].subjects.length, 2)
+  assert.equal(grouped([gap({ profile_id: '1', about: 'Ivy' }), gap({ profile_id: '2', about: 'Ivy' })])[0].subjects.length, 2)
 })
 test('settings: only what was sent, and only what makes sense', () => {
   assert.deepEqual(cleanSettings({ whatsapp_on: true }), { whatsapp_on: true })
   assert.deepEqual(cleanSettings({ ask_from: '09:00', per_day: '4', other: 1 }), { ask_from: '09:00', per_day: 4 })
   assert.throws(() => cleanSettings({ ask_from: '25:00' }))
   assert.throws(() => cleanSettings({ per_day: 0 }))
-  assert.throws(() => cleanSettings({ ask_people: ['jimena'] }))
+  assert.throws(() => cleanSettings({ ask_people: ['mira'] }))
 })
 test('the next steps come before people, later ones last', () => {
   const g = grouped([gap({ profile_id: 'a' }), gap({ kind: 'step_lead', step_id: 's1', about: 'Open camping' }), gap({ kind: 'step_lead', step_id: 's5', about: 'Later', priority: 5 })])

@@ -21,8 +21,8 @@ test('days in words', () => {
 })
 
 test('names typed in a cell', () => {
-  assert.deepEqual(splitNames('Lewis, Marius & Sebas'), ['Lewis', 'Marius', 'Sebas'])
-  assert.deepEqual(splitNames('Xenia and RJ'), ['Xenia', 'RJ'])
+  assert.deepEqual(splitNames('Theo, Felix & Noor'), ['Theo', 'Felix', 'Noor'])
+  assert.deepEqual(splitNames('Hana and KJ'), ['Hana', 'KJ'])
   assert.deepEqual(splitNames(' , '), [])
   assert.deepEqual(splitNames('Alexandra'), ['Alexandra'])
 })
@@ -36,9 +36,9 @@ test('a duty from the form', () => {
 
 test('days off', async () => {
   const { isOff, mondaysBetween } = await import('./store.ts')
-  const off = [{ id: '1', profile_id: null, name: 'Xenia', kind: 'off' as const, starts_on: '2026-12-24', ends_on: '2026-12-25', note: null }]
-  assert.ok(isOff(off, '2026-12-24', 'xenia') && isOff(off, '2026-12-25', 'Xenia'))
-  assert.ok(!isOff(off, '2026-12-26', 'Xenia') && !isOff(off, '2026-12-24', 'Ava'))
+  const off = [{ id: '1', profile_id: null, name: 'Hana', kind: 'off' as const, starts_on: '2026-12-24', ends_on: '2026-12-25', note: null }]
+  assert.ok(isOff(off, '2026-12-24', 'hana') && isOff(off, '2026-12-25', 'Hana'))
+  assert.ok(!isOff(off, '2026-12-26', 'Hana') && !isOff(off, '2026-12-24', 'Ivy'))
   assert.deepEqual(mondaysBetween('2026-12-24', '2027-01-05'), ['2026-12-21', '2026-12-28', '2027-01-04'])
 })
 
@@ -49,8 +49,8 @@ test('stay type rules and people from the form', async () => {
     { stay_type: 'guest', in_rota: false, max_per_week: null, sections: ['meal'], light: false, note: null, hours_per_week: null })
   assert.equal((cleanTypeRule({ stay_type: 'volunteer', hours_per_week: '20' }) as { hours_per_week: number }).hours_per_week, 20)
   assert.equal((cleanTypeRule({ stay_type: 'volunteer', hours_per_week: 99 }) as { hours_per_week: null }).hours_per_week, null)
-  assert.deepEqual(cleanPerson({ profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: '3', board_name: ' Roux ' }),
-    { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Roux', light: null, sections: null, avoid_duties: null })
+  assert.deepEqual(cleanPerson({ profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: '3', board_name: ' Sam ' }),
+    { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Sam', light: null, sections: null, avoid_duties: null })
   assert.deepEqual(cleanPerson({ profile_id: 'g', light: true, sections: ['meal', 'meal', 'x'], avoid_duties: [' Lunch ', 'Lunch', ''] }),
     { profile_id: 'g', stay_type: null, in_rota: null, max_per_week: null, board_name: null, light: true, sections: ['meal'], avoid_duties: ['Lunch'] })
 })
@@ -58,7 +58,7 @@ test('stay type rules and people from the form', async () => {
 test('diets as a line', async () => {
   const { dietLine, dietWords } = await import('./store.ts')
   assert.equal(dietLine({ day: 'x', adults: 9, children: 0, vegetarian: 2, vegan: 1, gluten_free: 0, other_diet: 0, allergies: 1, no_answer: 3 }), '2 vegetarian · 1 vegan · 1 allergy')
-  assert.equal(dietWords({ name: 'Ava', diet: ['vegan', 'gluten_free', 'other'], diet_other: 'no onions', allergies: null }), 'vegan, gluten-free, no onions')
+  assert.equal(dietWords({ name: 'Ivy', diet: ['vegan', 'gluten_free', 'other'], diet_other: 'no onions', allergies: null }), 'vegan, gluten-free, no onions')
 })
 
 test('a crew is sized for one week, 0 to 6, on its Monday', () => {
