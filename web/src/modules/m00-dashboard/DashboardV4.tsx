@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   Card, EmptyState, Icon, IconTile, List, ListRow, NextStep, PageHeader, Result, SectionHead, StatusPill, Tag, statusFromDb,
 } from '@/core/components/v4'
@@ -13,7 +14,7 @@ import { loadMyStay, myStayLine, stayCta } from '@/modules/m20-stays/lib/my-stay
 import { StayButtons, StayCard } from '@/modules/m20-stays/StayButtons'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
-import YourTasks, { type DashTask } from './YourTasks'
+import YourTasks, { type DashTask, type Focus } from './YourTasks'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadJoinPath, JOIN_REVIEWER } from '@/core/lib/join-path'
 import { JoinPathView } from '@/modules/m05-join/JoinPathView'
@@ -47,9 +48,9 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const tiersP = MEMBER_TIERS
     ? Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
     : Promise.resolve([null, null, []] as [null, null, []])
-  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite], gaps] = await Promise.all([
+  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite], gaps, focusRes] = await Promise.all([
     userId
-      ? supabase.from('deliverables').select('id, title, status, due_date, project_id, circle, projects(id, title)')
+      ? supabase.from('deliverables').select('id, title, status, due_date, project_id, circle, initiative_id, projects(id, title, initiative_id)')
           .eq('assignee_id', userId).order('due_date', { ascending: true, nullsFirst: false }).limit(60)
       : Promise.resolve({ data: [] as any[] }),
     supabase.from('proposals').select('id, title, closes_at, votes:proposal_votes(vote, user_id, layer)').eq('status', 'open').order('closes_at', { ascending: true }).limit(20),
@@ -63,11 +64,14 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
     myStayP, reviewP, tiersP,
     // What the portal doesn't know: all of it for the team, about themselves for everyone else
     userId ? loadOpenGaps(supabase) : Promise.resolve([]),
+    // What the community does now and next (Living brain): those tasks come first. Nothing where it isn't set up
+    userId ? (supabase as unknown as SupabaseClient).rpc('brain_focus') : Promise.resolve({ data: null }),
   ])
 
   const tasks: DashTask[] = ((tasksRes.data ?? []) as any[]).map(t => ({
     id: t.id, title: t.title, status: t.status, due: t.due_date, projectId: t.project_id,
     projectTitle: (Array.isArray(t.projects) ? t.projects[0] : t.projects)?.title ?? null, circle: t.circle,
+    initiative: t.initiative_id ?? (Array.isArray(t.projects) ? t.projects[0] : t.projects)?.initiative_id ?? null,
   }))
   const open = tasks.filter(t => t.status !== 'done')
   const voted = new Set(((votesRes.data ?? []) as any[]).map(v => v.proposal_id))
@@ -285,7 +289,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
         </div>
 
         {!onlyWayIn && <div>
-          {userId && isJoining && <YourTasks tasks={tasks} />}
+          {userId && isJoining && <YourTasks tasks={tasks} focus={(focusRes.data ?? []) as Focus[]} />}
 
           <SectionHead title="Open proposals" action={{ href: '/governance', label: 'Open Governance →' }} />
           {/* Before membership: say when you vote, never "you'll vote here" (decisions #74, #78) */}

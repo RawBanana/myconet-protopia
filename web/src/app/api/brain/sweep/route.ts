@@ -5,6 +5,7 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { saveNote, secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { aiReady, lookAround, saveSorted, sortNote } from '@/modules/brain/ai'
 import { brainNote, CHECK_COLUMNS, NOTE_COLUMNS, path, STEP_COLUMNS, type Check, type Measure, type Note, type Step } from '@/modules/brain/lib'
+import { CHOICE_COLUMNS, choiceWords, type Chosen } from '@/modules/brain/session'
 
 // Once a day (private.brain_daily, pg_cron, the meeting agent's key): sort what wasn't sorted yet, read the meetings of
 // the last day, and write the brain to the community's second brain. Only meetings everyone may read: a circle's own
@@ -37,16 +38,18 @@ export async function POST(req: NextRequest) {
 
   if (secondBrainOn()) {
     try {
-      const [steps, checks, notes, measures, readings] = await Promise.all([
+      const [steps, checks, notes, measures, readings, chosen] = await Promise.all([
         db.from('brain_steps').select(STEP_COLUMNS), db.from('brain_checks').select(CHECK_COLUMNS),
         db.from('brain_notes').select(NOTE_COLUMNS).eq('status', 'kept').neq('kind', 'told').order('created_at', { ascending: false }).limit(300),
         db.from('brain_measures').select('key, label, unit, hint, better, link').eq('admin_only', false).order('sort'),
         db.from('brain_readings').select('measure, value, day').order('day', { ascending: false }).limit(60),
+        db.from('brain_choices').select(CHOICE_COLUMNS).is('undone_at', null).neq('choice', 'lead').order('decided_at', { ascending: false }).limit(40),
       ])
       const now: Measure[] = (measures.data ?? []).map(m => ({ ...m, value: readings.data?.find(r => r.measure === m.key)?.value ?? null, before: null, before_day: null }) as Measure)
       const day = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.COMMUNITY_TIME_ZONE || 'America/Costa_Rica' }).format(new Date())
       const text = brainNote(path((steps.data ?? []) as Step[], (checks.data ?? []) as Check[], new Map(now.map(m => [m.key, m]))), now, (notes.data ?? []) as Note[], day,
-        `${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}/brain`)
+        `${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}/brain`,
+        ((chosen.data ?? []) as Chosen[]).map(c => `${c.decided_at.slice(0, 10)}: ${c.title} (${choiceWords(c)})`))
       await saveNote('community coordination operations/living-brain.md', text, 'The living brain, updated by the portal')
       report.written = true
     } catch (e) { errors.push(`second brain: ${(e as Error).message}`) }

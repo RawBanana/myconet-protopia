@@ -125,7 +125,7 @@ export function readSorted(raw: unknown, circles: string[], limit = { notes: 12,
 }
 
 /** The page as a note for the community's second brain, leads only. No names, and no numbers that only admins see */
-export function brainNote(steps: PathStep[], measures: Measure[], notes: Note[], day: string, url: string): string {
+export function brainNote(steps: PathStep[], measures: Measure[], notes: Note[], day: string, url: string, decided: string[] = []): string {
   const values = new Map(measures.map(m => [m.key, m]))
   const lines = steps.flatMap((s, i) => [
     `### ${s.layer === 'path' ? `${i + 1}. ` : s.layer === 'goal' ? 'Where it leads: ' : 'Always: '}${s.title} (${STATE_LABEL[s.state]})`, ...(s.why ? [s.why] : []),
@@ -137,5 +137,6 @@ export function brainNote(steps: PathStep[], measures: Measure[], notes: Note[],
   })
   return ['---', 'title: "The living brain"', `date: ${day}`, 'visibility: leads', 'source: portal', `link: ${url}`, '---', '',
     'Written by the portal every day. Change it there, not here.', '', '## The order of events', '', ...lines,
+    ...(decided.length ? ['## Decided together lately', ...decided.map(d => `- ${d.replace(/\s+/g, ' ')}`), ''] : []),
     '## The numbers', ...measures.filter(m => m.value != null).map(m => `- ${m.label}: ${withUnit(m.value!, m.unit)}`), '', ...known].join('\n')
 }

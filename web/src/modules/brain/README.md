@@ -12,6 +12,14 @@ The order of events towards the vision, and a loop that keeps it honest.
 - **Rules and proposals** (`brain_rules`, `brain_signals`): a rule that is true opens one proposal. Yes makes the task, crew,
   step or note; Undo takes it back. A no keeps it quiet for 14 days, then 28, and so on. Two weeks after a yes, the brain
   writes down whether the number moved.
+- **Sessions** (`/brain/session`; `brain_sessions`, `brain_views`, `brain_choices`): the team decides priorities together on
+  one screen. First the current step and the next (what's left, what's stuck, who has it), then everything without a place
+  yet: proposals, ideas, projects and tasks outside the order (`session.ts`, `opportunities`). `brain_choose` changes the
+  order and the board at once and keeps how it was, so `brain_unchoose` can put it back while nobody has worked on it.
+  Who decides when people don't agree is set per session and starts as it was last time. In a session the team may place
+  any circle's task; every choice is kept with who pressed it.
+- **First on the dashboard** (`brain_focus`, needs `private.schedule_step_states`): everyone's own tasks for the current
+  step, or for the next one when they have none, before the rest of the board.
 - **Notes** (`brain_notes`): "Tell it something" stores what was said; `ai.ts` sorts it into facts, decisions, lessons and
   proposals. If the AI is unavailable, the note stays and the daily run sorts it.
 - **Daily** (`/api/brain/sweep`): sorts what's left, looks around, proposes at most a few things, and writes a page in the
