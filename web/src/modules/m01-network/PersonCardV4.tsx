@@ -13,7 +13,7 @@ export type PersonV4 = {
 /** One person as a uniform v4 card (Matches, Discover): avatar, name, a line under it, match %, why, skills. */
 export function PersonCardV4({ p }: { p: PersonV4 }) {
   return (
-    <Link href={p.username ? `/u/${p.username}` : '/members'} className="mb4-card">
+    <Link prefetch={false} href={p.username ? `/u/${p.username}` : '/members'} className="mb4-card">
       <span className="mb4-card__head">
         {p.avatar
           ? <img loading="lazy" decoding="async" src={p.avatar} alt="" className="v4-avatar mb4-card__av" />

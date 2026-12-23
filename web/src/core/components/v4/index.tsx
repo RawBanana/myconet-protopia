@@ -131,7 +131,9 @@ export function ListRow({ title, meta, lead, trail, href, onClick }: {
       {trail && <span className="v4-row__trail">{trail}</span>}
     </>
   )
-  if (href) return <Link href={href} className="v4-row v4-row--click">{body}</Link>
+  // Not loaded ahead just for being on screen (a long list is a request per row, again after each change): pointing at it
+  // or touching it does that (core/components/LiveRefresh.tsx)
+  if (href) return <Link prefetch={false} href={href} className="v4-row v4-row--click">{body}</Link>
   if (onClick) return <button type="button" className="v4-row v4-row--click" onClick={onClick}>{body}</button>
   return <div className="v4-row">{body}</div>
 }

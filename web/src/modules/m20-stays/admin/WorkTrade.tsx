@@ -85,7 +85,7 @@ export function WorkTrade({ rows, others, canSet, canSetHours }: { rows: WorkTra
                 <tbody>
                   {list.map(r => (
                     <tr key={r.stayId}>
-                      <th scope="row"><Link href={`/admin/stays/${r.stayId}`}>{r.name}</Link> <small className="sh-none">{r.ref}</small></th>
+                      <th scope="row"><Link prefetch={false} href={`/admin/stays/${r.stayId}`}>{r.name}</Link> <small className="sh-none">{r.ref}</small></th>
                       <td className="num">{canSetHours
                         ? <input className="v4-input cb-hours" inputMode="numeric" defaultValue={r.hours ?? ''} aria-label={`Hours a week for ${r.name}`} disabled={busy}
                             onBlur={e => { if (e.target.value !== String(r.hours ?? '')) void saveHours(r.stayId, e.target.value, r.hours) }} />

@@ -59,7 +59,7 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   const isIdea = project.status === 'pending'
   const watchNames = watchers.map(s => s.first_name ?? s.username ?? 'Member')
   return (
-    <Link href={`/operations/${project.id}`} className="ops4-link"
+    <Link prefetch={false} href={`/operations/${project.id}`} className="ops4-link"
       onClick={e => { if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); onOpen() }}>
       <div className={`ops-card ops4-card${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} {...dragProps(project.id, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
         <b className="ops4-title">{project.title}</b>

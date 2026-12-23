@@ -14,6 +14,8 @@ import { createClient } from '@/core/lib/supabase/client'
  * Also gets a page ready while you're about to open it (pointing at its link, touching it), and the menu's pages one by
  * one after the first page has loaded.
  *
+ * Long lists' links say prefetch={false}: otherwise every row on screen is asked for again after each change.
+ *
  * Pages keep the rows they were given in state with useServerState (core/lib/use-server-state.ts), so they follow.
  */
 
@@ -50,7 +52,7 @@ export default function LiveRefresh() {
     const channel = supabase.channel('portal', { config: { private: true } })
       .on('broadcast', { event: 'changed' }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent(PORTAL_CHANGED, { detail: payload?.table }))
-        soon()
+        if (!OWN_READER.test(String(payload?.table))) soon()
       })
     let gone = false
     let wasLive = false
@@ -127,6 +129,9 @@ export default function LiveRefresh() {
 
   return null
 }
+
+/** Messages come often (sent, delivered, read…) and only the inbox shows them, which reads its own rows on PORTAL_CHANGED */
+const OWN_READER = /^(whatsapp|email|instagram)_/
 
 /** The live connection is up (module-wide: one shell, one connection) */
 let live = false

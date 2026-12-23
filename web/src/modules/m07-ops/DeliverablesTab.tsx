@@ -151,7 +151,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
                   {!d.needs_review && kept.has(d.id) && !decidedPills[d.id] && <span style={{ fontSize: 10, fontWeight: 700, color: '#15803d', marginRight: 6 }}>✓ Confirmed</span>}
                   <PriorityBadge priority={d.priority} />{d.priority && d.priority !== 'none' ? ' ' : ''}
                   {d.project_id || !onOpen
-                    ? <Link href={taskHref(d)} style={{ color: 'inherit', textDecoration: 'none' }}>{d.title}</Link>
+                    ? <Link prefetch={false} href={taskHref(d)} style={{ color: 'inherit', textDecoration: 'none' }}>{d.title}</Link>
                     : <button type="button" onClick={() => onOpen(d)} style={{ all: 'unset', cursor: 'pointer' }}>{d.title}</button>}
                   {edit && (
                     <button type="button" onClick={() => { setTelling(telling === d.id ? null : d.id); setTold('') }} title="Tell the assistant what to do with it"
