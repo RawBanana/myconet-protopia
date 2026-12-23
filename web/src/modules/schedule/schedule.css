@@ -82,3 +82,7 @@
 .sched-review { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .sched-review th, .sched-review td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--rv-line, #e5e7eb); }
 .sched-review tr.is-short td:nth-child(2) { color: var(--rv-bad, #b91c1c); }
+.sched-hours { margin: .5rem 0; }
+.sched-hours ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .3rem .75rem; }
+.sched-hours input { width: 4rem; }
+.sched-link { background: none; border: 0; padding: 0 .3rem; color: inherit; text-decoration: underline; cursor: pointer; font-size: .85rem; }

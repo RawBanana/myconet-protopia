@@ -216,6 +216,9 @@ export default function SchedulePage(props: {
         if (!data) return
         if (data.plan) setPlan(data.plan as WeekPlan)
         setSizes(s => { const n = { ...s }; if (size == null) delete n[c.duty_id]; else n[c.duty_id] = size; return n })
+      }} onHours={async (profileId, hours) => {
+        const data = await act('hours', { action: 'person_hours', profile_id: profileId, hours, week })
+        if (data?.plan) setPlan(data.plan as WeekPlan)
       }} />}
 
       {team && props.review && <LastWeek review={props.review} />}
@@ -231,6 +234,7 @@ export default function SchedulePage(props: {
 }
 
 /** Anyone: "I'll be away" (a holiday, Carnival). Off the schedule and not counted for meals those days */
+const HOURS_FROM: Record<string, string> = { person: 'set for them', stay: 'from the stay', type: 'from the type', none: 'not set' }
 const STEP_STATE: Record<string, string> = { now: 'now', next: 'next', running: 'going', later: 'later' }
 
 /**
@@ -238,7 +242,7 @@ const STEP_STATE: Record<string, string> = { now: 'now', next: 'next', running: 
  * big each crew is this week (0 to 3 for a push, e.g. the garden crew for one week), pointed at a step in the order of
  * events. The suggestion shares the hours left by where each step is (now counts most); one click takes it.
  */
-function PlanWeek({ plan, busy, onSize }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void }) {
+function PlanWeek({ plan, busy, onSize, onHours }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void; onHours: (profileId: string, hours: number | null) => void }) {
   const days = plan.days
   const moves = days.flatMap(d => [...d.arriving.map(n => `${n} arrives ${fmtDate(d.day, 'day')}`), ...d.leaving.map(n => `${n} leaves ${fmtDate(d.day, 'day')}`)])
   const planned = plan.crews.reduce((t, c) => t + (c.size ? crewHours(c, c.size) : 0), 0)
@@ -247,11 +251,26 @@ function PlanWeek({ plan, busy, onSize }: { plan: WeekPlan; busy: string; onSize
     <section className="sched-plan">
       <SectionHead title="Plan the week" />
       <p className="v4-hint">
-        Hours left after the meals and the cleaning: about <b>{plan.free_a_day}</b> a day, <b>{Math.round(free)}</b> this week
-        ({plan.hours_a_day} h a day for each person on the rota, {plan.light_hours_a_day} h on the light rota).
+        Hours left after the meals and the cleaning: about <b>{plan.free_a_day}</b> a day, <b>{Math.round(free)}</b> this week.
         {planned > 0 && <> Crews below take <b>{Math.round(planned)}</b> of them.</>}
         {plan.status === 'published' && ' This week is published: a new size shows as open seats to fill by name.'}
       </p>
+      {plan.people.length > 0 && (
+        <details className="sched-hours">
+          <summary>Hours a week from {plan.people.length} people on the rota ({Math.round(plan.people.reduce((t, p) => t + Number(p.hours), 0))} in all)</summary>
+          <p className="v4-hint">Each person’s own number, else their stay’s hours a week (not for the team), else their stay type’s (Stay types and the rota, below). A day gets a seventh.</p>
+          <ul>
+            {plan.people.map(p => (
+              <li key={p.profile_id}>
+                <span>{p.name}</span> <span className="sched-muted">{STAY_TYPE_LABEL[p.type] ?? p.type} · {HOURS_FROM[p.source]}</span>{' '}
+                <input type="number" min={0} max={60} step={0.5} defaultValue={Number(p.hours)} disabled={!!busy} aria-label={`${p.name}: hours a week`}
+                  onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== Number(p.hours)) onHours(p.profile_id, v) }} /> h
+                {p.source === 'person' && <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, null)}>as the stay</button>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="sched-scroll">
         <table className="sched-grid sched-plan-days">
           <thead><tr><th className="sched-duty" />{days.map((d, i) => <th key={d.day}>{DAY_SHORT[i]}<span>{fmtDate(d.day, 'day')}</span></th>)}</tr></thead>
@@ -406,7 +425,7 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
       <p className="v4-hint">What each kind of stay does on the rota. The <b>light rota</b> is used only after everyone else. Always: nobody does two meals in a day, or the same duty two days running; a seat nobody can take stays open. Regulars aren’t touched by these rules.</p>
       <div className="sched-scroll">
         <table className="sched-table">
-          <thead><tr><th>Type</th><th>On the rota</th><th>Light rota</th><th>Most slots a week</th><th>Meals</th><th>Crew</th></tr></thead>
+          <thead><tr><th>Type</th><th>On the rota</th><th>Light rota</th><th>Most slots a week</th><th>Hours a week</th><th>Meals</th><th>Crew</th></tr></thead>
           <tbody>
             {rules.map(r => (
               <tr key={r.stay_type}>
@@ -415,6 +434,8 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
                 <td><input type="checkbox" checked={r.light} title="Used only after everyone else" onChange={e => saveRule({ ...r, light: e.target.checked })} /></td>
                 <td><input type="number" min={0} max={50} placeholder="no limit" defaultValue={r.max_per_week ?? ''}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== r.max_per_week) saveRule({ ...r, max_per_week: v }) }} /></td>
+                <td><input type="number" min={0} max={60} step={0.5} placeholder="0" defaultValue={r.hours_per_week ?? ''} title="For the week plan; a stay's own hours a week win"
+                  onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (r.hours_per_week ?? null)) saveRule({ ...r, hours_per_week: v }) }} /></td>
                 {(['meal', 'crew'] as const).map(sec => (
                   <td key={sec}><input type="checkbox" checked={r.sections.includes(sec)}
                     onChange={e => saveRule({ ...r, sections: e.target.checked ? [...r.sections, sec] : r.sections.filter(x => x !== sec) })} /></td>

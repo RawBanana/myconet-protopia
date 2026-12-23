@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, asHours, savePersonHours, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -30,6 +30,7 @@ const fail = (e: unknown, status = 500) =>
  *   ongoing { profile_id, ongoing }  their stay has no fixed end (its check-out is the latest they'd leave)
  *   crew_week { week, duty_id, size, step_id, note }   a crew's size that week (0–6; null = its usual number) and the
  *                                  step in the order of events it works for; a draft week is filled again
+ *   person_hours { profile_id, hours, week }   someone's own hours a week for the plan (null: from the stay or type)
  * After type_rule and person the drafts ahead are filled again tonight (or with Fill again).
  */
 export async function GET(req: NextRequest) {
@@ -60,6 +61,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true }, { headers: noStore })
     }
     switch (b.action) {
+      case 'person_hours': {
+        if (typeof b.profile_id !== 'string' || !b.profile_id) return fail('Who?', 400)
+        await savePersonHours(who.db, b.profile_id, asHours(b.hours), who.id)
+        return NextResponse.json({ plan: isDay(b.week) ? await readWeekPlan(who.db, mondayOf(b.week)) : null }, { headers: noStore })
+      }
       case 'crew_week': {
         const c = cleanCrewWeek(b)
         if (typeof c === 'string') return fail(c, 400)

@@ -232,7 +232,9 @@ export type StayType = (typeof STAY_TYPES)[number]
 export const STAY_TYPE_LABEL: Record<StayType, string> = {
   team: 'Team', staff: 'Staff', volunteer: 'Volunteer', apprentice: 'Apprentice', digital_nomad: 'Digital nomad', guest: 'Guest', event: 'Event',
 }
-export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; light: boolean; note: string | null }
+export interface TypeRule { stay_type: StayType; in_rota: boolean; max_per_week: number | null; sections: Section[]; light: boolean; note: string | null
+  /** Hours a week this kind of stay gives (the week plan's hours; a person's own or their stay's number wins) */
+  hours_per_week?: number | null }
 /** Someone on site on a day: their type and where it comes from, the rule that applies, and their own settings */
 export interface PersonOn {
   profile_id: string; name: string; until: string | null
@@ -286,7 +288,7 @@ export function cleanTypeRule(b: Record<string, unknown>): TypeRule | string {
   const t = asType(b.stay_type)
   if (!t) return 'Which stay type?'
   const sections = Array.isArray(b.sections) ? b.sections.filter((s): s is Section => s === 'meal' || s === 'crew' || s === 'role') : ['meal', 'crew'] as Section[]
-  return { stay_type: t, in_rota: !!b.in_rota, max_per_week: asMax(b.max_per_week), sections, light: !!b.light, note: String(b.note ?? '').trim().slice(0, 300) || null }
+  return { stay_type: t, in_rota: !!b.in_rota, max_per_week: asMax(b.max_per_week), sections, light: !!b.light, note: String(b.note ?? '').trim().slice(0, 300) || null, hours_per_week: asHours(b.hours_per_week) }
 }
 
 const avoidList = (v: unknown): string[] | null => {
@@ -360,9 +362,10 @@ export interface PlanCrew {
   duty_id: string; name: string; size: number | null; per_day: number; hours: number; days: number[]; note: string | null
   step_id: string | null; step: string | null; state: string | null; initiative_id: string | null; project: string | null; suggested: number
 }
+export interface PlanPerson { profile_id: string; name: string; type: StayType; hours: number; source: 'person' | 'stay' | 'type' | 'none' }
 export interface PlanStep { id: string; title: string; state: string; initiative_id: string | null }
 export interface WeekPlan {
-  week: string; status: string | null; hours_a_day: number; light_hours_a_day: number
+  week: string; status: string | null; people: PlanPerson[]
   days: PlanDay[]; free_a_day: number; crews: PlanCrew[]; steps: PlanStep[]
 }
 export interface ReviewRow { duty_id: string; name: string; section: string; seats: number; filled: number; hours: number; step: string | null; project: string | null; tasks_done: number | null }
@@ -408,3 +411,16 @@ export async function readCrewSizes(db: SupabaseClient, monday: string): Promise
 
 /** Seats a duty has in a week: the week's crew size, else its usual number a day */
 export const seatsOf = (d: Pick<Duty, 'id' | 'per_day'>, sizes: Record<string, number>) => sizes[d.id] ?? d.per_day
+
+/** Hours a week, 0 to 60 (null: not set) */
+export function asHours(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null
+  const n = Math.round(Number(v) * 10) / 10
+  return Number.isFinite(n) && n >= 0 && n <= 60 ? n : null
+}
+
+/** One person's own hours a week for the plan (null: from their stay, else their type) */
+export async function savePersonHours(db: SupabaseClient, profileId: string, hours: number | null, by: string): Promise<void> {
+  const { error } = await db.from('schedule_people').upsert({ profile_id: profileId, hours_per_week: hours, updated_at: new Date().toISOString(), updated_by: by }, { onConflict: 'profile_id' })
+  if (error) throw new Error(storeError(error))
+}

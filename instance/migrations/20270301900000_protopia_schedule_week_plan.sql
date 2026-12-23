@@ -6,13 +6,17 @@
 --
 --   schedule_duties.hours          hours one seat takes on a day it runs (meals 2.5, the cleaning crew 1, roles 0.5,
 --                                  crews people are put on by name 3), so hands become hours
---   schedule_settings.hours_a_day  hours a day someone on the rota gives (light rota: light_hours_a_day)
+--   hours a week someone gives     their own number (schedule_people.hours_per_week), else their stay's hours a week
+--                                  (stays.hours_per_week, from the booking; not for team and staff), else their stay type's
+--                                  (schedule_type_rules.hours_per_week: volunteer 20 and apprentice 25 from the stay
+--                                  rules and Key Facts, nomad 5 from the 10% offer, team 5 as two duties a week; guests,
+--                                  events and staff 0). A day gets a seventh of it
 --   schedule_crew_weeks            a crew's size for one week (0 = not this week), and what that time is for: a step
 --                                  in the order of events (brain_steps) or a project (initiatives). Crews people are
 --                                  put on by name stay that way (auto_fill false): a size gives them open seats
 --   public.schedule_week_plan      for a week: who's here each day, who arrives and leaves, hands, hours left after the
---                                  meals and the cleaning, each crew's size, and a suggested size from the hours left,
---                                  weighted by where its step is in the order of events (now 3, next 2, others 1)
+--                                  meals and the cleaning, each crew's size, and a suggested size: the hours left are
+--                                  handed out a seat at a time by where each crew's step is (now 3, next 2, others 1)
 --   public.schedule_crew_set       the team sets a crew's size for a week (a draft week is filled again; a published
 --                                  week only shows the open seats)
 --   public.schedule_week_review    afterwards: hours each crew got, and tasks done on its project that week
@@ -35,8 +39,32 @@ as $$
 $$;
 revoke all on function private.schedule_duty_hours(uuid) from public, anon, authenticated;
 
-alter table public.schedule_settings add column if not exists hours_a_day numeric(4,2) not null default 5 check (hours_a_day between 0 and 16);
-alter table public.schedule_settings add column if not exists light_hours_a_day numeric(4,2) not null default 1 check (light_hours_a_day between 0 and 16);
+-- A first version (23 Dec) counted hours a day in the settings: hours now come from the people
+alter table public.schedule_settings drop column if exists hours_a_day, drop column if exists light_hours_a_day;
+
+-- Hours a week each kind of stay gives, and a person's own number over it
+alter table public.schedule_type_rules add column if not exists hours_per_week numeric(4,1) check (hours_per_week between 0 and 60);
+alter table public.schedule_people add column if not exists hours_per_week numeric(4,1) check (hours_per_week between 0 and 60);
+update public.schedule_type_rules r set hours_per_week = v.h
+  from (values ('volunteer', 20), ('apprentice', 25), ('digital_nomad', 5), ('team', 5), ('guest', 0), ('event', 0), ('staff', 0)) v(t, h)
+ where r.stay_type = v.t and r.hours_per_week is null;
+
+create or replace function private.schedule_week_hours(p_profile uuid, p_day date)
+ returns table (hours numeric, source text) language sql stable security definer set search_path to ''
+as $$
+  select coalesce(own.h, stay.h, rule.h, 0),
+         case when own.h is not null then 'person' when stay.h is not null then 'stay' when rule.h is not null then 'type' else 'none' end
+    from (select (select sp.hours_per_week from public.schedule_people sp where sp.profile_id = p_profile) as h) own,
+         (select (select nullif(s.hours_per_week, 0)::numeric from public.stays s join public.stay_people p on p.stay_id = s.id
+                   where p.profile_id = p_profile
+                     -- the team's and staff's stay hours are their own work, not the rota's
+                     and private.schedule_type_of(p_profile, p_day) not in ('team', 'staff')
+                     and s.stage in ('confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site')
+                     and s.check_in <= p_day and s.check_out > p_day
+                   order by s.check_out desc limit 1) as h) stay,
+         (select (select r.hours_per_week from public.schedule_type_rules r where r.stay_type = private.schedule_type_of(p_profile, p_day)) as h) rule
+$$;
+revoke all on function private.schedule_week_hours(uuid, date) from public, anon, authenticated;
 
 create table if not exists public.schedule_crew_weeks (
   week_start     date not null check (extract(isodow from week_start) = 1),
@@ -112,7 +140,6 @@ create or replace function private.schedule_week_plan(p_week date)
  returns jsonb language plpgsql stable security definer set search_path to ''
 as $$
 declare
-  v_set public.schedule_settings;
   v_days jsonb := '[]'::jsonb;
   v_day date;
   v_dow int;
@@ -121,19 +148,18 @@ declare
   v_arr jsonb; v_left jsonb;
   v_crews jsonb;
 begin
-  select * into v_set from public.schedule_settings limit 1;
   for v_day in select g::date from generate_series(p_week, p_week + 6, interval '1 day') g loop
     v_dow := extract(isodow from v_day)::int;
     with h as (
       select x.profile_id, x.name,
              coalesce(sp.in_rota, tr.in_rota, true) and not private.schedule_is_off(v_day, x.profile_id, x.name) as rota,
-             private.schedule_light(x.profile_id, v_day) as light
+             (select wh.hours from private.schedule_week_hours(x.profile_id, v_day) wh) as week_hours
         from private.schedule_here(v_day) x
         left join public.schedule_people sp on sp.profile_id = x.profile_id
         left join public.schedule_type_rules tr on tr.stay_type = private.schedule_type_of(x.profile_id, v_day)
     )
     select count(distinct lower(name)), count(distinct lower(name)) filter (where rota),
-           coalesce(sum(case when rota then case when light then v_set.light_hours_a_day else v_set.hours_a_day end end), 0),
+           round(coalesce(sum(case when rota then week_hours / 7 end), 0), 1),
            coalesce(array_agg(distinct lower(name)) filter (where rota), '{}')
       into v_here, v_hands, v_hours, v_rota from h;
     -- the meals and the cleaning: every seat of a duty the rota fills, less seats held by someone outside those hands
@@ -154,7 +180,8 @@ begin
   end loop;
 
   -- Crews people are put on by name, with this week's size and a suggestion. The hours left on an average day are
-  -- shared out by weight (the step that is now 3, next 2, any other 1), at most 3 a crew, rounded down
+  -- handed out a seat at a time, each to the crew whose step weighs most for the seats it has (the step that is now 3,
+  -- next 2, any other 1; a crew's 2nd seat counts half, its 3rd a third), at most 3 a crew, while the hours last
   with st as (select * from private.schedule_step_states()),
   crews as (
     select d.id, d.name, d.per_day, private.schedule_duty_hours(d.id) as hours, d.days, c.size, c.note,
@@ -169,19 +196,34 @@ begin
            case st.state when 'now' then 3 when 'next' then 2 else 1 end as weight,
            (select i.title from public.initiatives i where i.id = cr.initiative_id) as project
       from crews cr left join st on st.step_id = cr.step_id
+  ),
+  seat as (
+    select w.id, sum(w.hours) over (order by w.weight::numeric / k desc, k, w.name rows unbounded preceding) as used
+      from w cross join generate_series(1, 3) k
+  ),
+  sug as (
+    select w.id, (select count(*) from seat where seat.id = w.id and seat.used <= v_free_sum / greatest(v_free_days, 1))::int as n from w
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'duty_id', w.id, 'name', w.name, 'size', w.size, 'per_day', w.per_day, 'hours', w.hours, 'days', w.days, 'note', w.note,
            'step_id', w.step_id, 'step', w.step_title, 'state', w.state, 'initiative_id', w.initiative_id, 'project', w.project,
-           'suggested', least(3, greatest(0, floor((v_free_sum / greatest(v_free_days, 1)) * w.weight
-                                                  / greatest((select sum(weight) from w), 1) / greatest(w.hours, 0.5))))::int
+           'suggested', (select sug.n from sug where sug.id = w.id)
          ) order by w.weight desc, w.name), '[]')
     into v_crews from w;
 
   return jsonb_build_object(
     'week', p_week,
     'status', (select status from public.schedule_weeks where week_start = p_week),
-    'hours_a_day', v_set.hours_a_day, 'light_hours_a_day', v_set.light_hours_a_day,
+    -- who gives how many hours a week, and where that number comes from (on the week's first day they're here)
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('profile_id', q.profile_id, 'name', q.name, 'type', q.t, 'hours', q.hours, 'source', q.source) order by q.hours desc, q.name), '[]')
+                 from (select distinct on (lower(x.name)) x.profile_id, x.name, private.schedule_type_of(x.profile_id, g::date) as t, wh.hours, wh.source
+                         from generate_series(p_week, p_week + 6, interval '1 day') g
+                         cross join lateral private.schedule_here(g::date) x
+                         cross join lateral private.schedule_week_hours(x.profile_id, g::date) wh
+                        where x.profile_id is not null
+                          and coalesce((select sp.in_rota from public.schedule_people sp where sp.profile_id = x.profile_id),
+                                       (select r.in_rota from public.schedule_type_rules r where r.stay_type = private.schedule_type_of(x.profile_id, g::date)), true)
+                        order by lower(x.name), g) q),
     'days', v_days,
     'free_a_day', round(v_free_sum / greatest(v_free_days, 1), 1),
     'crews', v_crews,
