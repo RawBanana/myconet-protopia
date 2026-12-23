@@ -91,9 +91,9 @@ const read = (a: InviteAction, sequence = 0) => {
   return { ics, cal, events: cal.getAllSubcomponents('vevent').map(c => new ICAL.Event(c)) }
 }
 test('the file of one event: one attendee, the community’s clock, escaped words', () => {
-  const [a] = planInvites(st({ events: [{ ...movie, title: 'Films; snacks, 🍿', description: 'Line one\nLine two' }] }), TZ)
+  const [a] = planInvites(st({ events: [{ ...movie, title: 'Films; snacks, \u{1F37F}', description: 'Line one\nLine two' }] }), TZ)
   const { ics, events } = read(a)
-  assert.equal(events[0].summary, 'Films; snacks, 🍿')
+  assert.equal(events[0].summary, 'Films; snacks, \u{1F37F}')
   assert.match(ics, /DTSTART;TZID=America\/Costa_Rica:20261224T190000/)
   assert.equal(events[0].startDate.toJSDate().toISOString(), '2026-12-25T01:00:00.000Z')
   assert.equal(ics.match(/ATTENDEE/g)?.length, 1)
