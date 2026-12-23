@@ -11,8 +11,8 @@ import { createClient } from '@/core/lib/supabase/client'
  *     come back to it
  *   - you save something yourself: any write from this browser, at once
  *   - you go to another page while the live connection is down: shown at once, then checked
- * Also gets a page ready while you're about to open it (pointing at its link, touching it), and the menu's pages one by
- * one after the first page has loaded.
+ * Also gets a page ready while you're about to open it (pointing at its link, touching it). Not the whole menu: that was
+ * some 15 pages of 10 to 20 database reads each on every load, too much for the database (23 Dec 2026).
  *
  * Long lists' links say prefetch={false}: otherwise every row on screen is asked for again after each change.
  *
@@ -23,7 +23,7 @@ import { createClient } from '@/core/lib/supabase/client'
 export const PORTAL_CHANGED = 'portal:changed'
 
 const SETTLE_MS = 400
-const AT_MOST_EVERY_MS = 3000
+const AT_MOST_EVERY_MS = 15000
 
 /** Opening these does something (a stay's private page makes a link) or isn't a page of the portal's shell */
 const NOT_AHEAD = /^\/(api|auth|stay|book|join|onboarding|account|admin\/stays\/new)(\/|$|\?)/
@@ -107,21 +107,7 @@ export default function LiveRefresh() {
     const kinds = ['pointerover', 'touchstart', 'focusin'] as const
     for (const k of kinds) document.addEventListener(k, ahead, { passive: true })
 
-    // The menu's pages, one at a time, once this page is done
-    let stop = false
-    const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
-    const start = setTimeout(async () => {
-      if (saving) return
-      const pages = [...new Set([...document.querySelectorAll<HTMLAnchorElement>('#app-menu a[href]')].map(pageOf).filter((x): x is string => !!x))]
-      for (const href of pages) {
-        if (stop || document.visibilityState !== 'visible') return
-        router.prefetch(href, { kind: 'full' } as Parameters<typeof router.prefetch>[1])
-        await new Promise(r => setTimeout(r, 300))
-      }
-    }, 1500)
     return () => {
-      stop = true
-      clearTimeout(start)
       if (timer) clearTimeout(timer)
       for (const k of kinds) document.removeEventListener(k, ahead)
     }
@@ -155,4 +141,4 @@ function isWrite(input: RequestInfo | URL, init?: RequestInit): boolean {
   return url.pathname.startsWith('/rest/v1/') && !READS.test(url.pathname)
 }
 /** Database functions the browser calls only to read, and the chat's, which keeps itself live (modules/chat/live.ts) */
-const READS = /\/rpc\/(profile_details|profile_sections|pill_counts|public_circle_directory|tier_counts|my_tier|chat_[a-z_]+|people_on_site|stayed_months|open_proposal_voter_roles)$/
+const READS = /\/rpc\/(profile_details|profile_sections|pill_counts|public_circle_directory|tier_counts|my_tier|chat_[a-z_]+|people_on_site|stayed_months|stay_volunteers|open_proposal_voter_roles)$/

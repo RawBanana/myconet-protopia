@@ -34,7 +34,7 @@ import SourceIcon, { SOURCE_COLOR, SOURCE_SHORT, SOURCE_TIP_CSS, type Source } f
  * /api/admin/inbox for anything new every few seconds.
  */
 
-const EVERY_MS = 5000
+const EVERY_MS = 20_000
 
 const isIncoming = (m: WhatsAppMessage) => /^(in|inbound|incoming|received)$/i.test(m.direction)
 const when = (m: WhatsAppMessage) => m.provider_timestamp ?? m.created_at
@@ -276,7 +276,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const hadContacts = initialContacts !== undefined
   useEffect(() => { if (whatsapp && !hadContacts) void Promise.resolve().then(loadContacts) }, [loadContacts, whatsapp, hadContacts])
 
-  // Ask every few seconds while the tab is visible; check at once when it comes back
+  // Ask every 20 seconds while the tab is visible; check at once when it comes back
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null
     const start = () => { if (!timer) { timer = setInterval(check, EVERY_MS); setLive(true) } }
@@ -285,7 +285,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     // Straight away too: the page may be the copy this browser kept from an earlier visit
     onVisible()
     document.addEventListener('visibilitychange', onVisible)
-    // At once when the database says something changed; asking every few seconds stays for when that connection is down
+    // At once when the database says something changed; asking every 20 seconds stays for when that connection is down
     window.addEventListener(PORTAL_CHANGED, onVisible)
     return () => { stop(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(PORTAL_CHANGED, onVisible) }
   }, [check])
