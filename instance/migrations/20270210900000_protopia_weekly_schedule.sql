@@ -281,7 +281,7 @@ end $$;
 -- Duties someone gets only when nobody else can (also in 20270210900200, which documents it)
 alter table public.schedule_people add column if not exists avoid_duties text[];
 
--- How many seats a duty has on a day: the size set for that week (public.schedule_crew_weeks, 20270227900000), else
+-- How many seats a duty has on a day: the size set for that week (public.schedule_crew_weeks, 20270228900000), else
 -- the duty's own number a day. Read through EXECUTE so this file runs before that table exists.
 create or replace function private.schedule_seats(p_duty uuid, p_day date)
  returns int language plpgsql stable security definer set search_path to ''
