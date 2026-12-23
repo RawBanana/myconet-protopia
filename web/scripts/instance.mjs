@@ -43,7 +43,7 @@ export function loadInstance() {
   if (cfg.cloudflare?.placement && !/^(aws|gcp|azure):[a-z0-9-]+$/.test(cfg.cloudflare.placement)) problems.push('cloudflare.placement: "<aws|gcp|azure>:<region>", the database\'s region (e.g. "aws:us-west-2")')
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.supabase?.url ?? '')) problems.push('supabase.url: https://<ref>.supabase.co')
   if (!cfg.supabase?.anonKey) problems.push('supabase.anonKey is required')
-  const known = ['meetings', 'points', 'whatsapp', 'laundry', 'schedule', 'playbook', 'chat']
+  const known = ['meetings', 'points', 'whatsapp', 'laundry', 'schedule', 'playbook', 'chat', 'shopping']
   for (const m of cfg.modules ?? []) if (!known.includes(m)) problems.push(`modules: unknown module "${m}" (known: ${known.join(', ')})`)
   if (cfg.timeZone) {
     try { new Intl.DateTimeFormat('en-US', { timeZone: cfg.timeZone }) } catch { problems.push(`timeZone: "${cfg.timeZone}" isn't a time zone (e.g. "America/Costa_Rica")`) }

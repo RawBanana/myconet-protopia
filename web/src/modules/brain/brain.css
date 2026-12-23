@@ -1,6 +1,7 @@
 /* The living brain (/brain). Tokens: DESIGN-SYSTEM.md › v4 */
 .brn section { margin-bottom: 26px; }
 .brn p { margin: 0; line-height: 1.5; }
+.brn .v4-ph p { margin-top: 8px; }
 .brn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .brn-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .brn-error { color: var(--red-ink, #ae3a35); font-size: 13.5px; }
@@ -93,3 +94,63 @@
 .brn-step__card details summary { cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 4px 0; }
 .brn-step__card details[open] { display: grid; gap: 12px; }
 .brn-dates > * { align-items: flex-start; }
+
+/* ── A session (/brain/session): one screen for the room ─────────────────────── */
+.brs h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.brs .brn-head h2 { font-size: 18px; }
+.brs-start, .brs-card, .brs-step { display: grid; gap: 16px; padding: 22px; justify-items: start; }
+.brs-start > *, .brs-card > *, .brs-step > * { min-width: 0; }
+.brs-card > .brn-part, .brs-step > .brn-part, .brs-how { width: 100%; }
+.brs-people { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.brs-people select { width: auto; max-width: 200px; }
+.brs-person { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--rule-soft, rgba(17,19,23,.14)); border-radius: 20px; background: var(--bg-2, #f6f7fa); font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+.brs-calls { display: flex; flex-wrap: wrap; gap: 12px; }
+.brs-calls label, .brs-field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-3, #6b7180); }
+.brs-calls select, .brs-field select { width: auto; min-width: 200px; max-width: 100%; font-weight: 400; }
+.brs-room { margin: 0 0 16px; font-size: 14px; }
+.brs-room summary { cursor: pointer; padding: 6px 0; color: var(--ink-2); }
+.brs-room[open] { display: grid; gap: 12px; }
+.brs section { margin-top: 18px; }
+.brs section.brs-start { margin-top: 0; }
+.brs-front { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 900px) { .brs-front { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.brs-step--now h2 { font-size: 28px; }
+.brs-stuck { list-style: none; margin: 0; padding: 0; display: grid; font-size: 14px; }
+.brs-stuck li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
+.brs-stuck li > span { flex: 1 1 200px; min-width: 0; }
+.brs-stuck a { color: inherit; }
+.brs-stuck small { display: block; font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.brs-stuck select { flex: 0 1 160px; width: 160px; }
+.brs-end { margin-top: 18px; }
+
+.brs-cols { display: grid; gap: 20px; }
+@media (min-width: 980px) { .brs-cols { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } }
+.brs-card h2 { font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+.brs-card h2.is-long { font-size: 19px; line-height: 1.4; font-weight: 500; text-wrap: wrap; }
+.brs-card > p { max-width: 65ch; font-size: 15px; color: var(--ink-2); }
+.brs-views { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.brs-views li { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; line-height: 1.45; overflow-wrap: anywhere; }
+.brs-say { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.brs-say select { flex: 0 1 150px; width: 150px; }
+.brs-say input { flex: 1 1 220px; width: auto; min-width: 0; }
+.brs-how { display: grid; gap: 10px; justify-items: start; }
+.brs-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.brs-check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink, #111317); }
+.brs-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; width: 100%; }
+.brs-choice { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--rule-soft, rgba(17,19,23,.18)); border-radius: 16px; background: var(--surface, #fff); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.brs-choice b { font-size: 17px; font-weight: 600; }
+.brs-choice small { font-size: 12.5px; line-height: 1.35; }
+.brs-choice:hover:not(:disabled) { background: var(--bg-2, #f6f7fa); }
+.brs-choice:disabled { opacity: .45; cursor: default; }
+.brs-steer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.brs-list { font-size: 13.5px; }
+.brs-list summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.brs-list summary small { font-weight: 400; color: var(--ink-3, #6b7180); }
+.brs-list button { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; align-items: center; cursor: pointer; }
+.brs-list button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brs-list button small { flex: none; color: var(--ink-3, #6b7180); }
+.brs-list button:hover { background: var(--bg-2, #f6f7fa); }
+.brs-list button[aria-current] { background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--rule-soft, rgba(17,19,23,.14)); font-weight: 600; }
+.brs-decided { padding: 6px 16px; font-size: 14.5px; }
+.brs-decided .brn-line:first-child { border-top: 0; }
+.brn-more .brs-decided { font-size: 13.5px; margin-top: 8px; }

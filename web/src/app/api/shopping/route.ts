@@ -1,0 +1,30 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createClient } from '@/core/lib/supabase/server'
+import { moduleOn } from '@/core/lib/modules'
+
+const noStore = { 'Cache-Control': 'no-store' }
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: noStore })
+/** Raised by the database in words for people; anything else is a value it didn't accept */
+const WORDS = new Set(['P0001', '42501'])
+
+/**
+ * POST /api/shopping { action, … } with the caller's own session: public.supply_act() checks who may and does it.
+ * { action: 'send', id } sends a date's list to its buyer on WhatsApp now.
+ */
+export async function POST(req: NextRequest) {
+  if (!moduleOn('shopping')) return fail('Not found', 404)
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return fail('Sign in first.', 401)
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null
+  if (!body || typeof body.action !== 'string') return fail('Unknown action.', 400)
+  const db = supabase as unknown as SupabaseClient
+  const { data, error } = body.action === 'send' ? await db.rpc('supply_send_list', { p_trip: body.id }) : await db.rpc('supply_act', { b: body })
+  if (error) {
+    if (!WORDS.has(error.code)) console.error('shopping', body.action, error.code, error.message)
+    const known = error.code === '23505' ? 'That number is already someone else’s.' : 'Something in there isn’t right. Check it and try again.'
+    return fail(WORDS.has(error.code) ? error.message : known, error.code === '42501' ? 403 : 400)
+  }
+  return NextResponse.json(data ?? { ok: true }, { headers: noStore })
+}

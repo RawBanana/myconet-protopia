@@ -8,6 +8,9 @@ import { EVENT_KINDS, isEventKind } from '@/modules/m14-events/lib/permissions'
 import { EVENT_SELECT, FEED_SELECT, RSVP_SELECT, toEvent, toRsvp } from '@/modules/m14-events/lib/queries'
 import { syncCalendarFeeds } from '@/modules/m14-events/lib/feed-sync'
 import { BOARD_TASK_SELECT, toBoardTask } from '@/modules/m14-events/lib/board-tasks'
+import { moduleOn } from '@/core/lib/modules'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DeliveryDate } from '@/modules/m14-events/lib/deliveries'
 import type { EventDraft } from '@/modules/m14-events/EventFormModal'
 import type { CalendarFeed, EventsView, LinkOption } from '@/modules/m14-events/types'
 
@@ -25,7 +28,7 @@ export default async function EventsPage({ searchParams }: {
   // RLS limits logged-out visitors and explorers to public events
   const since = new Date(Date.now() - 365 * 86400000).toISOString()
   // Together, not one after the other: each was its own trip to the database
-  const [profileRes, { data: eventRows }, { data: taskRows }, { data: canPhoto }] = await Promise.all([
+  const [profileRes, { data: eventRows }, { data: taskRows }, { data: canPhoto }, { data: deliveryRows }] = await Promise.all([
     user ? supabase.from('user_profiles').select('role, lead_circles, first_name, username').eq('id', user.id).maybeSingle() : { data: null },
     supabase.from('events').select(EVENT_SELECT).gte('starts_at', since).order('starts_at', { ascending: true }),
     // The Tasks layer: dated tasks from the task board (shown here, kept on the board)
@@ -33,6 +36,8 @@ export default async function EventsPage({ searchParams }: {
       .not('due_date', 'is', null).gte('due_date', since.slice(0, 10)).order('due_date', { ascending: true }),
     // Admins and the circle that hosts the calendar can add events from a photo of the board
     user ? supabase.rpc('can_add_events_from_photo') : { data: false },
+    // Deliveries and shopping runs (modules/shopping), shown here and changed there
+    user && moduleOn('shopping') ? (supabase as unknown as SupabaseClient).rpc('supply_calendar', { p_from: since.slice(0, 10), p_to: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) }) : { data: null },
   ])
   const profile = profileRes.data
   const role = profile?.role ?? 'explorer'
@@ -80,6 +85,7 @@ export default async function EventsPage({ searchParams }: {
     <EventsClient
       initialEvents={events}
       boardTasks={boardTasks}
+      deliveries={(deliveryRows ?? []) as DeliveryDate[]}
       initialRsvps={rsvps}
       userId={user?.id ?? null}
       me={me}

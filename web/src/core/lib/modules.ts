@@ -11,8 +11,9 @@
  *   (`schedule_duties`, `schedule_slots`; instance/migrations/20270210900000_protopia_weekly_schedule.sql).
  * - playbook: the Playbook (/playbook), how the place works for visitors, residents and the team (`playbook_pages`).
  * - chat: the community chat (/chat): topics, live messages, notifications (`chat_topics`, `chat_messages`).
+ * - shopping: the Shopping tab (/shopping): the shared list, delivery days, and what everything costs (`supply_items`…).
  */
-export type OptionalModule = 'meetings' | 'points' | 'whatsapp' | 'laundry' | 'schedule' | 'playbook' | 'chat'
+export type OptionalModule = 'meetings' | 'points' | 'whatsapp' | 'laundry' | 'schedule' | 'playbook' | 'chat' | 'shopping'
 
 const ON = new Set((process.env.NEXT_PUBLIC_MODULES ?? '').split(',').map(s => s.trim()).filter(Boolean))
 

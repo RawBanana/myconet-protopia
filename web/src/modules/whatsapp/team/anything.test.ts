@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { anythingFrom, anythingQuick, anythingUser, readAnything } from './anything.ts'
+import { ANYTHING_SCHEMA, anythingFrom, anythingQuick, anythingUser, readAnything, systemFor } from './anything.ts'
 
 const ctx = anythingFrom({
   anything: true, person: 'Dana',
@@ -41,4 +41,40 @@ test('undo, yes, laundry, thanks and questions', () => {
   assert.equal(read({ say: 'Ben has it.' }).say, 'Ben has it.')
   assert.equal(anythingQuick('End test please')?.items[0].kind, 'passed_on')
   assert.equal(anythingQuick('the end test'), null)
+})
+
+const shop = anythingFrom({
+  anything: true, shopping_only: true, person: 'Pepe', language: 'es',
+  shopping: [{ id: 's1', text: 'Tomatoes (3 kg)' }, { id: 's2', text: 'Dish soap' }, { id: 's3', text: 'Rice (10 kg)' }], last: [{ id: 'c1', text: 'comprado: Tomatoes' }],
+})!
+const buy = (parts: object[], more: object = {}) => readAnything(shop, { for_guest_services: false, small_talk: false, parts: parts.map(p => part({ items: [], quantity: '', price: null, currency: '', whole_receipt: false, urgent: false, ...p })), undo: [], confirm: [], say: null, ...more }, 'the whole message', '2026-12-23').items
+
+test('bought: one thing, several for one price, and something that wasn’t on the list', () => {
+  assert.deepEqual(buy([
+    { kind: 'shop_bought', items: ['S1'], price: 4500, text: 'tomatoes' }, { kind: 'shop_bought', items: ['S2', 'S3'], price: 12500.004, currency: 'CRC', text: 'soap and rice' },
+    { kind: 'shop_bought', title: 'Charcoal', quantity: '2 bags', price: 9, currency: 'USD', text: 'charcoal' },
+  ]), [
+    { kind: 'shop_bought', item_ids: ['s1'], title: '', quantity: '', price: 4500, currency: '', receipt: false, text: 'tomatoes' },
+    { kind: 'shop_bought', item_ids: ['s2', 's3'], title: '', quantity: '', price: 12500, currency: 'CRC', receipt: false, text: 'soap and rice' },
+    { kind: 'shop_bought', item_ids: [], title: 'Charcoal', quantity: '2 bags', price: 9, currency: 'USD', receipt: false, text: 'charcoal' },
+  ])
+})
+test('a total on its own, and what wasn’t there', () => {
+  const r = buy([{ kind: 'shop_bought', price: 84500, whole_receipt: true, text: 'total' }, { kind: 'shop_missing', items: ['S3'], text: 'no rice' }])
+  assert.deepEqual(r.map(i => i.kind), ['shop_bought', 'shop_missing'])
+})
+test('a wrong or repeated key never puts a price on the wrong thing', () => {
+  assert.deepEqual(buy([{ kind: 'shop_bought', items: ['S1', 'S9'], price: 100, text: 'a' }, { kind: 'shop_missing', items: [], text: 'b' }, { kind: 'shop_bought', text: 'c' }]).map(i => i.kind), ['unsorted', 'unsorted', 'unsorted'])
+  assert.deepEqual(buy([{ kind: 'shop_bought', items: ['S1'], price: 100, text: 'a' }, { kind: 'shop_bought', items: ['S1'], price: 200, text: 'b' }]).map(i => i.kind), ['shop_bought', 'unsorted'])
+})
+test('someone who only shops: other parts are kept to read, in their own prompt', () => {
+  assert.deepEqual(buy([{ kind: 'task', title: 'Pay me', text: 'Pay me' }]), [{ kind: 'unsorted', text: 'Pay me' }])
+  assert.deepEqual(buy([], { undo: ['U1'] }), [{ kind: 'undo', capture_id: 'c1' }])
+  assert.match(systemFor(shop), /Spanish/)
+  assert.doesNotMatch(systemFor(shop), /brain/)
+  assert.match(systemFor(ctx), /shop_bought/)
+  assert.match(anythingUser(shop, 'compré 1', '2026-12-23'), /S2\. Dish soap/)
+})
+test('few enough fields that can be null for the API (16)', () => {
+  assert.ok(JSON.stringify(ANYTHING_SCHEMA).split('"anyOf"').length - 1 <= 16)
 })

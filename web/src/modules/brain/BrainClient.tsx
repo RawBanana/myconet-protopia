@@ -6,12 +6,14 @@ import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Result, Tag } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
-import { fmtDate } from '@/core/lib/format'
+import { fmtDate, plural } from '@/core/lib/format'
 import {
   change, KIND_LABEL, KINDS_LABEL, reach, SORTED_KINDS, STATE_LABEL, withUnit,
   type Check, type Measure, type Note, type PathCheck, type PathStep, type StepState, type StepWork, type Rule, type Signal, type SortedKind,
 } from './lib'
 import StepModal from './StepModal'
+import { Decided } from './SessionClient'
+import type { Chosen, Session } from './session'
 import './brain.css'
 
 const db = () => createClient() as unknown as SupabaseClient
@@ -29,9 +31,9 @@ const MADE: Record<string, { href: string; label: string }> = {
 const YES: Record<string, string> = { task: 'Yes, add the task', duty: 'Yes, add the crew', step: 'Yes, add the step', note: 'Yes, keep it', link: 'We’re on it' }
 
 /** Rows come from the server and follow it live (LiveRefresh), so nothing here copies them into state */
-export default function BrainClient({ admin, people, projects, steps, work, dates, measures, signals, answered, notes, rules }: {
+export default function BrainClient({ admin, people, projects, steps, work, dates, measures, signals, answered, notes, rules, sessions, chosen }: {
   admin: boolean; people: Named[]; projects: { id: string; title: string }[]; steps: PathStep[]; work: Record<string, StepWork>; dates: Dated[]; measures: Measure[]
-  signals: Signal[]; answered: Signal[]; notes: Note[]; rules: Rule[]
+  signals: Signal[]; answered: Signal[]; notes: Note[]; rules: Rule[]; sessions: Session[]; chosen: Chosen[]
 }) {
   const router = useRouter()
   const [edit, setEdit] = useState<PathStep | 'new' | null>(null)
@@ -60,7 +62,7 @@ export default function BrainClient({ admin, people, projects, steps, work, date
     <div className="v4-page brn">
       <PageHeader title="Living brain"
         subtitle="What we do now, what comes next, and what each step makes possible. Only the team sees this page."
-        actions={<Button variant="secondary" disabled={busy === 'think'} onClick={() => void run('think', () => db().rpc('brain_think_now'))}>{busy === 'think' ? 'Looking…' : 'Look again now'}</Button>} />
+        actions={<><Button href="/brain/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" disabled={busy === 'think'} onClick={() => void run('think', () => db().rpc('brain_think_now'))}>{busy === 'think' ? 'Looking…' : 'Look again now'}</Button></>} />
       {error && <p className="brn-error" role="alert">{error}</p>}
 
       <div className="brn-cols">
@@ -120,6 +122,21 @@ export default function BrainClient({ admin, people, projects, steps, work, date
               </details>
             )}
           </section>
+          {sessions.some(s => s.ended_at) && (
+            <section>
+              <div className="brn-head"><h2>What we decided together</h2></div>
+              {sessions.filter(s => s.ended_at).map(s => {
+                const mine = chosen.filter(c => c.session_id === s.id)
+                return (
+                  <details className="brn-more" key={s.id}>
+                    <summary>{fmtDate(s.started_at)}: {plural(mine.length, 'decision')}</summary>
+                    <p className="v4-hint">With {s.present.map(id => name(id)).filter(Boolean).join(', ') || 'nobody noted'}</p>
+                    {mine.length > 0 && <Decided chosen={mine} name={name} />}
+                  </details>
+                )
+              })}
+            </section>
+          )}
           {dates.length > 0 && (
             <section>
               <div className="brn-head"><h2>On the timeline</h2><Link className="brn-link" href="/calendar/year">The year</Link></div>

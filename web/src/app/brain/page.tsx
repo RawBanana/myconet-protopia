@@ -6,6 +6,7 @@ import {
   type Check, type Measure, type Note, type Rule, type Signal, type Step, type StepWork,
 } from '@/modules/brain/lib'
 import BrainClient, { type Dated } from '@/modules/brain/BrainClient'
+import { CHOICE_COLUMNS, SESSION_COLUMNS, type Chosen, type Session } from '@/modules/brain/session'
 import { initiativeProgress } from '@/modules/m07-ops/lib/initiatives'
 
 export const metadata = { title: 'Living brain' }
@@ -21,7 +22,7 @@ export default async function BrainPage() {
   if (who === 'not-team') redirect('/dashboard')
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.COMMUNITY_TIME_ZONE || 'America/Costa_Rica' }).format(new Date())
-  const [steps, checks, now, open, answered, notes, rules, projects, people, tasks, subtasks, dates] = await Promise.all([
+  const [steps, checks, now, open, answered, notes, rules, projects, people, tasks, subtasks, dates, sessions] = await Promise.all([
     who.db.from('brain_steps').select(STEP_COLUMNS),
     who.db.from('brain_checks').select(CHECK_COLUMNS),
     who.db.rpc('brain_now'),
@@ -34,6 +35,8 @@ export default async function BrainPage() {
     who.db.from('projects').select('id, title, status, circle, deadline, lead_user_id, people, initiative_id').not('initiative_id', 'is', null),
     who.db.from('deliverables').select('id, title, project_id, status, circle, due_date, due_time, assignee_id, assignee_name, people, needs_review, initiative_id').order('created_at'),
     who.db.from('year_items').select('id, title, status, starts_on, ends_on').in('status', ['held', 'confirmed']).gte('ends_on', today).order('starts_on').limit(5),
+    // No rows until its database file is run (20270303900000): the page works without
+    who.db.from('brain_sessions').select(`${SESSION_COLUMNS}, brain_choices(${CHOICE_COLUMNS}, undone_at)`).order('started_at', { ascending: false }).limit(8),
   ])
   if (steps.error) {
     return (
@@ -58,8 +61,10 @@ export default async function BrainPage() {
     ].sort((a, b) => Number(b.going) - Number(a.going))
     work[id] = { title: p.title, lead: name(p.lead_user_id), until: p.target_date, done: count.stepsDone, total: count.steps, next: open.slice(0, 4).map(({ id, title, who }) => ({ id, title, who })) }
   }
+  const held = (sessions.data ?? []) as unknown as (Session & { brain_choices: (Chosen & { undone_at: string | null })[] })[]
   return (
     <BrainClient
+      sessions={held} chosen={held.flatMap(s => s.brain_choices).filter(c => !c.undone_at).sort((a, b) => b.decided_at.localeCompare(a.decided_at))}
       work={work} dates={(dates.data ?? []) as Dated[]} admin={who.admin} people={people} projects={(projects.data ?? []) as { id: string; title: string }[]}
       steps={path((steps.data ?? []) as Step[], ((checks.data ?? []) as Check[]).map(c => ({ ...c, target: c.target == null ? null : Number(c.target) })), new Map(measures.map(m => [m.key, m])))}
       measures={measures} signals={(open.data ?? []) as Signal[]} answered={(answered.data ?? []) as Signal[]}
