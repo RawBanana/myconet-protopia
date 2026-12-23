@@ -251,7 +251,7 @@ export interface PersonOn {
 }
 
 export async function readTypeRules(db: SupabaseClient): Promise<TypeRule[]> {
-  const { data, error } = await db.from('schedule_type_rules').select('stay_type, in_rota, max_per_week, sections, light, note')
+  const { data, error } = await db.from('schedule_type_rules').select('stay_type, in_rota, max_per_week, sections, light, note, hours_per_week')
   if (error) throw new Error(storeError(error))
   const rows = (data ?? []) as TypeRule[]
   return STAY_TYPES.map(t => rows.find(r => r.stay_type === t)).filter((r): r is TypeRule => !!r)
