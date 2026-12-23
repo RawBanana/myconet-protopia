@@ -150,9 +150,9 @@ export function anythingUser(c: AnythingContext, text: string, today: string): s
   const list = (xs: { key: string; text: string }[]) => xs.map(x => `${x.key}. ${x.text}`).join('\n') || '(none)'
   const said = clean(text, 8000)
   const chat = [...c.history]
-  const bare = (s: string) => clean(s, 600).replace(/^🎤\s*/, '')
+  const bare = (s: string) => clean(s, 600).replace(/^\u{1F3A4}\s*/u, '')
   const end = chat[chat.length - 1]
-  if (end?.from === 'them' && said.replace(/^🎤\s*/, '').startsWith(bare(end.text))) chat.pop()
+  if (end?.from === 'them' && said.replace(/^\u{1F3A4}\s*/u, '').startsWith(bare(end.text))) chat.pop()
   return `TODAY: ${today} (${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(`${today}T12:00:00Z`).getUTCDay()]})
 FROM: ${c.person}
 
