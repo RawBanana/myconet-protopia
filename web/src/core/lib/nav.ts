@@ -14,7 +14,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help'
 
 export interface MenuItem {
   key: string
@@ -58,7 +58,7 @@ export function menuGroups(communityName: string): MenuGroup[] {
       ...WHATSAPP_ITEM,
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
       // What the portal doesn't know yet (modules/gaps; Roux, 23 Dec 2026), for admins and the hospitality lead
-      { key: 'gaps', name: 'Data gaps', href: '/data-gaps', icon: 'list' as const, admin: true },
+      { key: 'gaps', name: 'Data gaps', href: '/data-gaps', icon: 'help' as const, admin: true },
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'sprout' as const, admin: true },
     ] : [
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'sprout' as const, admin: true },
