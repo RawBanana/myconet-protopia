@@ -55,7 +55,7 @@ export function LogList({ rows }: { rows: LogRow[] }) {
                 <td className="lg-when">{when(r.at)}</td>
                 <td>{channelOf(r.kind)}</td>
                 <td>{r.by ?? <span className="sh-none">The portal</span>}</td>
-                <td><Link href={`/admin/stays/${r.stayId}`}>{r.party}</Link> <small className="sh-none">{r.ref}</small></td>
+                <td><Link prefetch={false} href={`/admin/stays/${r.stayId}`}>{r.party}</Link> <small className="sh-none">{r.ref}</small></td>
                 <td className="lg-body">{r.body ?? <span className="sh-none">–</span>}</td>
                 <td>{r.nextStep ?? <span className="sh-none">–</span>}</td>
               </tr>

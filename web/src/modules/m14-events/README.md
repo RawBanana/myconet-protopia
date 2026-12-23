@@ -80,6 +80,14 @@ Policies use `private.my_role()` / `private.my_lead_circles()` (security definer
   the calendar, tick "Add public MyCoNet events to Google" in Linked calendars.
 - Not yet: recurring events made in MyCoNet itself, .ics export, an events section on the proposal cards in M09.
 
+## Calendar invites
+
+`CalendarInvitesModal.tsx` (admins) + `lib/invite-plan.ts` (who should be sent what, and the .ics; pure, tested) +
+`lib/invites.ts` (reads, sends, saves) + `app/api/calendar/invites/` (settings; `run` = the hourly run; `stop` = the link
+in every invite). Tables `calendar_invite*` hold email addresses, so only the service role reads them. A run starts every
+hour (`web/worker.ts`) and after an event is saved, moved or deleted here. Keep `external_uid`'s `#<date>` form
+(`lib/feeds.ts`): it's how a series is recognised as one invite.
+
 ## Add events from a photo
 
 `PhotoImportModal.tsx` + `app/api/events/photo/route.ts`. A photo of the schedule board is read by MiniMax-M3.1-Flash

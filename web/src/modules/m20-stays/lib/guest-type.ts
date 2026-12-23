@@ -7,10 +7,13 @@
  * Apprentice is never worked out (Sonia, 4 Dec: only someone the team approved is an apprentice, and the apprentice
  * price follows the type): the team sets it.
  */
-export type GuestType = 'guest' | 'digital_nomad' | 'volunteer' | 'apprentice' | 'event'
-export const GUEST_TYPES: GuestType[] = ['guest', 'digital_nomad', 'volunteer', 'apprentice', 'event']
+export type GuestType = 'guest' | 'digital_nomad' | 'volunteer' | 'apprentice' | 'event' | 'team' | 'staff'
+/** Team (lives and works here) and Staff (paid, comes in for set duties): Roux, 21 Dec 2026, for the weekly schedule
+ *  (instance/migrations/20270210900200_protopia_schedule_stay_types.sql). Never worked out: the team sets them. */
+export const GUEST_TYPES: GuestType[] = ['guest', 'digital_nomad', 'volunteer', 'apprentice', 'event', 'team', 'staff']
 export const GUEST_TYPE_LABEL: Record<GuestType, string> = {
   guest: 'Guest', digital_nomad: 'Digital nomad', volunteer: 'Volunteer', apprentice: 'Apprentice', event: 'Event',
+  team: 'Team', staff: 'Staff',
 }
 
 export function nightsBetween(checkIn: string | null, checkOut: string | null): number | null {

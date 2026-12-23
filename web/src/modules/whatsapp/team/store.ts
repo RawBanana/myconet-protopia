@@ -13,6 +13,25 @@ export interface TeamSettings {
   open_hours: number
   auto_asks_on?: boolean
   arrivals_ask_at?: string
+  // Guest community invite (instance/migrations/20270209900000_protopia_whatsapp_community_invite.sql)
+  community_invite_on?: boolean
+  community_invite_at?: string
+  community_invite_link?: string | null
+  community_invite_lang?: 'en' | 'es'
+  community_invite_template?: string
+}
+
+/** A guest arriving tomorrow who gets (or got) the community invite */
+export interface InviteGuest { first_name: string; phone: string; check_in: string; already_sent: boolean }
+
+export const COMMUNITY_LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/
+
+/** Drops the ?mode=… tail WhatsApp adds when sharing, so "https://chat.whatsapp.com/AbC?mode=x" is accepted */
+export function cleanCommunityLink(raw: unknown): string | null {
+  const v = String(raw ?? '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '')
+  if (!v) return null
+  if (!COMMUNITY_LINK.test(v)) throw new Error('Paste the WhatsApp community invite link, like https://chat.whatsapp.com/AbC123.')
+  return v
 }
 
 export interface TeamPerson {
@@ -59,12 +78,14 @@ const nameOf = (p: { first_name?: string | null; last_name?: string | null; user
   [p?.first_name, p?.last_name].filter(Boolean).join(' ').trim() || p?.username || 'Someone'
 
 export async function readTeam(db: SupabaseClient) {
-  const [settings, people, asks, changes, members] = await Promise.all([
+  const [settings, people, asks, changes, members, invites] = await Promise.all([
     db.from('whatsapp_team_settings').select('*').eq('id', true).maybeSingle(),
     db.from('whatsapp_team_people').select('user_id, phone, language, daily_tasks, send_at, days, how_many').order('updated_at'),
     db.from('whatsapp_team_asks').select('id, kind, user_id, body, status, answer, answer_summary, answered_at, created_at').order('created_at', { ascending: false }).limit(40),
     db.from('whatsapp_team_changes').select('id, ask_id, deliverable_id, field, old_value, new_value, state, created_at').order('created_at', { ascending: false }).limit(60),
     db.from('user_profiles').select('id, first_name, last_name, username').order('first_name').limit(1000),
+    // Missing until the community invite migration is applied: the page then just doesn't list anyone
+    db.rpc('whatsapp_community_invite_preview'),
   ])
   for (const r of [settings, people, asks, changes]) if (r.error) throw new Error(r.error.message)
   const names = new Map<string, string>((members.data ?? []).map(m => [m.id as string, nameOf(m)]))
@@ -86,6 +107,8 @@ export async function readTeam(db: SupabaseClient) {
       name: names.get(askOwner.get(c.ask_id as string) ?? '') ?? '',
     })) as TeamChange[],
     members: [...names].map(([id, name]) => ({ id, name })) as Member[],
+    invites: (invites.error ? [] : invites.data ?? []).map((g: InviteGuest) => ({
+      first_name: g.first_name, phone: g.phone, check_in: g.check_in, already_sent: g.already_sent })) as InviteGuest[],
   }
 }
 
@@ -97,9 +120,16 @@ export async function saveSettings(db: SupabaseClient, raw: Record<string, unkno
     open_hours: Math.max(1, Math.min(168, Math.round(Number(raw.open_hours) || 36))),
     ...(typeof raw.auto_asks_on === 'boolean' ? { auto_asks_on: raw.auto_asks_on } : {}),
     ...(/^\d{2}:\d{2}/.test(String(raw.arrivals_ask_at ?? '')) ? { arrivals_ask_at: String(raw.arrivals_ask_at).slice(0, 5) } : {}),
+    ...('community_invite_link' in raw ? { community_invite_link: cleanCommunityLink(raw.community_invite_link) } : {}),
+    ...(typeof raw.community_invite_on === 'boolean' ? { community_invite_on: raw.community_invite_on } : {}),
+    ...(/^\d{2}:\d{2}/.test(String(raw.community_invite_at ?? '')) ? { community_invite_at: String(raw.community_invite_at).slice(0, 5) } : {}),
+    ...(raw.community_invite_lang === 'en' || raw.community_invite_lang === 'es' ? { community_invite_lang: raw.community_invite_lang } : {}),
+    ...(/^[a-z0-9_]{1,200}$/.test(String(raw.community_invite_template ?? '')) ? { community_invite_template: String(raw.community_invite_template) } : {}),
     updated_at: new Date().toISOString(),
     updated_by: by,
   }
+  if (row.community_invite_on && !('community_invite_link' in row ? row.community_invite_link : raw.community_invite_link))
+    throw new Error('Add the community link before turning the invite on.')
   const { error } = await db.from('whatsapp_team_settings').update(row).eq('id', true)
   if (error) throw new Error(error.message)
 }

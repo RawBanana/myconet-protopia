@@ -24,7 +24,7 @@
 .pp-sheet { display: flex; flex-direction: column; }
 .pp-body { flex: 1; min-height: 0; }
 /* Open stay page, first under the name; then the stay page's sections, compact (label column, short rows) */
-.pp-open { padding: 0 16px 12px; background: var(--surface, #fff); }
+.pp-open { display: grid; gap: 8px; padding: 0 16px 12px; background: var(--surface, #fff); }
 .pp-open .v4-btn { width: 100%; justify-content: center; }
 .pp-sec h3 { display: flex; align-items: center; gap: 6px; }
 .pp-dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13.5px; }
@@ -56,3 +56,41 @@
 .pp-dates .v4-input { min-width: 0; font-size: 16px; }
 .pp-dates p { grid-column: 1 / -1; margin: 0; font-size: 12px; }
 .pp-dates__row { grid-column: 1 / -1; display: flex; gap: 8px; }
+
+/* The panel's width: dragged from its left edge (Roux, 21 Dec 2026: "make it so I can widen the sidebar") */
+@media (min-width: 641px) { .pp-sheet { width: min(var(--pp-w, 460px), 75vw); } }
+.pp-pull { position: absolute; left: -5px; top: 0; bottom: 0; width: 12px; z-index: 2; cursor: col-resize; touch-action: none; }
+.pp-pull::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; border-radius: 4px; background: var(--ink-4, #9aa0ad); opacity: .6; transition: opacity .15s, height .15s, margin-top .15s; }
+.pp-pull:hover::after, .pp-pull:focus-visible::after, .pp-pull.on::after { opacity: 1; height: 96px; margin-top: -48px; background: var(--ink, #111317); }
+.pp-pull:focus-visible { outline: none; }
+@media (max-width: 640px) { .pp-pull { display: none; } }
+/* Beside the page (Bookings, on a computer): nothing covers the calendar, so the next bar is one click away */
+@media (min-width: 1000px) {
+  .pp--dock { pointer-events: none; }
+  .pp--dock .pp-sheet { pointer-events: auto; }
+  .pp--dock .pp-scrim { display: none; }
+}
+
+/* A field changed where it stands (admin/Inline.tsx): it reads like text and shows a box around it on hover */
+.pp-dl:has(.in-v, .in-select) { align-items: start; }
+.pp-dl:has(.in-v, .in-select) dt { padding-top: 5px; }
+.pp-dl:has(.in-v, .in-select) dd { padding-top: 3px; }
+.pp-dl dd:has(> .in-line), .pp-dl dd:has(> .in-v) { padding-top: 0; }
+.in-line { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.in-v, .in-select { font: inherit; color: inherit; text-align: left; border: 0; border-radius: 8px; padding: 3px 8px; margin-left: -8px; min-width: 0; max-width: calc(100% + 8px); background: transparent; cursor: pointer; overflow-wrap: anywhere; white-space: pre-line; }
+.in-v { cursor: text; }
+.in-v:hover, .in-select:hover, .in-v:focus-visible, .in-select:focus-visible { background-color: var(--ctl, #e3e8f4); }
+.in-v:focus-visible, .in-select:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+.in-v--empty { color: var(--ink-4, #9aa0ad); }
+.in-select { appearance: none; -webkit-appearance: none; padding-right: 24px; text-overflow: ellipsis; min-height: 26px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center; }
+.pp-sheet .in-box { width: 100%; min-width: 0; font-size: 14px; padding: 5px 8px; min-height: 32px; height: auto; margin-left: -8px; }
+@media (max-width: 640px) { .pp-sheet .in-box, .in-select { font-size: 16px; } }
+.in-go { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--ink-2) !important; }
+.in-go:hover { background: var(--ctl, #e3e8f4); }
+.in-note { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.in-note--ok { color: var(--green-ink, #2e7a4a); }
+.in-note--bad { color: var(--red-ink, #a3321f); }
+.in-note button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+.in-done { margin-top: 8px; }
+.pp-dl .sty-form { font-size: 13px; }

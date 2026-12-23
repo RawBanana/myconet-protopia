@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { isAdmin, isCircleAdmin, isFullMember, isJoiningOrAbove } from './roles'
 import { fmtTaskWhen } from './tasks'
 import { BOOKING_REQUESTS } from './nav'
@@ -59,8 +60,8 @@ function stayStep(stay: MyStay | null | undefined): NextStep | null {
   return { title: b.action, line: `Your stay · step ${b.pos.at + 1} of ${STAY_STEPS.length}`, href: '/stay/me', stay: b.pos }
 }
 
-/** `stay`: their current or next stay (m20-stays › loadMyStay), when the community has Stays */
-export async function loadMenuState(supabase: Db, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> {
+/** `stay`: their current or next stay (m20-stays › loadMyStay), when the community has Stays. Asked once per request (the Dashboard shows the same next step) */
+export const loadMenuState = cache(async (supabase: Db, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> => {
   const counts = { tasks: 0, applications: 0, bookings: 0, people: 0 }
 
   if (!userId) {
@@ -72,7 +73,7 @@ export async function loadMenuState(supabase: Db, userId: string | null, role: s
   }
 
   return reviewMenuState(supabase, userId, role, stayStep(stay))
-}
+})
 
 /* ─── The design review's next step (instance/design/ux-review-2026-11-22.html › Onboarding & orientation) ───
  * One most useful action per person, the same one My dashboard shows (DashboardV4 reads this too):

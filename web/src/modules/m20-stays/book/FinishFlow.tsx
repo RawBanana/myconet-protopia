@@ -50,7 +50,11 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
   const s = v.stay
   const fin = s.answers.finish ?? {}
   const ca = x.agreements.community, contract = x.agreements.stay
-  const steps: Step[] = useMemo(() => balance ? ['pay', 'paid', 'almost'] : ['answers', 'stay', 'live', ...(contract ? ['terms' as Step] : []), 'pay', 'paid', 'almost'], [balance, contract])
+  // Payment skipped by the team (Booked before: the money is handled outside the portal; Roux, 21 Dec 2026): only the
+  // answers and the agreements, and signing closes it
+  const noPay = !balance && !!s.booked_before && s.stage !== 'confirmed'
+  const steps: Step[] = useMemo(() => balance ? ['pay', 'paid', 'almost']
+    : ['answers', 'stay', 'live', ...(contract ? ['terms' as Step] : []), ...(noPay ? [] : ['pay', 'paid', 'almost'] as Step[])], [balance, contract, noPay])
   // The last reading screen carries the one "I agree"
   const agreeAt: Step = contract ? 'terms' : 'live'
   const stayChecked = !!fin.room_at && (!s.hours_per_week || !!fin.hours_at)
@@ -126,7 +130,7 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
         const res = await fetch(`/api/stays/link/${token}/paid`, { method: 'POST', body: f })
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Could not send it. Please try again.')
       }
-      if (step === 'almost' || (step === 'pay' && !canPay)) { onClose(); return }
+      if (step === 'almost' || (step === 'pay' && !canPay) || i === steps.length - 1) { onClose(); return }
       setI(i + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -154,7 +158,7 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
   }
   const main: Record<Step, string> = {
     answers: 'Continue', stay: change === 'stay' ? 'Send to the team' : 'Yes, that\'s right',
-    live: agreeAt === 'live' && !agreedAt ? 'I agree and sign' : 'Next', terms: agreedAt ? 'Go to payment' : 'I agree and sign',
+    live: agreeAt === 'live' && !agreedAt ? 'I agree and sign' : noPay && agreeAt === 'live' ? 'Done' : 'Next', terms: agreedAt ? (noPay ? 'Done' : 'Go to payment') : 'I agree and sign',
     pay: canPay ? 'I paid' : 'Back to your stay', paid: 'Send', almost: 'Back to your stay',
   }
 
@@ -203,7 +207,7 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
               : <div className="sb-check">
                   <Fact label="Room" value={v.roomName ?? 'To be agreed'} /><Fact label="Dates" value={dates(s.check_in, s.check_out)} />
                   {!!s.hours_per_week && <Fact label="Hours" value={`${s.hours_per_week} a week${s.skills.length ? `: ${s.skills.join(', ')}` : ''}`} />}
-                  <Fact label="Total" value={money(s.total_amount, s.currency)} />
+                  {!noPay && <Fact label="Total" value={money(s.total_amount, s.currency)} />}
                 </div>}
             {s.deal_note && <div className="sb-check"><Fact label="What follows" value={s.deal_note} /></div>}
             {told ? <p className="sb-note"><Icon name="check" size={14} /> Sent. The team will write to you on WhatsApp; your room stays held.</p>

@@ -119,12 +119,12 @@ html[data-review] .v4-st--no { background: var(--red, #ffd9d6); color: var(--red
 html[data-review] { --ctl: #E3E8F4; --ctl-hover: #D8DEEE; }
 html[data-review] :is(.v4-card, .v4-list) { box-shadow: none; }
 html[data-review] .v4-row + .v4-row { box-shadow: none; }
-html[data-review] :is(.v4-chip, .v4-seg, .v4-select, .v4-search, .v4-input, button.v4-tag, .v4-btn--secondary, .ops5-need) {
+html[data-review] :is(.v4-chip, .v4-seg, .v4-select, .v4-search, .v4-input, button.v4-tag, .v4-btn--secondary) {
   background: var(--ctl); box-shadow: none; border: 0;
 }
-html[data-review] :is(.v4-chip, button.v4-tag, .v4-btn--secondary, .ops5-need):hover { background: var(--ctl-hover); }
+html[data-review] :is(.v4-chip, button.v4-tag, .v4-btn--secondary):hover { background: var(--ctl-hover); }
 html[data-review] .v4-input:focus { background: var(--surface, #fff); box-shadow: inset 0 0 0 2px var(--ink, #111317); }
-html[data-review] :is(.v4-chip--on, .v4-chip--on:hover, .v4-seg button.on, .ops5-need.on) { background: var(--ink, #111317); color: #fff; box-shadow: none; }
+html[data-review] :is(.v4-chip--on, .v4-chip--on:hover, .v4-seg button.on) { background: var(--ink, #111317); color: #fff; box-shadow: none; }
 html[data-review] .v4-seg button:not(.on) { background: none; }
 html[data-review] .v4-tag { background: var(--ctl); box-shadow: none; }
 html[data-review] .v4-result--neutral { background: var(--ctl); box-shadow: none; }
@@ -143,8 +143,6 @@ html[data-review] .v4-cf__find input.v4-input, html[data-review] .v4-cf__find in
 html[data-review] .v4-cf__panel--sheet .v4-cf__title { font-size: 18px; font-weight: 600; }
 html[data-review] .v4-cf__sep, html[data-review] .v4-cf__foot { background: none; border-top: 0; }
 html[data-review] .v4-cf__btn:focus-visible, html[data-review] .v4-cf__pill button:focus-visible, html[data-review] .v4-cf__clear:focus-visible { outline-color: var(--ink, #111317); }
-html[data-review] .v4-chip.ops4-latechip { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
-html[data-review] .v4-chip.ops4-latechip.v4-chip--on { background: var(--yellow-ink, #7a5b00); color: #fff; }
 /* Older screens' fields, the ones the v4 bridge in globals.css styles (white with a hairline, !important): at rest
    they take #135's look for boxes you type in, a soft pale fill with a hairline that darkens on hover, so a form
    reads the same as Edit profile. The bridge's own tokens are re-pointed on the field itself, so no !important is
@@ -170,8 +168,6 @@ html[data-review] body .evr-card, html[data-review] body .evr-card:hover { box-s
 html[data-review] body .evr-tag { background: var(--ctl); box-shadow: none; border: 0; }
 
 /* ─── 9. Waiting things are yellow (#34): Operations' drafts and the panel of drafts waiting on a lead ─── */
-html[data-review] body .ops5-need--wait { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
-html[data-review] body .ops5-need--wait.on { background: var(--yellow-ink, #7a5b00); color: #fff; }
 html[data-review] body .dl4-panel { background: var(--yellow, #fff0b3); box-shadow: none; }
 html[data-review] body .dl4-panel .dl4-panel__head :is(b, small) { color: var(--yellow-ink, #7a5b00); }
 

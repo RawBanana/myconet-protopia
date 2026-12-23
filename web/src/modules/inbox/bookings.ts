@@ -36,7 +36,7 @@ export interface InboxBooking {
   phone: string | null
   people: number
   /** Their portal account, when they have one: its role, diet and allergies */
-  profile: { role: string | null; headline: string | null; diet: string | null; allergies: string | null } | null
+  profile: { id: string; role: string | null; headline: string | null; diet: string | null; allergies: string | null } | null
   /** Shown as a conversation of its own (a request still being talked about, or a recent one) */
   listed: boolean
   created_at: string
@@ -69,7 +69,7 @@ export async function readBookings(db: SupabaseClient, since?: string): Promise<
   let q = db.from('stays').select(
     'id, ref, stage, check_in, check_out, wish, answers, entered_via, source_channel, created_at, updated_at, hours_per_week, skills, booker_id, ' +
     'booking_items(name), stay_people(first_name, last_name, email, is_booker, stay_contacts(phone))')
-  q = since ? q.gt('updated_at', since) : q.or(`stage.in.(${[...REQUEST, ...ACTIVE].join(',')}),updated_at.gt."${cutoff}"`)
+  q = since ? q.gt('updated_at', since) : q.or(`stage.in.(${[...REQUEST, ...ACTIVE, 'lead'].join(',')}),updated_at.gt."${cutoff}"`)
   const { data, error } = await q.order('created_at', { ascending: false }).limit(400)
   if (error) return []
   const rows = (data ?? []) as unknown as Row[]
@@ -92,7 +92,8 @@ export async function readBookings(db: SupabaseClient, since?: string): Promise<
       name: booker ? [booker.first_name, booker.last_name].filter(Boolean).join(' ') : r.ref,
       email: booker?.email ?? null, phone, people: people.length || 1,
       profile: r.booker_id ? extra.profiles.get(r.booker_id) ?? null : null,
-      listed: REQUEST.includes(r.stage) || Date.parse(r.created_at) > recent,
+      // A lead came from a DM (Instagram, WhatsApp): its chat is the conversation, not the stay
+      listed: r.stage !== 'lead' && (REQUEST.includes(r.stage) || Date.parse(r.created_at) > recent),
       created_at: r.created_at, updated_at: r.updated_at,
     }
   })
@@ -118,7 +119,7 @@ async function extras(db: SupabaseClient, rows: Row[]) {
   for (const r of (p.error ? [] : p.data ?? []) as { id: string; role: string | null; headline: string | null }[]) {
     const fd = food.get(r.id)
     const diet = fd ? [...(fd.diet ?? []).filter(d => d !== 'other').map(d => DIET[d] ?? d), fd.diet_other].filter(Boolean).join(', ') : ''
-    profiles.set(r.id, { role: r.role, headline: r.headline, diet: diet || null, allergies: fd?.allergies?.trim() || null })
+    profiles.set(r.id, { id: r.id, role: r.role, headline: r.headline, diet: diet || null, allergies: fd?.allergies?.trim() || null })
   }
   return { staff, profiles }
 }

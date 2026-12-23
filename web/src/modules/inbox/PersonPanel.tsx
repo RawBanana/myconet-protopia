@@ -58,6 +58,7 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
           {row('Diet', profile?.diet)}
           {row('Allergies', profile?.allergies)}
           <a href={`/admin/stays/${stay.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Open booking {stay.ref}</a>
+          {profile && <a href={`/people/${profile.id}`} style={{ display: 'block', marginTop: 6, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Everything about {name}</a>}
           {others.length > 0 && (
             <>
               <div style={head}>Other stays</div>

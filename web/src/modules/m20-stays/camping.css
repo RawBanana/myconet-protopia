@@ -1,0 +1,28 @@
+/* Admin › Bookings › Manage places › Camping */
+.cmp { display: grid; gap: 16px; max-width: 720px; }
+.cmp-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px; }
+.cmp-status__txt { flex: 1 1 260px; display: grid; gap: 8px; }
+.cmp-status__txt p { margin: 0; font-size: 14px; color: var(--ink-3); }
+.cmp-form { padding: 18px; }
+.cmp-check { display: grid; gap: 8px; padding: 6px 0; }
+.cmp-short .v4-input { max-width: 120px; }
+.cmp-prices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cmp-foot { display: flex; align-items: center; gap: 12px; }
+.cmp-h { margin: 0; font-size: 18px; }
+.cmp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin: 0; }
+.cmp-tiles > div { padding: 14px 16px; }
+.cmp-tiles dt { font-size: 13px; color: var(--ink-3); }
+.cmp-tiles dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; }
+.cmp-group h3, .cmp-group summary { margin: 8px 0 4px; font-size: 14px; font-weight: 600; }
+.cmp-group summary { cursor: pointer; }
+.cmp-group ul { list-style: none; margin: 0; padding: 0; }
+.cmp-site { border-top: 1px solid var(--line); }
+.cmp-site__head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cmp-site__head b { flex: 1; font-weight: 500; }
+.cmp-site__head small { color: var(--ink-3); }
+.cmp-site__body { display: grid; gap: 12px; padding: 4px 0 16px; font-size: 14px; }
+.cmp-site__body p { margin: 0; }
+.cmp-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.cmp-text__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cmp-text pre { margin: 0; padding: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 13px; background: var(--card-2, rgba(0, 0, 0, .03)); border-radius: 10px; }
+.cmp-links a { text-decoration: underline; text-underline-offset: 3px; }

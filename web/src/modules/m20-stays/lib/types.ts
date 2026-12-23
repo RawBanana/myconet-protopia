@@ -1,3 +1,4 @@
+import type { CampSpot } from './camping'
 import type { Stage } from './stages'
 
 /** public.stays, as the screens read it */
@@ -66,6 +67,8 @@ export interface StayAnswers {
   what_brings_you?: string
   daily_work?: 'no' | 'part_time' | 'full_time'
   exchange_experience?: string
+  /** Camping: they choose the spot when they arrive, want one suggested, or want the forest */
+  camp_spot?: CampSpot
   /** "How did you hear about us?", only when the link didn't say */
   heard_from?: string
   /** "Show my profile to other members?" */

@@ -33,6 +33,8 @@ export interface ContactRow {
   /** "I don't have WhatsApp" on their stay: call or text, never wa.me */
   noWhatsapp: boolean
   profileId: string | null
+  /** This person on that stay (stay_people.id): their address in People when they have no profile yet */
+  personId: string | null
   /** The current or next stay, else the latest one; null = no stay */
   stay: null | {
     id: string; ref: string; stage: Stage
@@ -233,7 +235,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       email: list.map(x => realEmail(x.email)).find(Boolean) ?? (pid ? accounts.get(pid)?.email ?? null : null),
       phone: list.map(x => phoneOf.get(x.id)).find(Boolean) ?? null,
       noWhatsapp: s.answers?.no_whatsapp === true,
-      profileId: pid,
+      profileId: pid, personId: person.id,
       stay: {
         id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before, s.arrived_at), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
         nothingFree: s.nothing_free, isBooker: person.is_booker, people: countOn.get(s.id) ?? 1,
@@ -274,7 +276,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       if (onStays.has(p.id)) continue
       const name = fullName({ first_name: p.first_name ?? '', last_name: p.last_name })
       rows.push({
-        key: p.id, name: name || 'Someone', avatar: p.avatar_url, email: accounts.get(p.id)?.email ?? null, phone: null, noWhatsapp: false, profileId: p.id,
+        key: p.id, name: name || 'Someone', avatar: p.avatar_url, email: accounts.get(p.id)?.email ?? null, phone: null, noWhatsapp: false, profileId: p.id, personId: null,
         stay: null, stays: 0, nextStep: null, nextStepOn: null, money: null, toCheck: null, cameFrom: null,
         account: accountOf(p.id), lastTouch: null, needs: [], presence: presenceOf.get(p.id) ?? null, sheet: null,
       })

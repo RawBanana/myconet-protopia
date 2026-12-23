@@ -54,8 +54,8 @@ export function cardOf(kinds: RoomKind[], roomId: string): RoomKind | undefined 
 
 /* ── Names for a card that stands for several places (Sonia, 28 Nov: "make it clear 'Private rooms' 'Female dorm bed'") */
 
-/** The last word in lower case ("Private Room" → "Private room"): the noun of a kind's name */
-const lastLower = (name: string) => name.replace(/(\S+)$/, w => w.toLowerCase())
+/** The last word in lower case ("Private Room" → "Private room"): the noun of a kind's name. A name of one word ("Campsite") keeps its capital */
+const lastLower = (name: string) => name.replace(/\s\S+$/, w => w.toLowerCase())
 /** "Private Room" → "Private rooms"; a name that already ends in s keeps it */
 const plural = (name: string) => { const n = lastLower(name); return /s$/i.test(n) ? n : `${n}s` }
 const isBed = (rooms: Pick<BookRoom, 'tags'>[]) => rooms.some(r => r.tags?.includes('dorm-bed'))
@@ -156,18 +156,20 @@ export function kindInfos(rooms: BookRoom[]): KindInfo[] {
 
 /**
  * The nicest places first (Sonia, 28 Nov: "also show the nicest accommodations first"): whole places (glass houses,
- * the bamboo house, cabins: tag "cabin"), then private rooms (or no tag), then dorm beds; within each, the highest
+ * the bamboo house, cabins: tag "cabin"), then private rooms (or no tag), then dorm beds, then campsites; within each, the highest
  * price a night first; at the same price, the kind with more places (each glass house counts its kind's two), then
  * by name. Read from the tags and prices
  * each place has, never from names.
  */
 export function rankOf(k: Pick<KindInfo, 'tags'>): number {
   const t = new Set(k.tags)
-  return t.has('cabin') ? 0 : t.has('dorm-bed') ? 2 : 1
+  return t.has('cabin') ? 0 : t.has('campsite') ? 3 : t.has('dorm-bed') ? 2 : 1
 }
 const perNight = (p: KindInfo['prices']) => p?.night ?? (p?.week !== undefined ? p.week / 7 : p?.month !== undefined ? p.month / 30 : -1)
 export function nicestFirst(a: KindInfo, b: KindInfo): number {
-  return rankOf(a) - rankOf(b) || perNight(b.prices) - perNight(a.prices) || b.family - a.family || a.name.localeCompare(b.name, undefined, { numeric: true })
+  // Campsites cost the same a person: the smallest first
+  const camp = rankOf(a) === 3 && rankOf(b) === 3 ? (a.capacity ?? 0) - (b.capacity ?? 0) : 0
+  return rankOf(a) - rankOf(b) || camp || perNight(b.prices) - perNight(a.prices) || b.family - a.family || a.name.localeCompare(b.name, undefined, { numeric: true })
 }
 
 /** How many of a card's places have a tag ("ensuite" counts as a private bathroom) */
@@ -181,10 +183,12 @@ export function shareOf(k: Pick<RoomKind, 'rooms'>, tag: 'desk' | 'private-bathr
 export function included(k: KindInfo): string[] {
   const t = new Set(k.tags)
   const out: string[] = []
-  if (t.has('dorm-bed')) out.push(`A bed in a shared dorm${t.has('female') ? ', women only' : t.has('male') ? ', men only' : ''}`)
+  const camp = t.has('campsite')
+  if (camp) out.push('A spot for your own tents, in the open or in the forest', 'Three meals a day', 'Shared bathrooms with hot showers')
+  else if (t.has('dorm-bed')) out.push(`A bed in a shared dorm${t.has('female') ? ', women only' : t.has('male') ? ', men only' : ''}`)
   else if (t.has('private-room')) out.push('A private room')
   else if (t.has('cabin')) out.push('A whole cabin to yourself')
-  if (k.capacity) out.push(k.capacity === 1 ? 'Sleeps one' : `Sleeps up to ${k.capacity}`)
+  if (k.capacity) out.push(camp ? `For up to ${k.capacity} people` : k.capacity === 1 ? 'Sleeps one' : `Sleeps up to ${k.capacity}`)
   // Only what a place has: no tag, nothing said (Sonia, 28 Nov: "a private bathroom", "which rooms have a desk")
   const bath = shareOf(k, 'private-bathroom'), desk = shareOf(k, 'desk')
   if (bath !== 'none') out.push(bath === 'all' ? (k.rooms.length > 1 ? 'Each has its own bathroom with a shower' : 'Your own bathroom with a shower') : 'Some have their own bathroom with a shower')

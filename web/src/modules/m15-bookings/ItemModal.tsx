@@ -85,7 +85,8 @@ export function ItemModal({
   const ci = CATEGORY_ICON[item.category]
   const prices = byNight ? item.stay_prices ?? null : null
   const one = ratesFor(prices, 1)
-  const two = prices?.two ? ratesFor(prices, 2) : null
+  // A price a person says so once, instead of a second line for two
+  const two = prices?.two && !prices.each ? ratesFor(prices, 2) : null
   const rateLine = (r: NonNullable<typeof one>) => [
     r.night !== undefined && `${fmtMoney(r.night)} a night`, r.week !== undefined && `${fmtMoney(r.week)} a week`, r.month !== undefined && `${fmtMoney(r.month)} a month`,
   ].filter(Boolean).join(' · ')
@@ -120,7 +121,7 @@ export function ItemModal({
 
         {prices && (one || two) && (
           <div>
-            <div className="v4-eyebrow">Prices{STAY_RULES.vatPercent ? ` · before ${STAY_RULES.vatPercent}% tax` : ''}</div>
+            <div className="v4-eyebrow">Prices{prices.each ? ' a person' : ''}{STAY_RULES.vatPercent ? ` · before ${STAY_RULES.vatPercent}% tax` : ''}</div>
             {one && (
               <div className="stay-rates">
                 {one.night !== undefined && <div><b>{fmtMoney(one.night)}</b><small>a night</small></div>}

@@ -102,7 +102,7 @@ function MatchCard({ match: { profile: p, bio, score, reasons } }: { match: Matc
   const scoreColor = score >= 70 ? 'var(--m5)' : score >= 40 ? 'var(--m4)' : 'var(--ink-4)'
 
   return (
-    <Link href={`/u/${p.username}`} style={{ textDecoration: 'none' }}>
+    <Link prefetch={false} href={`/u/${p.username}`} style={{ textDecoration: 'none' }}>
       <div style={{
         position: 'relative', overflow: 'hidden',
         background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10,

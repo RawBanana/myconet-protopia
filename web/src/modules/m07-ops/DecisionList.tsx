@@ -28,6 +28,8 @@ export type DecisionOptions = { people: TaskPerson[]; projectOptions: TaskProjec
 
 const onHash = (cb: () => void) => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb) }
 const atPm = () => window.location.hash === '#pm'
+/** Opened by a link to /operations#pm */
+export const usePmLink = () => useSyncExternalStore(onHash, atPm, () => false)
 
 /**
  * Everything to decide, as one list in the action items' style (v4.114.0: Oscar, "all the things that need to be
@@ -205,7 +207,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
           <div style={{ color: 'var(--ink-3)' }}>This draft wasn’t made from a meeting, so there’s no line or meeting behind it.</div>
         )}
         {whyRow.meeting?.title && (
-          <Link href={`/meetings/${whyRow.meeting.id}`} className="dl4-basis__link" style={{ fontSize: 12.5 }}>Open the meeting’s notes →</Link>
+          <Link prefetch={false} href={`/meetings/${whyRow.meeting.id}`} className="dl4-basis__link" style={{ fontSize: 12.5 }}>Open the meeting’s notes →</Link>
         )}
       </div>
     </ModalShell>,
@@ -234,7 +236,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
             {x.meeting ? (
               <span className="dl4-basis__src">
                 {x.meeting.title
-                  ? <Link href={`/meetings/${x.meeting.id}`} className="dl4-basis__link">{x.meeting.title} →</Link>
+                  ? <Link prefetch={false} href={`/meetings/${x.meeting.id}`} className="dl4-basis__link">{x.meeting.title} →</Link>
                   : <em>a meeting you can’t open</em>}
                 {x.meeting.date && <span suppressHydrationWarning> · {day(x.meeting.date)}</span>}
               </span>
@@ -295,7 +297,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
       <div key={t.deliverable_id} className="mt4-taskwrap">
         <div className="v4-row mt4-task">
           <span className="v4-row__lead"><span className="v4-avatar">{(t.assignee ?? t.person_name ?? '?').slice(0, 1).toUpperCase()}</span></span>
-          <Link href={t.project_id ? `/operations/${t.project_id}?task=${t.deliverable_id}` : `/operations?task=${t.deliverable_id}`} className="v4-row__main mt4-tlink" onClick={e => openHere(e, t)} aria-busy={opening === t.deliverable_id}>
+          <Link prefetch={false} href={t.project_id ? `/operations/${t.project_id}?task=${t.deliverable_id}` : `/operations?task=${t.deliverable_id}`} className="v4-row__main mt4-tlink" onClick={e => openHere(e, t)} aria-busy={opening === t.deliverable_id}>
             <b className={t.status === 'done' ? 'mt4-done' : undefined}>{t.title}</b>
             <small>{who}{t.due_date ? ` · ${fmtTaskWhen(t.due_date, t.due_time)}` : ''}{t.project_title ? ` · subtask of “${t.project_title}”` : ''}</small>
             {t.item_text && t.item_text !== t.title && <small className="mt4-quote">“{t.item_text.slice(0, 120)}”</small>}
@@ -321,7 +323,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
         {t.meeting && (
           <div className="mt4-taskedit dl4-source">
             From {t.meeting.title
-              ? <Link href={`/meetings/${t.meeting.id}`} className="dl4-basis__link">{t.meeting.title} →</Link>
+              ? <Link prefetch={false} href={`/meetings/${t.meeting.id}`} className="dl4-basis__link">{t.meeting.title} →</Link>
               : <em>a meeting you can’t open</em>}
             {t.meeting.date && <span suppressHydrationWarning> · {day(t.meeting.date)}</span>}
             {t.said_by && <> · said by <b>{t.said_by}</b></>}
@@ -380,7 +382,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
             {isOpen && (
               <>
                 <div className="v4-list">{g.list.map(row)}</div>
-                {g.meeting && <Link href={`/meetings/${g.meeting.id}`} className="pm4-meeting__open">Open the meeting →</Link>}
+                {g.meeting && <Link prefetch={false} href={`/meetings/${g.meeting.id}`} className="pm4-meeting__open">Open the meeting →</Link>}
               </>
             )}
           </div>
@@ -396,28 +398,27 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
  * what the assistant changed itself in the last two weeks (Undo). Follows the board's circle filter; starts collapsed
  * unless opened at #pm.
  */
-export function ToDecidePanel({ rows, actions, options, canDecide, circle }: {
+export function ToDecidePanel({ rows, actions, options, canDecide, circle, open, onOpen, pilled, onPill }: {
   rows: DecisionRow[]; actions: PmAction[]; options: DecisionOptions | null
   canDecide: (circle: string) => boolean
   circle: string | string[] | null
+  /** Folded away until the board's drafts line is clicked; the board keeps it, and which pills were slid here */
+  open: boolean
+  onOpen: (open: boolean) => void
+  pilled: ReadonlySet<string>
+  onPill: (id: string, d: unknown) => void
 }) {
   const circles = useCircles()
   const router = useRouter()
-  const [toggled, setToggled] = useState<boolean | null>(null)
   // Review again (v4.120.0): the project manager reviews each circle now, seeing what was just decided
   const [review, setReview] = useState<{ done: number; total: number; suggested: number; changed: number; errors: string[]; finished: boolean } | null>(null)
-  const linkedHere = useSyncExternalStore(onHash, atPm, () => false)
-  const open = toggled ?? linkedHere
   const [undone, setUndone] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState<string | null>(null)
-  // Pills slid in the list below (Oscar, "when I decline … the count on the top row should decrease")
-  const [pilled, setPilled] = useState<Set<string>>(() => new Set())
-  const onPill = (id: string, d: unknown) => setPilled(prev => { const n = new Set(prev); if (d) n.add(id); else n.delete(id); return n })
   const inFilter = (c: string | null | undefined) => !circle || circle.length === 0 || (Array.isArray(circle) ? !!c && circle.includes(c) : c === circle)
   const shown = rows.filter(r => inFilter(r.circle))
   const done = actions.filter(a => inFilter(a.circle) && !undone.has(a.id))
   const reviewable = circles.slugs.filter(c => canDecide(c) && inFilter(c))
-  if (!shown.length && !done.length && !reviewable.length) return null
+  if (!open || (!shown.length && !done.length && !reviewable.length)) return null
 
   async function reviewAgain() {
     const list = [...reviewable]
@@ -440,7 +441,6 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle }: {
     }
     await Promise.all([worker(), worker(), worker()])
     setReview({ done: doneN, total, suggested, changed, errors, finished: true })
-    setToggled(true)
     router.refresh()
   }
   const drafts = shown.filter(r => r.needs_review && !pilled.has(r.deliverable_id)).length
@@ -466,7 +466,7 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle }: {
             <Icon name="spark" size={13} />{review && !review.finished ? `Reviewing… ${review.done} of ${review.total}` : 'Review again'}
           </button>
         )}
-        <button type="button" className="dl4-btn" onClick={() => setToggled(!open)}>{open ? 'Hide' : 'Show'}</button>
+        <button type="button" className="dl4-btn" onClick={() => onOpen(false)}>Hide</button>
       </div>
       {review?.finished && (
         <div className={`dl4-review${review.errors.length ? ' dl4-review--warn' : ''}`}>
@@ -474,24 +474,20 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle }: {
           {review.errors.length > 0 && <> Not reviewed: {review.errors.join(' · ')}</>}
         </div>
       )}
-      {open && (
-        <>
-          {shown.length > 0 && <DecisionList rows={shown} options={options} canDecide={canDecide} grouped onPill={onPill} />}
-          {done.length > 0 && (
-            <div className="dl4-done">
-              <div className="dl4-done__title">Done by the assistant (last 2 weeks)</div>
-              {done.map(a => (
-                <div key={a.id} className="dl4-done__row">
-                  <span className="dl4-done__what">{a.action.startsWith('do_') ? 'Asked for' : DONE[a.action] ?? a.action}:</span>
-                  <span>{a.label}</span>
-                  {tag(a.circle)}
-                  {a.reason && <span className="dl4-done__why">· {a.reason}</span>}
-                  {canDecide(a.circle) && <button type="button" className="dl4-btn" disabled={busy === a.id} onClick={() => undo(a)}>{busy === a.id ? '…' : 'Undo'}</button>}
-                </div>
-              ))}
+      {shown.length > 0 && <DecisionList rows={shown} options={options} canDecide={canDecide} grouped onPill={onPill} />}
+      {done.length > 0 && (
+        <div className="dl4-done">
+          <div className="dl4-done__title">Done by the assistant (last 2 weeks)</div>
+          {done.map(a => (
+            <div key={a.id} className="dl4-done__row">
+              <span className="dl4-done__what">{a.action.startsWith('do_') ? 'Asked for' : DONE[a.action] ?? a.action}:</span>
+              <span>{a.label}</span>
+              {tag(a.circle)}
+              {a.reason && <span className="dl4-done__why">· {a.reason}</span>}
+              {canDecide(a.circle) && <button type="button" className="dl4-btn" disabled={busy === a.id} onClick={() => undo(a)}>{busy === a.id ? '…' : 'Undo'}</button>}
             </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
     </section>
   )

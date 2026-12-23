@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/core/components/v4'
+import { PORTAL_CHANGED } from '@/core/components/LiveRefresh'
 import { fmtDate } from '@/core/lib/format'
 import type { WhatsAppMessage } from '@/modules/whatsapp/messages'
 import { windowFrom } from '@/modules/whatsapp/rules'
@@ -12,6 +13,8 @@ import type { Contact, ContactLabel } from '@/modules/whatsapp/contacts'
 import type { EmailMessage } from './email'
 import { baseSubject, bodyOf, splitQuoted } from './email-parse'
 import type { InboxBooking } from './bookings'
+import type { IgContact, IgMessage } from './instagram'
+import { InstagramComposer, InstagramMessages } from './InstagramThread'
 import { EmailComposer, EmailMessages } from './EmailThread'
 import BookingView from './BookingView'
 import PersonPanel from './PersonPanel'
@@ -21,7 +24,7 @@ import SourceIcon, { SOURCE_COLOR, SOURCE_SHORT, SOURCE_TIP_CSS, type Source } f
 /**
  * Admin › Inbox (was Admin › WhatsApp; Roux, 21 Dec 2026): every way people reach the community in one list, newest
  * first, each conversation marked with where it came from: WhatsApp (one per phone number), email (one per address,
- * to the community's inbox address) and portal booking requests (one per stay). The chosen conversation opens on the
+ * to the community's inbox address), Instagram DMs (one per Instagram account) and portal booking requests (one per stay). The chosen conversation opens on the
  * right and is answered the way it came: WhatsApp through the business number, email from the inbox address, and a
  * booking from its own page or in the person's WhatsApp chat or email, which the booking links by phone and address.
  * Emoji reactions sit on the message they react to; voice notes, photos, videos, stickers and files play or show
@@ -72,8 +75,9 @@ function preview(m: WhatsAppMessage): string {
 
 interface WaConv { kind: 'whatsapp'; key: string; phone: string; name: string; messages: WhatsAppMessage[]; at: string; fresh: number }
 interface EmConv { kind: 'email'; key: string; email: string; name: string; messages: EmailMessage[]; at: string; fresh: number }
+interface IgConv { kind: 'instagram'; key: string; igId: string; contact: IgContact | null; name: string; messages: IgMessage[]; at: string; fresh: number }
 interface PoConv { kind: 'portal'; key: string; booking: InboxBooking; name: string; at: string; fresh: number }
-type Conversation = WaConv | EmConv | PoConv
+type Conversation = WaConv | EmConv | IgConv | PoConv
 type Filter = 'all' | Source
 
 const digits = (s: string) => s.replace(/[^0-9]/g, '')
@@ -81,6 +85,9 @@ const emailWhen = (m: EmailMessage) => m.sent_at ?? m.created_at
 const waKey = (phone: string) => `wa:${phone}`
 const emKey = (email: string) => `em:${email.toLowerCase()}`
 const poKey = (id: string) => `po:${id}`
+const igKey = (id: string) => `ig:${id}`
+const igWhen = (m: IgMessage) => m.sent_at ?? m.created_at
+const igName = (c: IgContact | null, id: string) => c?.name || (c?.username ? `@${c.username}` : '') || `Instagram ${id.slice(-4)}`
 
 /** One row per id (a change replaces the row), oldest first */
 function mergeRows<T extends { id: string }>(rows: T[], fresh: T[], at: (t: T) => string): T[] {
@@ -102,11 +109,17 @@ function convPreview(c: Conversation, day: string): string {
     const first = splitQuoted(bodyOf(last)).main.split('\n').find(l => l.trim()) ?? ''
     return `${last.direction === 'outbound' ? 'You: ' : ''}${baseSubject(last.subject) || '(no subject)'}${first ? ` · ${first}` : ''}`
   }
+  if (c.kind === 'instagram') {
+    const last = c.messages[c.messages.length - 1]
+    if (!last) return 'No messages yet'
+    return `${last.direction === 'outbound' ? 'You: ' : ''}${last.deleted ? 'Unsent a message' : last.body || (last.attachments?.length ? 'Sent an attachment' : 'Message')}`
+  }
   const b = c.booking
   return [b.guest_type, b.place_short, stayStatus(b, day)].filter(Boolean).join(' · ') || b.wish || 'Booking request'
 }
 
-export default function Inbox({ initial, initialEmails, initialBookings, initialError, whatsapp, email, canSendEmail, bookingsOn }: {
+export default function Inbox({ initial, initialEmails, initialBookings, initialError, whatsapp, email, canSendEmail, bookingsOn,
+  initialInstagram = [], initialIgContacts = [], instagram = false, canSendInstagram = false }: {
   initial: WhatsAppMessage[]
   initialEmails: EmailMessage[]
   initialBookings: InboxBooking[]
@@ -117,10 +130,17 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   email: string
   canSendEmail: boolean
   bookingsOn: boolean
+  initialInstagram?: IgMessage[]
+  initialIgContacts?: IgContact[]
+  /** Instagram DMs are on (config "inbox.instagram"); shown even before Meta is connected, so the team knows it's coming */
+  instagram?: boolean
+  canSendInstagram?: boolean
 }) {
   const [rows, setRows] = useState(() => merge([], initial))
   const [emails, setEmails] = useState(() => mergeRows([], initialEmails, emailWhen))
   const [bookings, setBookings] = useState(() => mergeRows([], initialBookings, b => b.created_at))
+  const [igRows, setIgRows] = useState(() => mergeRows([], initialInstagram, igWhen))
+  const [igContacts, setIgContacts] = useState(() => new Map(initialIgContacts.map(c => [c.ig_id, c])))
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -135,9 +155,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const [onlyLabel, setOnlyLabel] = useState('')
   const [contactsError, setContactsError] = useState('')
   const since = useRef(latest(initial))
-  const sinceInbox = useRef([...initialEmails, ...initialBookings].reduce((max, r) => (r.updated_at > max ? r.updated_at : max), ''))
+  const sinceInbox = useRef([...initialEmails, ...initialBookings, ...initialInstagram].reduce((max, r) => (r.updated_at > max ? r.updated_at : max), ''))
   const busy = useRef(false)
-  const known = useRef(new Set([...initial.map(m => m.id), ...initialEmails.map(m => m.id), ...initialBookings.map(b => b.id)]))
+  const known = useRef(new Set([...initial.map(m => m.id), ...initialEmails.map(m => m.id), ...initialBookings.map(b => b.id), ...initialInstagram.map(m => m.id)]))
   const bottom = useRef<HTMLDivElement>(null)
   // The 24-hour window's countdown moves on its own
   const [now, setNow] = useState(() => Date.now())
@@ -179,16 +199,21 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
           }
         }
       }
-      if (email || bookingsOn) {
+      if (email || bookingsOn || instagram) {
         const r = await get(`/api/admin/inbox${sinceInbox.current ? `?since=${encodeURIComponent(sinceInbox.current)}` : ''}`)
         if (r && !r.ok) problems.push(String(r.body.error ?? `Could not check for new emails and bookings (${r.status}).`))
         else if (r) {
           const gotEmails = (r.body.emails ?? []) as EmailMessage[]
           const gotBookings = (r.body.bookings ?? []) as InboxBooking[]
+          const gotIg = (r.body.instagram ?? []) as IgMessage[]
+          const gotIgContacts = (r.body.instagramContacts ?? []) as IgContact[]
           if (r.body.emailError) problems.push(String(r.body.emailError))
-          const newest = [...gotEmails, ...gotBookings].reduce((max, x) => (x.updated_at > max ? x.updated_at : max), '')
+          if (r.body.instagramError) problems.push(String(r.body.instagramError))
+          const newest = [...gotEmails, ...gotBookings, ...gotIg].reduce((max, x) => (x.updated_at > max ? x.updated_at : max), '')
           if (newest > sinceInbox.current) sinceInbox.current = newest
           if (gotEmails.length) { mark(gotEmails.filter(m => m.direction === 'inbound').map(m => m.id)); setEmails(es => mergeRows(es, gotEmails, emailWhen)) }
+          if (gotIg.length) { mark(gotIg.filter(m => m.direction === 'inbound').map(m => m.id)); setIgRows(xs => mergeRows(xs, gotIg, igWhen)) }
+          if (gotIgContacts.length) setIgContacts(m => { const n = new Map(m); gotIgContacts.forEach(c => n.set(c.ig_id, c)); return n })
           if (gotBookings.length) { mark(gotBookings.filter(b => b.listed).map(b => b.id)); setBookings(bs => mergeRows(bs, gotBookings, b => b.created_at)) }
         }
       }
@@ -202,7 +227,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
       if (!unreachable) setChecked(new Date())
       busy.current = false
     }
-  }, [whatsapp, email, bookingsOn])
+  }, [whatsapp, email, bookingsOn, instagram])
 
   // Contacts and labels: on load, and again when someone new writes
   const gotContacts = useCallback((body: { contacts?: Contact[]; labels?: ContactLabel[] }) => {
@@ -224,9 +249,12 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     const start = () => { if (!timer) { timer = setInterval(check, EVERY_MS); setLive(true) } }
     const stop = () => { if (timer) { clearInterval(timer); timer = null }; setLive(false) }
     const onVisible = () => { if (document.visibilityState === 'visible') { void check(); start() } else stop() }
-    if (document.visibilityState === 'visible') start()
+    // Straight away too: the page may be the copy this browser kept from an earlier visit
+    onVisible()
     document.addEventListener('visibilitychange', onVisible)
-    return () => { stop(); document.removeEventListener('visibilitychange', onVisible) }
+    // At once when the database says something changed; asking every few seconds stays for when that connection is down
+    window.addEventListener(PORTAL_CHANGED, onVisible)
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(PORTAL_CHANGED, onVisible) }
   }, [check])
 
   // The same person on other channels: a booking carries their phone and email
@@ -263,6 +291,15 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
         fresh: messages.filter(m => fresh.has(m.id)).length,
       })
     }
+    const byIg = new Map<string, IgMessage[]>()
+    for (const m of igRows) byIg.set(m.contact_ig_id, [...(byIg.get(m.contact_ig_id) ?? []), m])
+    for (const [igId, messages] of byIg) {
+      const contact = igContacts.get(igId) ?? null
+      out.push({
+        kind: 'instagram', key: igKey(igId), igId, contact, messages, at: igWhen(messages[messages.length - 1]),
+        name: igName(contact, igId), fresh: messages.filter(m => fresh.has(m.id)).length,
+      })
+    }
     for (const b of bookings) if (b.listed) out.push({ kind: 'portal', key: poKey(b.id), booking: b, name: b.name, at: b.created_at, fresh: fresh.has(b.id) ? 1 : 0 })
     // Opened from a booking, nothing written yet
     for (const [key, name] of drafts) {
@@ -271,18 +308,18 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
       else if (key.startsWith('em:')) out.push({ kind: 'email', key, email: key.slice(3), name, messages: [], at: '', fresh: 0 })
     }
     return out.sort((a, b) => b.at.localeCompare(a.at))
-  }, [rows, emails, bookings, fresh, contacts, drafts, bookingsByPhone, bookingsByEmail])
+  }, [rows, emails, igRows, igContacts, bookings, fresh, contacts, drafts, bookingsByPhone, bookingsByEmail])
 
   // Someone not yet in contacts wrote on WhatsApp: the trigger has added them, so read the list again
   const unknown = whatsapp && conversations.some(c => c.kind === 'whatsapp' && c.messages.length > 0 && !contacts.has(digits(c.phone)))
   useEffect(() => { if (unknown && !contactsError) { const t = setTimeout(() => void loadContacts(), 3000); return () => clearTimeout(t) } }, [unknown, rows.length, contactsError, loadContacts])
 
   const counts = useMemo(() => {
-    const n: Record<Source, number> = { whatsapp: 0, email: 0, portal: 0 }
+    const n: Record<Source, number> = { whatsapp: 0, email: 0, instagram: 0, portal: 0 }
     for (const c of conversations) n[c.kind]++
     return n
   }, [conversations])
-  const sources: Source[] = [...(whatsapp ? ['whatsapp' as const] : []), ...(email ? ['email' as const] : []), ...(bookingsOn ? ['portal' as const] : [])]
+  const sources: Source[] = [...(whatsapp ? ['whatsapp' as const] : []), ...(email ? ['email' as const] : []), ...(instagram ? ['instagram' as const] : []), ...(bookingsOn ? ['portal' as const] : [])]
 
   const q = search.trim().toLowerCase()
   const matches = (c: Conversation) => {
@@ -290,6 +327,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     if (c.name.toLowerCase().includes(q)) return true
     if (c.kind === 'whatsapp') return c.phone.includes(q) || c.messages.some(m => m.body?.toLowerCase().includes(q))
     if (c.kind === 'email') return c.email.includes(q) || c.messages.some(m => (m.subject ?? '').toLowerCase().includes(q) || bodyOf(m).toLowerCase().includes(q))
+    if (c.kind === 'instagram') return (c.contact?.username ?? '').toLowerCase().includes(q) || c.messages.some(m => m.body?.toLowerCase().includes(q))
     const b = c.booking
     return [b.ref, b.email, b.phone, b.wish, b.about, b.what_brings_you, b.place].some(x => x?.toLowerCase().includes(q))
   }
@@ -302,12 +340,16 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const waCurrent = current?.kind === 'whatsapp' ? current : null
   const lastInbound = waCurrent ? [...waCurrent.messages].reverse().find(m => isIncoming(m) && m.message_type !== 'reaction') : undefined
   const win = waCurrent ? windowFrom(lastInbound ? when(lastInbound) : null, now) : null
+  const igCurrent = current?.kind === 'instagram' ? current : null
+  const igLastIn = igCurrent ? [...igCurrent.messages].reverse().find(m => m.direction === 'inbound') : undefined
+  const igWin = igCurrent ? windowFrom(igLastIn ? igWhen(igLastIn) : null, now) : null
 
   // The same person elsewhere in the inbox, for the chips under the name
   const related = useMemo(() => {
     if (!current) return [] as { key: string; source: Source; label: string; name: string }[]
     const linked = current.kind === 'portal' ? [current.booking]
       : current.kind === 'whatsapp' ? bookingsByPhone.get(digits(current.phone)) ?? []
+      : current.kind === 'instagram' ? bookings.filter(b => b.id === current.contact?.stay_id)
       : bookingsByEmail.get(current.email) ?? []
     const out = new Map<string, { key: string; source: Source; label: string; name: string }>()
     for (const b of linked) {
@@ -318,14 +360,15 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
       if (em && em.key !== current.key) out.set(em.key, { key: em.key, source: 'email', label: 'Emails', name: b.name })
     }
     return [...out.values()]
-  }, [current, conversations, bookingsByPhone, bookingsByEmail])
+  }, [current, conversations, bookings, bookingsByPhone, bookingsByEmail])
 
   const today = useMemo(() => {
     const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0)
     return rows.filter(m => isIncoming(m) && new Date(when(m)) >= dayStart).length
       + emails.filter(m => m.direction === 'inbound' && new Date(emailWhen(m)) >= dayStart).length
+      + igRows.filter(m => m.direction === 'inbound' && new Date(igWhen(m)) >= dayStart).length
       + bookings.filter(b => new Date(b.created_at) >= dayStart).length
-  }, [rows, emails, bookings])
+  }, [rows, emails, igRows, bookings])
 
   // Opening a conversation clears its New marks; new messages in it scroll into view
   const choose = (key: string, draftName?: string) => {
@@ -356,7 +399,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const day = useMemo(() => todayIn(process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE), [])
   const staysOf = (c: Conversation): InboxBooking[] => c.kind === 'portal'
     ? [c.booking, ...bookings.filter(b => b.id !== c.booking.id && ((b.phone && b.phone === c.booking.phone) || (b.email && b.email === c.booking.email)))]
-    : c.kind === 'whatsapp' ? bookingsByPhone.get(digits(c.phone)) ?? [] : bookingsByEmail.get(c.email) ?? []
+    : c.kind === 'whatsapp' ? bookingsByPhone.get(digits(c.phone)) ?? []
+    : c.kind === 'instagram' ? bookings.filter(b => b.id === c.contact?.stay_id)
+    : bookingsByEmail.get(c.email) ?? []
   const stayOf = (c: Conversation) => (c.kind === 'portal' ? c.booking : pickStay(staysOf(c), day))
 
   // The AI's open questions stay in sight (Roux: "the questions are outstanding, so that's really important")
@@ -397,7 +442,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
 
       {/* One line instead of a header and a sentence (Roux, 21 Dec 2026: "tighten up everything") */}
       <div className="inbox-bar">
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email or text…" aria-label="Search conversations" style={{ width: 260 }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email, @handle or text…" aria-label="Search conversations" style={{ width: 260 }} />
         {sources.length > 1 && (
           <span role="group" aria-label="Show" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5 }}>
             <button onClick={() => setFilter('all')} aria-pressed={filter === 'all'} style={chip(filter === 'all')}>All</button>
@@ -431,12 +476,17 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
       {error && <div role="alert" style={{ fontSize: 13, color: 'var(--rv-bad, #b91c1c)', background: 'var(--rv-bad-bg, #b91c1c12)', border: '1px solid var(--rv-bad-line, #b91c1c40)', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>{error}</div>}
 
       {conversations.length === 0 ? (
-        <EmptyState icon="chat" title="Nothing in the inbox yet" text="WhatsApp messages, emails and booking requests show up here within a few seconds of arriving." />
+        <EmptyState icon="chat" title="Nothing in the inbox yet" text="WhatsApp messages, emails, Instagram DMs and booking requests show up here within a few seconds of arriving." />
       ) : (
         <div className="wa-grid" data-open={current ? '1' : '0'}>
           <aside className="wa-list" aria-label="Conversations">
             <div style={{ overflowY: 'auto', flex: 1 }}>
-              {listed.length === 0 && <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)' }}>No conversations match.</p>}
+              {listed.length === 0 && (filter === 'instagram' && counts.instagram === 0 && !q
+                ? <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
+                    {canSendInstagram ? 'No Instagram DMs yet. New ones show up here within a few seconds.'
+                      : 'Instagram DMs aren’t connected yet. Once Protopia’s Instagram is linked, new DMs show up here, and someone new who writes becomes a lead.'}
+                  </p>
+                : <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)' }}>No conversations match.</p>)}
               {listed.map(c => {
                 const on = c.key === open
                 const color = SOURCE_COLOR[c.kind]
@@ -485,7 +535,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
                     <b style={{ fontSize: 15 }}>{current.name}</b>
                     <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
                       {current.kind === 'whatsapp' ? (current.name !== current.phone ? `WhatsApp · +${current.phone}` : 'WhatsApp')
-                        : current.kind === 'email' ? `Email · ${current.email}` : `Portal booking · ${current.booking.ref}`}
+                        : current.kind === 'email' ? `Email · ${current.email}`
+                        : current.kind === 'instagram' ? `Instagram${current.contact?.username ? ` · @${current.contact.username}` : ''}`
+                        : `Portal booking · ${current.booking.ref}`}
                     </div>
                   </div>
                   {related.length > 0 && (
@@ -535,6 +587,16 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
                       hasThread={current.messages.some(m => m.direction === 'inbound')}
                       suggestedSubject={bookingsByEmail.get(current.email)?.[0] ? `Your stay request ${bookingsByEmail.get(current.email)![0].ref}` : ''}
                       onSent={() => void check()} />
+                  </>
+                )}
+
+                {current.kind === 'instagram' && igWin && (
+                  <>
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px', display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
+                      <InstagramMessages messages={current.messages} fresh={fresh} />
+                      <div ref={bottom} />
+                    </div>
+                    <InstagramComposer key={current.igId} to={current.igId} name={current.name} canSend={canSendInstagram} window={igWin} onSent={() => void check()} />
                   </>
                 )}
 

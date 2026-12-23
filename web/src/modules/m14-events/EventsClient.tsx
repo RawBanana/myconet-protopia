@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
@@ -10,12 +11,13 @@ import type { BoardTask, CalendarEvent, CalendarFeed, EventKind, EventRsvp, Even
 import { boardTaskEvent } from './lib/board-tasks'
 import { addDays, communityPlace, isPast, startOfDay, viewerClockDiffers, wall, wallNow } from './lib/calendar'
 import { canCreateKind, canEditEvent, EVENT_KINDS } from './lib/permissions'
-import { isFullMember } from '@/core/lib/roles'
+import { isFullMember, isOpsAdmin } from '@/core/lib/roles'
 import { EVENT_SELECT, toEvent } from './lib/queries'
 import { DayView, ListView, MonthView, WeekView } from './CalendarViews'
 import { EventDetailModal } from './EventDetailModal'
 import { EventFormModal, type EventDraft, type EventPayload } from './EventFormModal'
 import { CalendarFeedsModal } from './CalendarFeedsModal'
+import { CalendarInvitesModal } from './CalendarInvitesModal'
 import { PhotoImportModal } from './PhotoImportModal'
 import { AgendaView, FilterButton, ReviewToolbar, usePhone } from './CalendarReview'
 import './calendar-review.css'
@@ -49,8 +51,8 @@ export default function EventsClient({
   const circles = useCircles()
   const router = useRouter()
   const supabase = createClient()
-  const [events, setEvents] = useState(initialEvents)
-  const [rsvps, setRsvps] = useState(initialRsvps)
+  const [events, setEvents] = useServerState(initialEvents)
+  const [rsvps, setRsvps] = useServerState(initialRsvps)
   const [kinds, setKinds] = useState<EventKind[]>(initialKinds)
   const [view, setView] = useState<EventsView>(initialView)
   // The circle filter: several circles at once ([] = all), in the address as ?circle=a,b (v4.68.0)
@@ -66,6 +68,7 @@ export default function EventsClient({
   )
   const [toast, setToast] = useState<string | null>(null)
   const [showFeeds, setShowFeeds] = useState(false)
+  const [showInvites, setShowInvites] = useState(false)
   const [showPhoto, setShowPhoto] = useState(false)
   // The design review: phones get Agenda · Month, computers Week · Month · List; "See all" is the phone's list
   const phone = usePhone()
@@ -245,12 +248,15 @@ export default function EventsClient({
               eyebrow="Community"
               title="Calendar"
               subtitle={otherClock ? `What’s on, and what you can join. Times are ${communityPlace()} time.` : 'What’s on, and what you can join'}
-              actions={(initialFeeds || (canAddFromPhoto && userId) || userId) ? <>
+              actions={<>
+                {isOpsAdmin(role) && <Button variant="secondary" icon="calendar" className="evr-tool" aria-label="The year" href="/calendar/year">The year</Button>}
+                {!isOpsAdmin(role) && <Button variant="secondary" icon="calendar" className="evr-tool" aria-label="Coming up" href="/coming-up">Coming up</Button>}
                 {initialFeeds && <Button variant="secondary" icon="link" className="evr-tool" aria-label="Linked calendars" onClick={() => setShowFeeds(true)}>Linked calendars{initialFeeds.length > 0 ? ` · ${initialFeeds.length}` : ''}</Button>}
+                {role === 'admin' && <Button variant="secondary" icon="mail" className="evr-tool" aria-label="Calendar invites" onClick={() => setShowInvites(true)}>Invites</Button>}
                 {canAddFromPhoto && userId && <Button variant="secondary" icon="camera" className="evr-tool" aria-label="Add from a photo" onClick={() => setShowPhoto(true)}>Add from a photo</Button>}
                 {canPostCommunity ? <Button variant="primary" icon="plus" className="evr-add" onClick={() => openNew()}>Add event</Button>
                   : userId ? <Button variant="quiet" href="/join">Joining members can post events →</Button> : null}
-              </> : undefined}
+              </>}
             />
           </div>
           <ReviewToolbar
@@ -336,6 +342,8 @@ export default function EventsClient({
       {showFeeds && initialFeeds && (
         <CalendarFeedsModal initial={initialFeeds} onClose={() => setShowFeeds(false)} />
       )}
+
+      {showInvites && <CalendarInvitesModal onClose={() => setShowInvites(false)} />}
 
       {form && (
         <EventFormModal

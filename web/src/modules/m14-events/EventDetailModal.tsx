@@ -9,6 +9,7 @@ import { fmtEventWhen, fromWall, toLocalInput } from './lib/calendar'
 import { KIND_META } from './lib/permissions'
 import { categoryColor, eventColor } from './CalendarViews'
 import { ModalShell } from '@/core/components/ModalShell'
+import { EventInvites } from './CalendarInvitesModal'
 import { EventComments } from './EventComments'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { kindTagStyle } from './CalendarReview'
@@ -269,6 +270,8 @@ export function EventDetailModal({
             </>
           )}
         </div>
+
+        {isAdmin && event.kind !== 'task' && <EventInvites eventId={event.id} />}
 
         <EventComments eventId={event.id} userId={userId} canComment={canComment} isAdmin={isAdmin} labelStyle={sectionLabel} />
 

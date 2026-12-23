@@ -3,6 +3,7 @@
  * same way everywhere (on the server; the screens check as a courtesy). Returns the clean values or the first problem
  * in words a guest understands.
  */
+import { isCampSpot } from './camping'
 import type { StayAnswers } from './types'
 
 export interface PersonInput { firstName: string; lastName: string; email: string | null; isChild: boolean; age: number | null }
@@ -81,6 +82,7 @@ export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPh
   if (['no', 'part_time', 'full_time'].includes(str(a.daily_work, 20))) answers.daily_work = str(a.daily_work, 20) as StayAnswers['daily_work']
   if (str(a.exchange_experience, 500)) answers.exchange_experience = str(a.exchange_experience, 500)
   if (str(a.heard_from, 200)) answers.heard_from = str(a.heard_from, 200)
+  if (isCampSpot(a.camp_spot)) answers.camp_spot = a.camp_spot
   if (typeof a.show_profile === 'boolean') answers.show_profile = a.show_profile
   if (typeof a.no_whatsapp === 'boolean') answers.no_whatsapp = a.no_whatsapp
   if (a.account === 'join' || a.account === 'guest') answers.account = a.account
@@ -108,6 +110,6 @@ export function parseVia(via: unknown): { channel: string | null; username: stri
   if (!v) return { channel: null, username: null, note: null }
   const [a, b] = v.split(':')
   if (b) return { channel: a || 'member', username: b, note: v }
-  const known = ['website', 'instagram', 'facebook', 'whatsapp', 'google', 'newsletter', 'mastodon', 'workaway', 'website-form']
+  const known = ['website', 'instagram', 'facebook', 'whatsapp', 'google', 'newsletter', 'mastodon', 'workaway', 'website-form', 'badge']
   return known.includes(a) ? { channel: a, username: null, note: v } : { channel: 'link', username: a, note: v }
 }

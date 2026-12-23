@@ -17,6 +17,8 @@ import { addMonth, freeFor, freeStretches, included, monthNights, shareOf, type 
 import { Thumb } from './Thumb'
 import { fmtDate } from '@/core/lib/format'
 
+/** What stands in for a place with no photo: a tree for a campsite, a bed for the rest */
+const iconOf = (k: KindInfo) => (k.tags.includes('campsite') ? 'tree' as const : 'bed' as const)
 const firstLine = (s: string | null) => (s ? s.split(/(?<=[.!?])\s|\n/)[0].trim() : '')
 /**
  * Tax is added on top of the places' prices (stays.vatPercent), so the prices say so (the QA pass,
@@ -29,6 +31,7 @@ export const fromNight = (k: KindInfo, short = false) => {
   const p = k.prices
   const per = (unit: string) => (short ? `/${unit}` : ` a ${unit}`)
   if (!p) return 'Price on request'
+  if (p.each && p.night !== undefined) return short ? `${fmtMoney(p.night)}/person/night` : `${fmtMoney(p.night)} a person a night`
   if (p.night !== undefined) return `from ${fmtMoney(p.night)}${per('night')}`
   if (p.week !== undefined) return `from ${fmtMoney(p.week)}${per('week')}`
   return p.month !== undefined ? `from ${fmtMoney(p.month)}${per('month')}` : 'Price on request'
@@ -47,12 +50,14 @@ export function PlaceCards({ kinds, chosen, onChoose, onMore }: {
               {/* From 640px the marks sit on the photo's corner, so the price keeps its whole line (the re-test, 29 Nov:
                   "from $100/nig…" at 1024 and 1280); on a phone's wide row they stay beside the price */}
               <span className="pl-card__pic">
-                {k.photo ? <Thumb src={k.photo} sizes="(min-width: 1024px) 330px, (min-width: 640px) 46vw, 96px" /> : <span className="pl-card__ph"><Icon name="bed" size={24} /></span>}
+                {k.photo ? <Thumb src={k.photo} sizes="(min-width: 1024px) 330px, (min-width: 640px) 46vw, 96px" /> : <span className="pl-card__ph"><Icon name={iconOf(k)} size={24} /></span>}
                 <Marks k={k} />
               </span>
               <span className="pl-card__txt">
                 <span className="pl-card__name"><b>{k.label}</b></span>
-                {k.description && <small className="pl-card__line">{firstLine(k.description)}</small>}
+                {/* What tells one campsite from another is how many it takes */}
+                {k.tags.includes('campsite') && k.capacity ? <small className="pl-card__line">Up to {k.capacity} people, own tents</small>
+                  : k.description && <small className="pl-card__line">{firstLine(k.description)}</small>}
                 <span className="pl-card__row"><small className="pl-card__price">{fromNight(k, true)}</small><Marks k={k} /></span>
               </span>
               {on && <span className="pl-card__on"><Icon name="check" size={16} /></span>}
@@ -83,7 +88,7 @@ export function PlacePop({ k, siteMapUrl, today, onChoose, onClose }: { k: KindI
       <div className="pl-pop__box">
         <button type="button" className="pl-pop__x" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>
         <div className="pl-pop__scroll">
-          {k.photos.length > 0 ? <PhotoStrip className="pl-pop__photos" alt={k.label} photos={k.photos} /> : <span className="pl-pop__ph"><Icon name="bed" size={32} /></span>}
+          {k.photos.length > 0 ? <PhotoStrip className="pl-pop__photos" alt={k.label} photos={k.photos} /> : <span className="pl-pop__ph"><Icon name={iconOf(k)} size={32} /></span>}
           <div className="pl-pop__body">
             <h2>{k.label}</h2>
             {k.description && <p className="pl-pop__desc">{k.description}</p>}
@@ -93,7 +98,7 @@ export function PlacePop({ k, siteMapUrl, today, onChoose, onClose }: { k: KindI
               <h3>Prices</h3>
               <table className="pl-pop__prices">
                 <thead><tr><th /><th>Night</th><th>Week</th><th>Month</th></tr></thead>
-                <tbody>{row(p.two ? 'One person' : 'Price', p)}{p.two && row('Two people', p.two)}</tbody>
+                <tbody>{row(p.each ? 'Each person' : p.two ? 'One person' : 'Price', p)}{p.two && !p.each && row('Two people', p.two)}</tbody>
               </table>
               {VAT > 0 && <p className="pl-pop__vat">Prices before {VAT}% VAT, which is added to the total.</p>}
             </>}
@@ -129,7 +134,7 @@ export function NotFree({ kind, kinds, checkIn, checkOut, adults, nothingFree, w
             const e = est(k)
             return (
               <button key={k.name} type="button" className="pl-nf__alt" onClick={() => onSwitch(k, rooms[0].id)}>
-                {k.photo ? <Thumb src={k.photo} sizes="52px" /> : <span className="pl-card__ph"><Icon name="bed" size={18} /></span>}
+                {k.photo ? <Thumb src={k.photo} sizes="52px" /> : <span className="pl-card__ph"><Icon name={iconOf(k)} size={18} /></span>}
                 <span><b>{k.label}</b><small>{e ? `About ${fmtMoney(Math.round(e.total))} in all${INCL_VAT ? `, ${INCL_VAT}` : ''}` : fromNight(k)}</small></span>
                 <Icon name="right" size={16} />
               </button>

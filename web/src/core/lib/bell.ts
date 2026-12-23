@@ -5,7 +5,11 @@ import { fmtTaskWhen, isTaskOverdue, taskDate } from './tasks'
 import { moduleOn } from './modules'
 import { BOOKING_REQUESTS } from './nav'
 import { fmtDate, plural } from '@/core/lib/format'
+import { badgesDb } from '@/modules/m08-contributions/badges'
+import { badgeName } from '@/modules/m08-contributions/badge-art'
 import type { Db } from '@/core/types/database'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ChatHome } from '@/modules/chat/lib'
 
 /**
  * What the bell in the top bar shows (AppTopBar › BellPanel). Nothing is stored for it:
@@ -61,7 +65,11 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
   // Admins: bugs and feature requests sent with Report a bug that nobody has marked done
   const reportsP = isAdmin(role) ? supabase.from('bug_reports').select('id', { count: 'exact', head: true }).eq('status', 'new') : null
 
-  const [proposalsRes, tasksRes, myProjectsRes, appsRes, bookingsRes, myAgreementsRes, rsvpRes, profileRes, teamsRes] = await Promise.all([
+  const chat = supabase as unknown as SupabaseClient
+  const chatP = moduleOn('chat') ? chat.rpc('chat_home') : null
+  const chatReportsP = moduleOn('chat') && isAdmin(role) ? chat.rpc('chat_reported') : null
+
+  const [proposalsRes, tasksRes, myProjectsRes, appsRes, bookingsRes, myAgreementsRes, rsvpRes, profileRes, teamsRes, badgesRes] = await Promise.all([
     // Open proposals, with every vote and the voter's role (for "you haven't voted" and "approved")
     member
       ? supabase.from('proposals')
@@ -84,7 +92,11 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
     // My circles (as on Meetings): the ones I lead and the ones I'm on a team of
     supabase.from('user_profiles').select('lead_circles').eq('id', userId).maybeSingle(),
     supabase.from('org_unit_members').select('org_units(circle)').eq('user_id', userId),
+    // Badges I got this week (M08)
+    badgesDb(supabase).from('badge_awards').select('id, edition, awarded_at, badges(title)').eq('user_id', userId).is('taken_back_at', null).gte('awarded_at', WEEK_AGO()),
   ])
+
+  const [chatRes, chatReportsRes] = await Promise.all([chatP, chatReportsP])
 
   // ── Needs you ──
   type P = { id: string; title: string; closes_at: string | null; votes: (Vote & { created_at: string })[] }
@@ -127,6 +139,17 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
   const reports = (await reportsP)?.count ?? 0
   if (reports) needs.push({ key: 'reports', icon: 'flag', title: `${plural(reports, 'new report')} (bugs and feature requests)`, line: 'Admins', href: '/admin/reports' })
 
+  // The chat: someone mentioned you needs you; other new messages are news. Admins: messages people reported
+  if (chatRes?.data) {
+    for (const t of (chatRes.data as unknown as ChatHome).topics) {
+      const href = `/chat?t=${t.slug}`
+      if (t.mentions) needs.push({ key: `chat-at-${t.id}`, icon: 'at', title: `${plural(t.mentions, 'mention')} of you in ${t.name}`, line: 'Chat', href })
+      else if (t.unread && t.notify === 'all') activity.push({ key: `chat-${t.id}`, icon: 'chat', title: `${t.unread > 99 ? '99+' : t.unread} new in ${t.name}`, line: t.last ? `${t.last.name}: ${t.last.body}`.slice(0, 80) : 'Chat', href, at: t.last?.at })
+    }
+  }
+  const flagged = (chatReportsRes?.data as unknown as unknown[] | null)?.length ?? 0
+  if (flagged) needs.push({ key: 'chat-reports', icon: 'flag', title: `${plural(flagged, 'reported message')} in the chat`, line: 'Admins', href: '/chat?reported=1' })
+
   // ── Activity (last 7 days) ──
   const weekAgo = Date.now() - 7 * DAY
   for (const p of proposals) {
@@ -146,6 +169,11 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
       title: accepted ? `Your offer on ${project} was accepted` : `Your offer on ${project} was declined`,
       line: accepted ? 'You’re on the team' : 'See the agreement', href: accepted ? `/operations/${a.project_id}` : '/agreements', at: a.updated_at,
     })
+  }
+
+  for (const a of (badgesRes.data ?? []) as unknown as { id: string; edition: string; awarded_at: string; badges: { title: string } | { title: string }[] | null }[]) {
+    const title = one(a.badges)?.title
+    if (title) activity.push({ key: `badge-${a.id}`, icon: 'badge', title: `You earned a badge: ${badgeName({ title, edition: a.edition })}`, line: 'See it and share it', href: '/achievements', at: a.awarded_at })
   }
 
   if (moduleOn('meetings')) {

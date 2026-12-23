@@ -174,7 +174,7 @@ function PersonCard({ p, signedIn }: { p: MemberCard; signedIn: boolean }) {
   const offer = signedIn ? p.offers[0] : undefined
   const line = offer ?? p.headline ?? null
   return (
-    <Link href={p.username ? `/u/${p.username}` : '#'} className={cx('mb4-card mbr-card', p.you && 'mb4-card--you')}>
+    <Link prefetch={false} href={p.username ? `/u/${p.username}` : '#'} className={cx('mb4-card mbr-card', p.you && 'mb4-card--you')}>
       <span className="mbr-card__top">
         {p.avatar
           ? <img loading="lazy" decoding="async" src={p.avatar} alt="" className="v4-avatar mb4-card__av" />

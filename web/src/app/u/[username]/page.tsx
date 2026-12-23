@@ -8,6 +8,7 @@ import { HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { loadHostingFacts } from '@/core/lib/hosting-questions'
 import { loadStayedLine } from '@/core/lib/tiers'
 import { Button, Icon } from '@/core/components/v4'
+import { loadProfileBadges } from '@/modules/m08-contributions/badges'
 import '@/modules/m01-network/profile-review.css'
 
 export default async function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
@@ -107,6 +108,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const hosting = isOwn && HOSTING_QUESTIONS ? await loadHostingFacts(supabase, profile.id) : null
   // "Stayed at <community>: Mar–May 2026" (member tiers; the database says who may see it)
   const stayed = user ? await loadStayedLine(supabase, profile.id) : null
+  // The badges they chose to share (M08)
+  const badges = user ? await loadProfileBadges(supabase, profile.id) : []
   // Your own profile says who sees each tab
   const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data)?.visibility) : null
 
@@ -114,7 +117,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     <UserProfileClient
       profile={profile as any} bio={(bioRes.data ?? null) as BioData | null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
       isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
-      shown={shown} visibility={visibility} stayed={stayed}
+      shown={shown} visibility={visibility} stayed={stayed} badges={badges}
     />
   )
 }

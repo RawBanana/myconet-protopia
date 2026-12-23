@@ -11,6 +11,8 @@ Ideas  →  Backlog  →  In progress  →  Review  →  Done
 | Route | File |
 |-------|------|
 | `/operations` | `app/operations/page.tsx` → `OpsClient` (Project Kanban) |
+| `/operations?tab=projects` | the **Projects** tab: `InitiativesTab` (`/operations/projects` leads there) |
+| `/operations/projects/[id]` | `app/operations/projects/[id]/page.tsx` → `InitiativeClient` (a project's page) |
 | `/operations/new` | `app/operations/new/page.tsx` → `NewProjectClient` (admin direct-create) |
 | `/operations/[id]` | `app/operations/[id]/page.tsx` → `ProjectDetailClient` (per-project Kanban) |
 
@@ -31,6 +33,24 @@ Ideas  →  Backlog  →  In progress  →  Review  →  Done
 | `CirclePicker.tsx` | Re-exports the shared v4 `CirclePicker` (`@/core/components/v4/CirclePicker`): every circle field shows the seals. |
 | `TagPicker.tsx` | Tags (`tags text[]` on `projects` and `deliverables`, migration `20270115000000_task_tags.sql`): pick or type, pills in a delicate tint per tag (decision #133) on cards, the board's **All tags** filter. |
 | `types.ts` | Shared types — `Project`, `ProjectSummary`, `Deliverable`, `ProjectUpdate`, `CollaborationAgreement`, `MyProposal`. |
+
+## Projects: the layer above tasks (Roux, 21 Dec 2026)
+
+**Watch the names.** On screen: project → tasks → subtasks. In the database: `initiatives` → `projects` →
+`deliverables`, because `projects` already held the board's tasks. Everywhere else in this README "project" is the
+table, so a task on screen.
+
+- `initiatives`: title, description, status (`planned | active | paused | done`), one lead, start and target date.
+  Tasks point at it with `initiative_id`, on `projects` and on `deliverables` with no project. A trigger keeps it null on
+  a subtask, which follows its task. Deleting a project keeps its tasks. Tasks from any circle can be in one.
+- Who: anyone signed in reads; admins, circle leads and task leads start one; its lead, whoever started it and admins
+  change it. Putting a task in a project is an edit of the task, so the task's own rule decides.
+- Progress (`lib/initiatives.ts`, tested) counts a bigger task's subtasks, or the task itself when it has none.
+- `lib/initiatives-data.ts` reads them apart from the board's queries and returns null when it can't (a visitor, or
+  migration `20270214900000` not applied), and then Operations shows no projects and works as before.
+- On the board: the project on each card, the **All projects** filter (`?project=`), **Put in project…** in Select, and
+  **Project** in both task windows.
+- Not yet: projects in the second brain (`board.md`), and the assistant filing tasks into them.
 
 ## The project manager (v4.25.0)
 

@@ -1,0 +1,71 @@
+/* The Schedule tab (modules/schedule/SchedulePage.tsx): the kitchen whiteboard as a grid, a duty a row, a day a column */
+
+.sched-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+.sched-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.sched-scroll { overflow-x: auto; margin: 8px 0; border: 1px solid var(--rv-line, #e5e7eb); border-radius: 12px; }
+.sched-grid { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.sched-grid th, .sched-grid td { border-bottom: 1px solid var(--rv-line, #e5e7eb); padding: 6px; vertical-align: top; text-align: left; }
+.sched-grid thead th { font-weight: 600; position: sticky; top: 0; background: var(--rv-bg, #fff); }
+.sched-grid thead th span { display: block; font-weight: 400; font-size: 12px; color: var(--rv-muted, #6b7280); }
+.sched-grid td { border-left: 1px solid var(--rv-line, #f0f0f0); width: 12%; }
+.sched-grid .sched-duty { width: 16%; min-width: 150px; position: sticky; left: 0; background: var(--rv-bg, #fff); z-index: 1; }
+.sched-duty b { display: block; }
+.sched-duty span { display: block; font-size: 12px; font-weight: 400; color: var(--rv-muted, #6b7280); }
+.sched-section th { background: var(--rv-soft, #f6f6f4); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--rv-muted, #6b7280); }
+.sched-grid .is-today { background: rgba(250, 204, 21, .12); }
+.sched-grid td.is-off { background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, .03) 6px 12px); }
+.sched-grid td.is-short { background: #fef2f2; box-shadow: inset 0 -2px 0 #ef4444; }
+.sched-name.is-open { background: #fee2e2; color: #b91c1c; border: 1px dashed #ef4444; font-weight: 600; }
+.sched-edit select { display: block; width: 100%; margin-bottom: 4px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--rv-line, #d1d5db); background: #fff; font: inherit; }
+
+.sched-cell { all: unset; display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; width: 100%; cursor: default; }
+.sched-cell:not(:disabled) { cursor: pointer; }
+.sched-cell:not(:disabled):hover { outline: 1px dashed var(--rv-muted, #9ca3af); outline-offset: 2px; border-radius: 6px; }
+.sched-empty { color: var(--rv-muted, #9ca3af); }
+
+.sched-name { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 13px; line-height: 20px; background: #eef2ff; }
+.sched-name.is-regular { background: #ecfdf5; }
+.sched-name.is-auto { background: #eef2ff; }
+.sched-name.is-hand { background: #fff7ed; }
+.sched-name.is-new { background: #fef9c3; }
+.sched-here td { font-size: 12px; }
+.sched-here td b { display: block; font-size: 14px; }
+.sched-here .sched-name { margin: 2px 2px 0 0; background: #f3f4f6; }
+.sched-here .sched-name.is-new { background: #fef9c3; }
+.sched-key .sched-name { font-size: 12px; }
+
+.sched-edit input { width: 100%; padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; }
+.sched-edit div { margin-top: 4px; display: flex; gap: 4px; }
+
+.sched-duties { display: grid; gap: 6px; margin: 8px 0 16px; }
+.sched-dutyrow { border: 1px solid var(--rv-line, #e5e7eb); border-radius: 10px; padding: 8px 10px; }
+.sched-dutyrow.is-inactive { opacity: .6; }
+.sched-dutyhead { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.sched-dutyhead span { font-size: 13px; color: var(--rv-muted, #6b7280); }
+.sched-regs { flex-basis: 100%; }
+.sched-form { display: grid; gap: 8px; margin-top: 10px; max-width: 560px; }
+.sched-form label { display: grid; gap: 3px; font-size: 13px; }
+.sched-form input:not([type=checkbox]), .sched-form select { padding: 6px 8px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 8px; font: inherit; }
+.sched-form .sched-check { display: flex; gap: 6px; align-items: center; }
+.sched-form small { color: var(--rv-muted, #6b7280); }
+.sched-days { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.sched-days button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rv-line, #d1d5db); font-size: 12px; }
+.sched-days button.is-on { background: #111827; color: #fff; border-color: #111827; }
+.sched-regular { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.sched-name.is-off { text-decoration: line-through; opacity: .6; }
+.sched-regular input { padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; }
+.sched-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sched-table th, .sched-table td { padding: 6px 8px; border-bottom: 1px solid var(--rv-line, #e5e7eb); text-align: left; }
+.sched-table small { color: var(--rv-muted, #6b7280); }
+.sched-table input:not([type=checkbox]), .sched-table select { padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; max-width: 200px; }
+.sched-table input[type=number] { width: 90px; }
+.sched-eat td { font-size: 12px; }
+.sched-eat td b { display: block; font-size: 14px; }
+.sched-eat td span { display: block; }
+.sched-muted { color: var(--rv-muted, #6b7280); }
+.sched-food { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #fff7ed; font-size: 14px; }
+.sched-allergy { color: #b91c1c; font-weight: 600; }
+.sched-avoid { white-space: nowrap; font-size: 12px; } .sched-avoid label { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; }
+.sched-here .sched-name a { color: inherit; text-decoration: none; }
+.sched-here .sched-name a:hover { text-decoration: underline; }

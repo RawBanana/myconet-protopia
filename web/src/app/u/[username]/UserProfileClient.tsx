@@ -48,6 +48,7 @@ interface Props {
   shown?: import('@/core/lib/public-profile').SectionKey[] | null
   visibility?: import('@/core/lib/public-profile').Visibility | null
   stayed?: { line: string; nowHere: boolean } | null
+  badges?: import('@/modules/m08-contributions/badges').ProfileBadge[]
 }
 
 const OCEAN_TRAITS = [
@@ -151,14 +152,14 @@ function UrgencyColor(urgency: string) {
 
 const LINK_ICONS: Record<string, any> = { website: Globe, instagram: AtSign, linkedin: AtSign, twitter: AtSign }
 
-export default function UserProfileClient({ profile: p, bio, offers, requests, isOwn, signedIn, fullProfile, growth, match, circles: theirCircles = [], hosting, shown, visibility, stayed }: Props) {
+export default function UserProfileClient({ profile: p, bio, offers, requests, isOwn, signedIn, fullProfile, growth, match, circles: theirCircles = [], hosting, shown, visibility, stayed, badges }: Props) {
   const full = fullProfile ?? signedIn
   const [tab, setTab] = useState('about')
   const circleSet = useCircles()
   const V4 = true
   // Design review (decisions #60–#64): one page you scroll, what matters first at the top
   if (V4) {
-    return <ProfileReview profile={p} bio={bio} offers={offers} requests={requests} isOwn={isOwn} signedIn={signedIn} full={full} growth={growth} match={match} circles={theirCircles} hosting={hosting} shown={shown} visibility={visibility} stayed={stayed} />
+    return <ProfileReview profile={p} bio={bio} offers={offers} requests={requests} isOwn={isOwn} signedIn={signedIn} full={full} growth={growth} match={match} circles={theirCircles} hosting={hosting} shown={shown} visibility={visibility} stayed={stayed} badges={badges} />
   }
 
   const displayName = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.username
@@ -172,7 +173,7 @@ export default function UserProfileClient({ profile: p, bio, offers, requests, i
 
   const v4Head = (
     <>
-      <Link href="/members" className="v4-back"><V4Icon name="left" size={14} />Members</Link>
+      <Link href="/people" className="v4-back"><V4Icon name="left" size={14} />People</Link>
       <div className="pf4-head">
         {p.avatar_url ? <img src={p.avatar_url} alt="" className="pf4-av" /> : <span className="pf4-av">{initial}</span>}
         <div className="pf4-who">

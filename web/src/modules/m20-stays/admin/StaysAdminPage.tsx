@@ -13,6 +13,8 @@ import { needsAction, todayRows } from './next-action'
 import { STAY_SETTINGS } from '../lib/config'
 import { requestClashes } from '../lib/overlaps'
 import { StaysLocked } from './StaysLocked'
+import { renderCamping } from './camping-server'
+import { PeopleTabs } from '@/modules/people/PeopleTabs'
 import { renderBookings } from '@/modules/m15-bookings/BookingsPage'
 import { MonthGrid, MonthsTable, monthKey, type LooseBooking } from './SheetViews'
 import { LogList, type LogRow } from './LogList'
@@ -24,7 +26,7 @@ import '../stays-admin.css'
 import type { Db } from '@/core/types/database'
 
 export type PeopleView = 'contacts' | 'pipeline' | 'payments' | 'log' | 'months' | 'roles'
-export type BookingsView = 'calendar' | 'arrivals' | 'work-trade' | 'rooms' | 'tools'
+export type BookingsView = 'calendar' | 'arrivals' | 'work-trade' | 'rooms' | 'camping' | 'tools'
 /**
  * Admin is People and Bookings (Sonia, 28 Nov: "a people list with contacts as a regular CRM, and bookings with a
  * calendar as we have now - that matches the team's split"): People is the team's CRM sheet, Bookings its Availability
@@ -33,7 +35,7 @@ export type BookingsView = 'calendar' | 'arrivals' | 'work-trade' | 'rooms' | 't
 const PEOPLE_TABS: { key: PeopleView; label: string; href: string }[] = [
   { key: 'contacts', label: 'Contacts', href: '/admin/people' }, { key: 'pipeline', label: 'Pipeline', href: '/admin/people?view=pipeline' },
   { key: 'payments', label: 'Payments', href: '/admin/people?view=payments' }, { key: 'log', label: 'Log', href: '/admin/people?view=log' },
-  { key: 'months', label: 'Months', href: '/admin/people?view=months' }, { key: 'roles', label: 'Roles', href: '/admin/people/roles' },
+  { key: 'months', label: 'Months', href: '/admin/people?view=months' },
 ]
 /** Bookings' daily views (decision #116): the Calendar is the page; Rooms and Tools & spaces are setup, behind Manage places */
 const BOOKINGS_TABS: { key: BookingsView; label: string; href: string }[] = [
@@ -44,7 +46,7 @@ const BOOKINGS_TABS: { key: BookingsView; label: string; href: string }[] = [
   { key: 'work-trade', label: 'Work-trade', href: '/admin/bookings?view=work-trade' },
 ]
 const MANAGE_TABS: { key: BookingsView; label: string; href: string }[] = [
-  { key: 'rooms', label: 'Rooms', href: '/admin/bookings/rooms' }, { key: 'tools', label: 'Tools & spaces', href: '/admin/bookings/tools' },
+  { key: 'rooms', label: 'Rooms', href: '/admin/bookings/rooms' }, { key: 'camping', label: 'Camping', href: '/admin/bookings/camping' }, { key: 'tools', label: 'Tools & spaces', href: '/admin/bookings/tools' },
 ]
 export const PEOPLE_VIEWS = PEOPLE_TABS.map(t => t.key)
 export const BOOKINGS_VIEWS = [...BOOKINGS_TABS, ...MANAGE_TABS].map(t => t.key)
@@ -53,7 +55,7 @@ function Tabs<K extends string>({ tabs, on, counts = {} }: { tabs: { key: K; lab
   return (
     <nav className="v4-seg v4-seg--links sty-views" aria-label="Views">
       {tabs.map(t => (
-        <Link key={t.key} href={t.href} className={t.key === on ? 'on' : undefined} aria-current={t.key === on ? 'page' : undefined}>
+        <Link prefetch={false} key={t.key} href={t.href} className={t.key === on ? 'on' : undefined} aria-current={t.key === on ? 'page' : undefined}>
           {t.label}{(counts[t.key] ?? 0) > 0 && <span className="sty-tabn">{counts[t.key]}</span>}
         </Link>
       ))}
@@ -65,15 +67,16 @@ function Tabs<K extends string>({ tabs, on, counts = {} }: { tabs: { key: K; lab
 export function PeopleHead({ on, counts }: { on: PeopleView; counts?: Partial<Record<PeopleView, number>> }) {
   return (
     <>
-      <PageHeader title="People" subtitle="Everyone who asked to stay or joined, where they are, and the one thing to do next for each."
-        actions={<Button size="sm" icon="plus" href="/admin/stays/new">Add a stay or lead</Button>} />
-      <Tabs tabs={PEOPLE_TABS} on={on} counts={counts} />
+      <PageHeader title="People" subtitle={on === 'roles' ? 'Each person’s role and circles.' : 'Everyone who asked to stay, from the first message to the last payment, and the one thing to do next for each.'}
+        actions={on === 'roles' ? undefined : <Button size="sm" icon="plus" href="/admin/stays/new">Add a stay or lead</Button>} />
+      <PeopleTabs on={on === 'roles' ? 'roles' : 'requests'} />
+      {on !== 'roles' && <Tabs tabs={PEOPLE_TABS} on={on} counts={counts} />}
     </>
   )
 }
 
 export function BookingsHead({ on, counts }: { on: BookingsView; counts?: Partial<Record<BookingsView, number>> }) {
-  if (on === 'rooms' || on === 'tools') {
+  if (MANAGE_TABS.some(t => t.key === on)) {
     return (
       <>
         <PageHeader title="Manage places" subtitle="The rooms (prices, photos, approval) and the tools and spaces: setup, not the daily view."
@@ -84,9 +87,12 @@ export function BookingsHead({ on, counts }: { on: BookingsView; counts?: Partia
   }
   return (
     <>
-      <PageHeader title="Bookings" subtitle="Who stays where, night by night."
-        actions={<Button size="sm" variant="secondary" icon="box" href="/admin/bookings/rooms">Manage places</Button>} />
-      <Tabs tabs={BOOKINGS_TABS} on={on} counts={counts} />
+      {/* One line: the calendar starts as high as it can (Roux, 21 Dec 2026: "optimize the top of the page") */}
+      <header className="bk-head">
+        <h1 className="v4-ph__title">Bookings</h1>
+        <Tabs tabs={BOOKINGS_TABS} on={on} counts={counts} />
+        <Button size="sm" variant="secondary" icon="box" href="/admin/bookings/rooms">Manage places</Button>
+      </header>
     </>
   )
 }
@@ -178,7 +184,7 @@ export async function renderBookingsAdmin(view: BookingsView, opts: { month?: st
   const shownMonth = opts.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(opts.month) ? opts.month : monthKey(today)
   const ctx = { access: gate.access, today, meetLink: STAY_SETTINGS?.meetLink ?? '', holdDays: STAY_SETTINGS?.holdDays ?? 3 }
   return (
-    <div className="v4-page sty">
+    <div className={`v4-page sty${MANAGE_TABS.some(t => t.key === view) ? '' : ' bk-page'}`}>
       <BookingsHead on={view} counts={counts} />
       {view === 'calendar' && <MonthGrid data={data} peopleOf={peopleOf} loose={loose} month={shownMonth} today={today} rows={people} ctx={ctx} />}
       {view === 'arrivals' && await (async () => {
@@ -191,6 +197,7 @@ export async function renderBookingsAdmin(view: BookingsView, opts: { month?: st
       {view === 'work-trade' && <WorkTrade rows={workTrade} others={workTradeOthers} canSet={gate.access.admin || gate.access.host} canSetHours={gate.access.admin} />}
       {/* The places to stay (the Bookings inventory, accommodation only) and the tools and spaces, each in its own tab */}
       {view === 'rooms' && await renderBookings('stays', { tab: 'manage', item: opts.item }, { admin: true, embedded: true })}
+      {view === 'camping' && await renderCamping(gate.supabase, gate.access.admin, today)}
       {view === 'tools' && await renderBookings('resources', { tab: 'manage', item: opts.item }, { admin: true, embedded: true })}
     </div>
   )
@@ -322,7 +329,7 @@ export function StayTimeline({ data, today, peopleOf }: { data: StaysData; today
                 {shown.filter(s => s.item_id === r.id).map(s => {
                   const left = at(s.check_in!), width = Math.max(1, at(s.check_out!) - left)
                   return (
-                    <Link key={s.id} href={`/admin/stays/${s.id}`} className={`stl-bar stl-bar--${kind(s)}${clashes.has(s.id) ? ' stl-bar--clash' : ''}`}
+                    <Link prefetch={false} key={s.id} href={`/admin/stays/${s.id}`} className={`stl-bar stl-bar--${kind(s)}${clashes.has(s.id) ? ' stl-bar--clash' : ''}`}
                       style={{ left: `${(left / DAYS) * 100}%`, width: `${(width / DAYS) * 100}%` }}
                       title={`${partyName(peopleOf.get(s.id) ?? [])} · ${dates(s.check_in, s.check_out)} · ${STAGE_LABEL[s.stage]}${s.stage === 'confirmed' && s.hold_until ? ` · held until ${day(s.hold_until)}` : ''}`}>
                       {(peopleOf.get(s.id) ?? []).find(p => p.is_booker)?.first_name ?? STAGE_LABEL[s.stage]}

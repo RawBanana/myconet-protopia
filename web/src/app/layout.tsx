@@ -46,7 +46,8 @@ export async function generateMetadata(): Promise<Metadata> {
       ...(image ? { images: [{ url: image, width: 1200, height: 630, alt: COMMUNITY_NAME }] } : {}),
     },
     twitter: { card: image ? 'summary_large_image' : 'summary', title: TITLE, description: DESCRIPTION, ...(image ? { images: [image] } : {}) },
-    icons: branding.logo_url ? { icon: branding.logo_url, apple: branding.logo_url } : undefined,
+    icons: { icon: branding.logo_url || '/app/icon-192.png', apple: '/app/icon-192.png' },
+    appleWebApp: { capable: true, title: COMMUNITY_NAME, statusBarStyle: 'default' },
   }
 }
 
@@ -58,12 +59,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   let role = 'explorer'
   let me: { name: string; avatar: string | null; username: string | null; tier?: string | null } | null = null
-  if (user) {
-    const { data: profile } = await supabase
+  // Together, not one after the other: who they are, where they are and their stay
+  const [profileRes, tier, myStay] = user ? await Promise.all([
+    supabase
       .from('user_profiles')
       .select('role, first_name, last_name, username, avatar_url')
       .eq('id', user.id)
-      .maybeSingle()
+      .maybeSingle(),
+    loadMyTier(supabase, user.id),
+    // Their stay also feeds the next step, when it needs something from them (Sonia, 6 Dec: decision #154)
+    STAYS_ON ? loadMyStay(supabase, user.id) : null,
+  ]) : [null, null, null]
+  if (user) {
+    const profile = profileRes?.data
     role = profile?.role ?? 'explorer'
     me = profile ? {
       name: [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username || 'You',
@@ -72,14 +80,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // Member tiers on: explorers, joining members and members are shown where they are (Explorer · Guest · On site ·
     // Extended community, LEXICON.md › Members); leads and admins keep their role
     if (me && ['explorer', 'joining', 'member'].includes(role)) {
-      const t = await loadMyTier(supabase, user.id)
-      if (t) me.tier = TIER_LABEL[t.tier]
+      if (tier) me.tier = TIER_LABEL[tier.tier]
     }
   }
   // The v4 menu's next step and counts, and who you are for its foot (only for the v4 look)
   // Join the portal / Stay with us / Your stay as buttons (Sonia, 28 Nov), by who's looking and their own stay
-  // Their stay also feeds the next step, when it needs something from them (Sonia, 6 Dec: decision #154)
-  const myStay = STAYS_ON && user ? await loadMyStay(supabase, user.id) : null
   const cta = STAYS_ON ? stayCta(!!user, isJoiningOrAbove(role), myStay) : null
   const menu = { ...await loadMenuState(supabase, user?.id ?? null, role, myStay), me, cta }
 

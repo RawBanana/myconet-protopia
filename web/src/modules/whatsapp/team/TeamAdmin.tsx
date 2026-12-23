@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PageHeader } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
-import type { Member, TeamAsk, TeamChange, TeamPerson, TeamSettings } from './store'
+import type { InviteGuest, Member, TeamAsk, TeamChange, TeamPerson, TeamSettings } from './store'
 
 /**
  * Admin › WhatsApp › Team: who on the team gets a morning list of their tasks on WhatsApp (number, language, time,
@@ -27,7 +27,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const FIELD_LABEL: Record<string, string> = { status: 'Status', due_date: 'Due date', progress: 'Progress', note: 'Note', new_task: 'New task (draft)' }
 const STATUS_LABEL: Record<string, string> = { backlog: 'To do', in_progress: 'In progress', review: 'Review', done: 'Done' }
 
-interface Data { settings: TeamSettings; people: TeamPerson[]; asks: TeamAsk[]; changes: TeamChange[]; members: Member[] }
+interface Data { settings: TeamSettings; people: TeamPerson[]; asks: TeamAsk[]; changes: TeamChange[]; members: Member[]; invites: InviteGuest[] }
 
 async function call(init?: RequestInit): Promise<{ ok: true; body: Data } | { ok: false; error: string }> {
   const res = await fetch('/api/admin/whatsapp/team', { cache: 'no-store', ...init, headers: { 'Content-Type': 'application/json' } }).catch(() => null)
@@ -115,6 +115,41 @@ export default function TeamAdmin() {
             <label style={label}>At</label>
             <input type="time" style={field} defaultValue={String(s.arrivals_ask_at ?? '16:00').slice(0, 5)} disabled={busy}
               onBlur={e => post({ action: 'settings', ...s, arrivals_ask_at: e.target.value }, 'Saved.')} />
+          </>)}
+        </section>
+
+        <section style={card}>
+          <h2 style={h2}>Guest community invite</h2>
+          <p style={hint}>The day before guests arrive, each adult on a confirmed or paid stay with a phone number gets the link to the Protopia WhatsApp community, with an invitation to say hello. Once per stay, from the time below until midnight, so stays confirmed later in the day still get it.</p>
+          {s.community_invite_on === undefined ? <p style={hint}>Not set up in the database yet.</p> : (<>
+            <label style={label}>Community link</label>
+            <input style={{ ...field, width: '100%', maxWidth: 460 }} defaultValue={s.community_invite_link ?? ''} disabled={busy}
+              placeholder="https://chat.whatsapp.com/…"
+              onBlur={e => e.target.value.trim() !== (s.community_invite_link ?? '') && post({ action: 'settings', ...s, community_invite_link: e.target.value }, 'Link saved.')} />
+            <p style={hint}>In WhatsApp: the community › Invite members › Copy link. Paste it as it is; the part after “?” is dropped.</p>
+            <label style={{ ...p, display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+              <input type="checkbox" checked={!!s.community_invite_on} disabled={busy || !s.community_invite_link}
+                onChange={e => post({ action: 'settings', ...s, community_invite_on: e.target.checked }, e.target.checked ? 'Guests arriving tomorrow will get the invite.' : 'Community invites are off.')} />
+              Send the invite the day before they arrive
+            </label>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div><label style={label}>From</label>
+                <input type="time" style={field} defaultValue={String(s.community_invite_at ?? '10:00').slice(0, 5)} disabled={busy}
+                  onBlur={e => post({ action: 'settings', ...s, community_invite_at: e.target.value }, 'Saved.')} /></div>
+              <div><label style={label}>Language</label>
+                <select style={field} value={s.community_invite_lang ?? 'en'} disabled={busy}
+                  onChange={e => post({ action: 'settings', ...s, community_invite_lang: e.target.value }, 'Saved.')}>
+                  <option value="en">English</option><option value="es">Spanish</option>
+                </select></div>
+              <div><label style={label}>Template</label>
+                <input style={field} defaultValue={s.community_invite_template ?? 'protopia_community_invite'} disabled={busy}
+                  onBlur={e => e.target.value.trim() !== s.community_invite_template && post({ action: 'settings', ...s, community_invite_template: e.target.value.trim() }, 'Saved.')} /></div>
+            </div>
+            <p style={hint}>The template is used when a guest hasn’t written to us in the last 24 hours. Its text has {'{{1}}'} for their first name and {'{{2}}'} for the link, so changing the link needs no new template.</p>
+            <label style={label}>Arriving tomorrow</label>
+            {data.invites.length === 0 ? <p style={hint}>Nobody with a phone number on a confirmed stay.</p> : data.invites.map(g => (
+              <div key={g.phone + g.check_in} style={{ ...hint, margin: '2px 0' }}>{g.first_name} · +{g.phone} · {g.already_sent ? 'invite sent' : 'not sent yet'}</div>
+            ))}
           </>)}
         </section>
 

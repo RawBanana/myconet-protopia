@@ -23,6 +23,9 @@ import { valueList } from '@/core/lib/skills-interests'
 import { homesLabel } from '@/core/lib/homes'
 import './profile-review.css'
 import { fmtDate } from '@/core/lib/format'
+import { BadgeArt } from '@/modules/m08-contributions/BadgeArt'
+import { badgeName } from '@/modules/m08-contributions/badge-art'
+import '@/modules/m08-contributions/badges.css'
 
 type Ocean = { openness?: number; conscientiousness?: number; extraversion?: number; agreeableness?: number; neuroticism?: number }
 
@@ -58,6 +61,8 @@ export interface ReviewProfileProps {
   visibility?: Visibility | null
   /** Member tiers: "Mar–May 2026 · Jan 2027", and whether they're here now (null: none, or not for this reader) */
   stayed?: { line: string; nowHere: boolean } | null
+  /** The badges they chose to share (M08) */
+  badges?: import('@/modules/m08-contributions/badges').ProfileBadge[]
 }
 
 const OCEAN: { key: keyof Ocean; label: string }[] = [
@@ -87,7 +92,7 @@ function monthYear(d?: string) {
   return d ? fmtDate(d, 'monthYear') : ''
 }
 
-export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting, shown = null, visibility = null, stayed = null }: ReviewProfileProps) {
+export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting, shown = null, visibility = null, stayed = null, badges = [] }: ReviewProfileProps) {
   // Before joining (#71): the public card and what they offer; city, matches, circles and the rest open at joining.
   // With each person's own eyes (SECTION_VISIBILITY) the database already returned only what this reader may see.
   const eyes = shown != null
@@ -363,6 +368,11 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
     <div className="v4-page v4-page--wide pfr">
       {head}
       {tags}
+      {badges.length > 0 && (
+        <div className="bdg-row" aria-label="Badges">
+          {badges.map(b => <Link key={b.link} href={`/badge/${b.link}`} target="_blank" title={badgeName(b)} aria-label={badgeName(b)}><BadgeArt glyph={b.glyph} color={b.color} size={56} /></Link>)}
+        </div>
+      )}
       {!isOwn && next}
       <div className="pfr-split">
         <div className="pfr-main">

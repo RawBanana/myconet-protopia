@@ -8,8 +8,8 @@ import { plural } from '@/core/lib/format'
  */
 
 export interface StayRates { night?: number; week?: number; month?: number }
-/** `two`: the rates when two people share the place. */
-export interface StayPrices extends StayRates { two?: StayRates }
+/** `two`: the rates when two people share the place. `each`: the rates are a person, however many share it (camping). */
+export interface StayPrices extends StayRates { two?: StayRates; each?: boolean }
 
 export interface StayRules {
   /** ISO code, e.g. "USD" */
@@ -59,12 +59,17 @@ export function toStayPrices(v: unknown): StayPrices | null {
   const one = rates(v)
   const two = rates((v as { two?: unknown }).two)
   if (!hasAny(one) && !hasAny(two)) return null
-  return { ...one, ...(hasAny(two) ? { two } : {}) }
+  return { ...one, ...(hasAny(two) ? { two } : {}), ...((v as { each?: unknown }).each === true ? { each: true } : {}) }
 }
 
-/** The rates that apply to this many people: the "for two" set when it exists and two or more stay. */
+/** The rates that apply to this many people: times each person when the price is a person; else the "for two" set when it exists and two or more stay. */
 export function ratesFor(prices: StayPrices | null | undefined, guests: number): StayRates | null {
   if (!prices) return null
+  if (prices.each && hasAny(prices)) {
+    const n = Math.max(1, guests)
+    const times = (r: number | undefined) => (r === undefined ? undefined : r * n)
+    return { night: times(prices.night), week: times(prices.week), month: times(prices.month) }
+  }
   if (guests >= 2 && hasAny(prices.two)) return prices.two!
   return hasAny(prices) ? { night: prices.night, week: prices.week, month: prices.month } : null
 }
@@ -81,7 +86,7 @@ export function fmtMoney(amount: number, currency = STAY_RULES.currency): string
 /** "from $50 a night" for a card: the shortest rate the place has. */
 export function fromPrice(prices: StayPrices | null | undefined): string | null {
   if (!prices) return null
-  if (prices.night !== undefined) return `${fmtMoney(prices.night)} a night`
+  if (prices.night !== undefined) return `${fmtMoney(prices.night)} a ${prices.each ? 'person a ' : ''}night`
   if (prices.week !== undefined) return `${fmtMoney(prices.week)} a week`
   if (prices.month !== undefined) return `${fmtMoney(prices.month)} a month`
   return null

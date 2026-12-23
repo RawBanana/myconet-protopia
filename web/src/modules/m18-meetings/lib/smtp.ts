@@ -43,6 +43,8 @@ export interface SmtpMessage {
   messageId?: string
   inReplyTo?: string | null
   references?: string | null
+  /** A calendar invite (iCalendar), so mail apps show it as one and put it in the calendar */
+  calendar?: { method: 'REQUEST' | 'CANCEL'; ics: string }
 }
 
 export interface SmtpOptions {
@@ -127,7 +129,7 @@ function buildMessage(o: SmtpOptions, m: SmtpMessage): string {
   const part = (type: string, body: string) =>
     `--${boundary}\r\nContent-Type: ${type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap76(b64(body))}`
   // Base64 lines never start with ".", so no dot-stuffing is needed
-  return `${headers.join('\r\n')}\r\n\r\n${part('text/plain', m.text)}${part('text/html', m.html)}--${boundary}--\r\n`
+  return `${headers.join('\r\n')}\r\n\r\n${part('text/plain', m.text)}${part('text/html', m.html)}${m.calendar ? part(`text/calendar; method=${m.calendar.method}`, m.calendar.ics) : ''}--${boundary}--\r\n`
 }
 
 const validAddress = (s: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s)

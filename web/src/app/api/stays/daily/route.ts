@@ -10,6 +10,8 @@ import { logStay } from '@/modules/m20-stays/lib/server'
 import { EARLY } from '@/modules/m20-stays/lib/stages'
 import { addDays, partyName, todayKey } from '@/modules/m20-stays/lib/show'
 import type { StayPaymentRow, StayRow } from '@/modules/m20-stays/lib/types'
+import { moduleOn } from '@/core/lib/modules'
+import { readChat } from '@/modules/chat/server'
 
 /**
  * Stays' daily jobs, once a morning: POST with the x-stays-key header = the STAYS_DAILY_SECRET secret. The Worker's
@@ -37,6 +39,7 @@ import type { StayPaymentRow, StayRow } from '@/modules/m20-stays/lib/types'
  *      day after an arrival day nobody confirmed, the team is asked whether they came (never for test stays).
  *   4. Forget what is due (stays_forget_due).
  *   5. The morning summary to admins and the hospitality lead, only when something waits (arrivals to confirm too).
+ *   6. The portal reads the chat topics it may read and files ideas in Admin › Reports (modules/chat/server.ts).
  * Not here yet: the 48-hour form (step 8). The Wise email reader posts to /api/stays/payments/incoming on its own.
  * A Worker may make about 50 outside calls per request, so each job does a few stays per run.
  */
@@ -199,7 +202,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, day: today, done, summary, forgot })
+  // 6. Ideas from the chat. A failure is reported here and tried again tomorrow; the stays' jobs are done by now
+  const chat = moduleOn('chat') ? await readChat().catch(e => (e instanceof Error ? e.message : String(e))) : 'off'
+
+  return NextResponse.json({ ok: true, day: today, done, summary, forgot, chat })
 }
 
 /** No money goes through Stays for this one: Booked before (stays.booked_before: the money is in the team's sheet), or no

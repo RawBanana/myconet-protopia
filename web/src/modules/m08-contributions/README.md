@@ -1,47 +1,23 @@
-# M08 — Contributions
+# M08 — Achievements
 
-Achievement and badge system. Tracks visible contributions across the community. Currently shows earned badges; future versions will add logged hours, contribution points, and reputation scores.
-
-## Routes
+Badges people earn at Protopia and can share outside it (Roux, 22 Dec 2026).
 
 | Route | File |
-|-------|------|
-| `/achievements` | `app/achievements/page.tsx` → `ContributionsPage` |
+|---|---|
+| `/achievements` | `ContributionsPage` (server) → `AchievementsClient`: your badges, still to earn, and for admins giving, taking back and editing |
+| `/badge/<link>` | `app/badge/[link]/page.tsx`: the public page of a badge its person shared, without the portal around it |
+| `/badge/<link>/image` | The picture: 1200×630 for link previews, `?for=story` 1080×1920 for stories |
 
-## Files
+**Private until shared.** A badge is read by its person and the admins. `share_badge` (only its person) opens the public
+page with the name they type, and what it was for only if they tick it; `stop_sharing_badge` closes the page and its
+picture. The page never shows a portal profile, an id or who gave it, and asks search engines to stay away. Shared badges
+also show on the person's profile.
 
-| File | Purpose |
-|------|---------|
-| `ContributionsPage.tsx` | Server Component — renders the badge catalog, showing earned vs locked state per badge |
+**Given or earned.** `badges.how`: `given` by an admin (`give_badge`, `take_back_badge`), or `earned` by itself:
+`profile_complete`, `community_joiner`, `community_member` follow `user_achievements` (a trigger); `been_here` and
+`one_month` follow stays, once a day (`private.earn_stay_badges`, pg_cron). Admins add given badges on the page; a new
+earned one needs a migration.
 
-## Database tables
-
-| Table | Access |
-|-------|--------|
-| `user_achievements` | Read — list of achievements earned by the current user |
-
-Schema: `(id, user_id, achievement_key, earned_at)`
-
-## Badge catalog
-
-Badges are defined in `ContributionsPage.tsx` as a static `CATALOG` array. To add a new badge:
-1. Add an entry to `CATALOG` with `key`, `title`, `description`, `icon`, `color`, `hint`
-2. Add the corresponding upsert wherever the badge should be awarded (e.g., in `modules/home/HomePage.tsx` for role-based badges)
-
-## Current badges
-
-| Key | Awarded when |
-|-----|--------------|
-| `profile_complete` | Profile completion context reaches 100% (auto-awarded in `AppTopBar`) |
-| `community_joiner` | User's role is `joining` or above (awarded in `modules/home/HomePage.tsx`) |
-
-## Role gating
-
-Open to all — guests see the catalog in locked state with a sign-up CTA.
-
-## How to work on this module
-
-```bash
-cd web && npm run dev
-# http://localhost:3000/contributions
-```
+`badge-art.ts` draws every badge as one SVG text (a drawing of the land on a scalloped seal). Tables and rules:
+`instance/migrations/20270219900000_protopia_badges.sql`; test: `supabase/tests/badges-boundary.sql`.
+"Plan a stay" on the public page is `/book?via=badge`, so a booking says it came from a badge.

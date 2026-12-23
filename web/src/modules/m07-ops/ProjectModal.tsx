@@ -14,6 +14,8 @@ import { circleChangeBlock, projectEditBlock, type PermissionNotice } from '@/co
 import { CalendarPicker } from './CalendarPicker'
 import { PersonAvatar, PersonPicker, PeoplePicker, PeopleRead } from './PersonPicker'
 import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
+import { InitiativePicker } from './InitiativePicker'
+import { initiativeHref, type InitiativeOption } from './lib/initiatives'
 import { addedByText, emitTaskChange, type TaskPerson, type TaskTeamOption } from './TaskModal'
 import type { Deliverable, Project } from './types'
 import './task-window.css'
@@ -32,7 +34,7 @@ const STATUS_LABEL = Object.fromEntries(STATUSES)
  * subtasks at the bottom (open one, tick it done, add one), and Open full page for the rest (offers, updates, events).
  * Who may change it is the task page's rule (projectEditBlock; the database checks again).
  */
-export function ProjectModal({ project, subtasks, userId, userRole, leadCircles, people, teams, covered = false, tagSuggestions = STARTER_TAGS, onClose, onSaved, onOpenSubtask, onNotice }: {
+export function ProjectModal({ project, subtasks, userId, userRole, leadCircles, people, teams, covered = false, tagSuggestions = STARTER_TAGS, initiatives, onClose, onSaved, onOpenSubtask, onNotice }: {
   project: Project
   /** Its subtasks, as the board has them */
   subtasks: Deliverable[]
@@ -44,6 +46,8 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
   /** A subtask's window is open on top: Escape is for that one */
   covered?: boolean
   tagSuggestions?: string[]
+  /** The projects it can go in; left out where the task's own (initiative_id) isn't loaded */
+  initiatives?: InitiativeOption[]
   onClose: () => void
   onSaved: (project: Project) => void
   onOpenSubtask: (task: Deliverable) => void
@@ -60,6 +64,7 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
   const [deadline, setDeadline] = useState<string | null>(project.deadline ?? null)
   const [circle, setCircle] = useState(project.circle && circles.has(project.circle) ? project.circle : '')
   const [teamId, setTeamId] = useState(project.team_id ?? '')
+  const [initiativeId, setInitiativeId] = useState(project.initiative_id ?? '')
   const [tags, setTags] = useState<string[]>(project.tags ?? [])
   // Who leads it can change (Protopia's board review, 15 Dec: a lead who left stayed on their tasks, "I can't edit").
   // '' leaves it to whoever added it, as before
@@ -108,6 +113,7 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
       lead_user_id: leadId || null,
       people: others.filter(x => x !== (leadId || project.created_by)),
       ...(project.tags != null || tags.length ? { tags } : {}),
+      ...(initiatives ? { initiative_id: initiativeId || null } : {}),
     }
     // RLS rejects silently (0 rows, no error), so ask for the row back to tell
     const { data, error: e } = await supabase.from('projects').update(changes).eq('id', project.id).select('id')
@@ -199,6 +205,17 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
               </div>
             )}
           </div>
+
+          {initiatives && (
+            <div className="pm-field">
+              {label('Project', canManage ? 'pm-initiative' : undefined)}
+              {canManage
+                ? <InitiativePicker id="pm-initiative" value={initiativeId} onChange={setInitiativeId} initiatives={initiatives} />
+                : project.initiative_id
+                  ? <Link href={initiativeHref(project.initiative_id)} className="pm-read">{initiatives.find(i => i.id === project.initiative_id)?.title ?? 'Its project'} →</Link>
+                  : <div className="pm-read" style={{ color: 'var(--ink-4)' }}>No project</div>}
+            </div>
+          )}
 
           {seesPeople && (
             <div className="pm-field">

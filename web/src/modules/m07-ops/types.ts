@@ -24,6 +24,8 @@ export interface Project {
   people?: string[] | null
   /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
   tags?: string[] | null
+  /** The project it's in (lib/initiatives.ts: the layer above tasks); undefined when it wasn't loaded */
+  initiative_id?: string | null
 }
 
 export type ProjectSummary = Pick<Project, 'id' | 'title'>
@@ -65,6 +67,8 @@ export interface Deliverable {
   /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
   tags?: string[]
   created_at?: string | null
+  /** The project a task of its own is in; a subtask has none, it follows its task */
+  initiative_id?: string | null
 }
 
 export interface ProjectUpdate {

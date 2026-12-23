@@ -20,7 +20,7 @@ import { AddCircleMember } from './AddCircleMember'
 import ResponsibilityList, { roleRows } from './ResponsibilityList'
 import { AddCircleLead, RemoveLeadButton, useCircleLeads } from './CircleLeadsEditor'
 import { canEditUnit, canLeadCircle } from './lib/org'
-import { isJoiningOrAbove } from '@/core/lib/roles'
+import { isJoiningOrAbove, isOpsAdmin } from '@/core/lib/roles'
 import { isActiveProject } from '@/core/lib/project-status'
 import './circles-v4.css'
 import { fmtDate, plural } from '@/core/lib/format'
@@ -78,7 +78,7 @@ function Crumbs({ trail }: { trail: { label: string; href?: string }[] }) {
       {trail.map((x, i) => (
         <span key={i} className="cv4-crumbs__item">
           {i > 0 && <Icon name="right" size={12} className="cv4-crumbs__sep" />}
-          {x.href ? <Link href={x.href} onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); router.push(x.href!) } }}>{x.label}</Link> : <b aria-current="page">{x.label}</b>}
+          {x.href ? <Link prefetch={false} href={x.href} onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); router.push(x.href!) } }}>{x.label}</Link> : <b aria-current="page">{x.label}</b>}
         </span>
       ))}
     </nav>
@@ -162,7 +162,10 @@ function CircleCards(p: Props) {
         eyebrow="Community"
         title="Circles"
         subtitle={<>A circle looks after one area of community life. Subcircles are smaller groups inside a circle.</>}
-        actions={p.role === 'admin' ? <AddCircleButton /> : undefined}
+        actions={isOpsAdmin(p.role) ? <>
+          <Button variant="secondary" icon="users" href="/circles/core-team">Core team</Button>
+          {p.role === 'admin' && <AddCircleButton />}
+        </> : undefined}
       />
 
       <div className="cv4-cards">
@@ -179,7 +182,7 @@ function CircleCards(p: Props) {
           const next = f.upcomingOf(c)[0]
           const notes = p.meetingCounts?.[c] ?? f.meetingsOf(c).length
           return (
-            <Link key={c} href={`/circles?c=${encodeURIComponent(c)}`} className="v4-card v4-card--link cv4-card" style={{ ['--c' as string]: meta.color }}>
+            <Link prefetch={false} key={c} href={`/circles?c=${encodeURIComponent(c)}`} className="v4-card v4-card--link cv4-card" style={{ ['--c' as string]: meta.color }}>
               <div className="cv4-card__top">
                 <CircleSeal slug={c} size={40} className="cv4-seal" />
                 <div className="cv4-card__name">
@@ -267,7 +270,7 @@ function CircleCards(p: Props) {
           <SectionHead title="Admins" />
           <div className="v4-list cv4-admins">
             {p.directory.admins.map(a => (
-              <Link key={a.id} href={a.username ? `/u/${a.username}` : '#'} className="v4-row v4-row--click">
+              <Link prefetch={false} key={a.id} href={a.username ? `/u/${a.username}` : '#'} className="v4-row v4-row--click">
                 <span className="v4-row__lead"><Av name={a.name} url={f.avatar(a.id)} /></span>
                 <span className="v4-row__main"><b>{a.name}{a.id === p.userId ? ' (you)' : ''}</b><small>Admin · looks after every circle</small></span>
               </Link>
@@ -307,7 +310,7 @@ function CirclePage(p: Props & { slug: string }) {
       <h3 className="cv4-gtitle">{grp ?? top}</h3>
       <div className="v4-list">
         {list.filter(g => g.group === grp).map(g => (
-          <Link key={g.path} href={guideHref(g.path)} className="v4-row v4-row--click">
+          <Link prefetch={false} key={g.path} href={guideHref(g.path)} className="v4-row v4-row--click">
             <span className="v4-row__lead"><span className="v4-tile v4-tile--grey"><Icon name="book" /></span></span>
             <span className="v4-row__main"><b>{g.name}</b>{g.sub && <small>{g.sub}</small>}</span>
             <span className="v4-row__trail"><Icon name="right" size={14} /></span>
@@ -410,7 +413,7 @@ function CirclePage(p: Props & { slug: string }) {
 
   /* ── pieces shared by tabs ── */
   const taskRow = (t: CircleTask) => (
-    <Link key={t.id} href={t.project_id ? `/operations/${t.project_id}` : `/operations?circle=${encodeURIComponent(c)}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={t.id} href={t.project_id ? `/operations/${t.project_id}` : `/operations?circle=${encodeURIComponent(c)}`} className="v4-row v4-row--click">
       <span className="v4-row__main">
         <b>{t.title}</b>
         <small suppressHydrationWarning>{[t.project_title ? `in ${t.project_title}` : null, t.assignee_id === p.userId ? 'you' : t.assignee_name, t.due_date ? `due ${day(t.due_date)}` : null].filter(Boolean).join(' · ') || 'Not assigned yet'}</small>
@@ -419,14 +422,14 @@ function CirclePage(p: Props & { slug: string }) {
     </Link>
   )
   const projectRow = (x: CircleProject) => (
-    <Link key={x.id} href={`/operations/${x.id}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={x.id} href={`/operations/${x.id}`} className="v4-row v4-row--click">
       <span className="v4-row__main"><b>{x.title}</b>{signedIn && <small>{plural(subtasks.filter(t => t.project_id === x.id).length, 'open subtask')}</small>}</span>
       <span className="v4-row__trail"><StatusPill status={statusFromDb(x.status)} /></span>
     </Link>
   )
   const itemRow = (i: typeof taskItems[number]) => i.kind === 'p' ? projectRow(i.x) : taskRow(i.t)
   const eventRow = (e: typeof upcoming[number]) => (
-    <Link key={e.id} href={`/calendar?event=${e.id}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={e.id} href={`/calendar?event=${e.id}`} className="v4-row v4-row--click">
       <span className="v4-row__lead"><span className="cv4-date" suppressHydrationWarning><b suppressHydrationWarning>{new Date(e.starts_at).getDate()}</b><small suppressHydrationWarning>{fmtDate(e.starts_at, 'month')}</small></span></span>
       <span className="v4-row__main"><b>{e.title}</b><small suppressHydrationWarning>{[day(e.starts_at), e.all_day ? 'all day' : time(e.starts_at), e.location].filter(Boolean).join(' · ')}</small></span>
     </Link>
@@ -435,7 +438,7 @@ function CirclePage(p: Props & { slug: string }) {
   const personCard = (x: Person) => {
     const subs = subsOf(x.id)
     return (
-      <Link key={x.id} href={x.username ? `/u/${x.username}` : '#'} className="v4-card v4-card--link cv4-person">
+      <Link prefetch={false} key={x.id} href={x.username ? `/u/${x.username}` : '#'} className="v4-card v4-card--link cv4-person">
         <Av name={x.name} url={f.avatar(x.id)} color={meta.color} size="lg" />
         <span className="cv4-person__main">
           <b>{x.name}{x.id === p.userId ? ' (you)' : ''}</b>
@@ -536,7 +539,7 @@ function CirclePage(p: Props & { slug: string }) {
               <div className="v4-sec"><h2>Subcircles · {teams.length}</h2><button type="button" className="cv4-link no-min-height" onClick={() => go('subcircles')}>All subcircles →</button></div>
               <div className="cv4-minis">
                 {teams.map(t => (
-                  <Link key={t.id} href={subHref(c, t.id)} className="v4-card v4-card--link cv4-mini">
+                  <Link prefetch={false} key={t.id} href={subHref(c, t.id)} className="v4-card v4-card--link cv4-mini">
                     <b>{t.name}</b><small>{plural(f.membersOf(t.id).length, 'person', 'people')}</small>
                   </Link>
                 ))}
@@ -567,7 +570,7 @@ function CirclePage(p: Props & { slug: string }) {
                 {(p.extras.roles ?? []).map(r => (
                   <section key={r.key} className="v4-card cv4-role">
                     <div className="cv4-role__head">
-                      {r.path ? <Link href={guideHref(r.path)} className="cv4-role__name"><span className="v4-tile v4-tile--violet"><Icon name="badge" /></span><b>{r.title}</b></Link>
+                      {r.path ? <Link prefetch={false} href={guideHref(r.path)} className="cv4-role__name"><span className="v4-tile v4-tile--violet"><Icon name="badge" /></span><b>{r.title}</b></Link>
                         : <span className="cv4-role__name"><span className="v4-tile v4-tile--violet"><Icon name="badge" /></span><b>{r.title}</b></span>}
                       <span className="v4-tags">
                         {r.subcircle && <span className="v4-tag"><Icon name="circles" size={13} />{r.subcircle}</span>}
@@ -580,7 +583,7 @@ function CirclePage(p: Props & { slug: string }) {
                       ? <ResponsibilityList items={roleRows(r, guideHref)} />
                       : <p className="v4-hint">No roles or responsibilities yet.</p>}
                     <div className="cv4-role__foot">
-                      {r.path && <Link href={guideHref(r.path)} className="v4-hint">The whole role: first week, handing over, who to ask</Link>}
+                      {r.path && <Link prefetch={false} href={guideHref(r.path)} className="v4-hint">The whole role: first week, handing over, who to ask</Link>}
                       {writeGuides && r.path && <span className="cv4-actions">
                         {!r.key.includes('/') && <Button size="sm" variant="secondary" icon="plus" href={`${newGuide('role')}&parent=${encodeURIComponent(r.key)}`}>Role</Button>}
                         <Button size="sm" variant="secondary" icon="plus" href={`${newGuide('responsibility')}&role=${encodeURIComponent(r.key)}`}>Responsibility</Button>
@@ -673,7 +676,7 @@ function CirclePage(p: Props & { slug: string }) {
                   <article key={t.id} id={`sub-${t.id}`} className={`v4-card cv4-sub${picked === t.id ? ' cv4-sub--picked' : ''}`}>
                     <div className="cv4-card__top">
                       <span className="cv4-ico cv4-ico--sm" aria-hidden="true"><Icon name="users" size={18} /></span>
-                      <Link href={subHref(c, t.id)} className="cv4-card__name cv4-sub__link"><b>{t.name}</b><small>Subcircle of {meta.label} · open it →</small></Link>
+                      <Link prefetch={false} href={subHref(c, t.id)} className="cv4-card__name cv4-sub__link"><b>{t.name}</b><small>Subcircle of {meta.label} · open it →</small></Link>
                       {canEditUnit(t, p.members, p.userId, p.role, p.leadCircles) && <Button size="sm" variant="secondary" icon="pencil" onClick={() => p.onEdit(t, c)}>Edit</Button>}
                     </div>
                     {t.description ? <p className="cv4-sub__about cv4-pre">{t.description}</p> : <p className="cv4-sub__about v4-hint">No purpose written yet.</p>}
@@ -692,8 +695,8 @@ function CirclePage(p: Props & { slug: string }) {
                     {(tp.length > 0 || tt.length > 0) && (
                       <div className="cv4-sub__tasks">
                         <small>Tasks</small>
-                        {tp.map(x => <Link key={x.id} href={`/operations/${x.id}`} className="cv4-sub__task"><Icon name="tasks" size={14} />{x.title}</Link>)}
-                        {tt.map(x => <Link key={x.id} href={x.project_id ? `/operations/${x.project_id}` : `/operations?circle=${encodeURIComponent(c)}`} className="cv4-sub__task"><Icon name="check" size={14} />{x.title}{x.project_title && <em> · in {x.project_title}</em>}</Link>)}
+                        {tp.map(x => <Link prefetch={false} key={x.id} href={`/operations/${x.id}`} className="cv4-sub__task"><Icon name="tasks" size={14} />{x.title}</Link>)}
+                        {tt.map(x => <Link prefetch={false} key={x.id} href={x.project_id ? `/operations/${x.project_id}` : `/operations?circle=${encodeURIComponent(c)}`} className="cv4-sub__task"><Icon name="check" size={14} />{x.title}{x.project_title && <em> · in {x.project_title}</em>}</Link>)}
                       </div>
                     )}
                   </article>
@@ -735,7 +738,7 @@ function CirclePage(p: Props & { slug: string }) {
               : notes.length ? (
                 <div className="v4-list">
                   {notes.slice(0, 12).map(m => (
-                    <Link key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click">
+                    <Link prefetch={false} key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click">
                       <span className="v4-row__lead"><span className="v4-tile v4-tile--grey"><Icon name="file" /></span></span>
                       <span className="v4-row__main"><b>{m.title || 'Meeting'}</b>{m.meeting_date && <small suppressHydrationWarning>{day(m.meeting_date)}</small>}</span>
                     </Link>
@@ -794,7 +797,7 @@ function SubcirclePage(p: Props & { slug: string; teamId: string }) {
   const counts: Partial<Record<SubTabKey, number>> = { people: members.length, tasks: signedIn ? openCount : undefined, meetings: signedIn ? notes.length : undefined }
 
   const personCard = (m: OrgMember) => (
-    <Link key={m.user_id} href={m.person?.username ? `/u/${m.person.username}` : '#'} className="v4-card v4-card--link cv4-person">
+    <Link prefetch={false} key={m.user_id} href={m.person?.username ? `/u/${m.person.username}` : '#'} className="v4-card v4-card--link cv4-person">
       <Av name={m.person!.name} url={f.avatar(m.user_id)} color={meta.color} size="lg" />
       <span className="cv4-person__main">
         <b>{m.person!.name}{m.user_id === p.userId ? ' (you)' : ''}</b>
@@ -803,7 +806,7 @@ function SubcirclePage(p: Props & { slug: string; teamId: string }) {
     </Link>
   )
   const taskRow = (t: CircleTask) => (
-    <Link key={t.id} href={t.project_id ? `/operations/${t.project_id}` : `/operations?task=${t.id}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={t.id} href={t.project_id ? `/operations/${t.project_id}` : `/operations?task=${t.id}`} className="v4-row v4-row--click">
       <span className="v4-row__main">
         <b>{t.title}</b>
         <small suppressHydrationWarning>{[t.project_title ? `in ${t.project_title}` : null, t.assignee_id === p.userId ? 'you' : t.assignee_name, t.due_date ? `due ${day(t.due_date)}` : null].filter(Boolean).join(' · ') || 'Not assigned yet'}</small>
@@ -812,13 +815,13 @@ function SubcirclePage(p: Props & { slug: string; teamId: string }) {
     </Link>
   )
   const projectRow = (x: { id: string; title: string }) => (
-    <Link key={x.id} href={`/operations/${x.id}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={x.id} href={`/operations/${x.id}`} className="v4-row v4-row--click">
       <span className="v4-row__main"><b>{x.title}</b>{signedIn && <small>{plural(tasks.filter(t => t.project_id === x.id).length, 'open subtask')}</small>}</span>
       <span className="v4-row__trail"><Icon name="right" size={14} /></span>
     </Link>
   )
   const noteRow = (m: typeof notes[number]) => (
-    <Link key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click">
+    <Link prefetch={false} key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click">
       <span className="v4-row__lead"><span className="v4-tile v4-tile--grey"><Icon name="file" /></span></span>
       <span className="v4-row__main"><b>{m.title || 'Meeting'}</b>{m.meeting_date && <small suppressHydrationWarning>{day(m.meeting_date)}</small>}</span>
     </Link>

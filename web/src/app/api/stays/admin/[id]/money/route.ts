@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   ].filter(Boolean)
   await logStay(gate.mine, id, 'deal', {
     by: gate.userId,
-    body: `${parts.length ? `Money set: ${parts.join(', ')}` : 'Money kept as it was'}${before.booked_before ? '. No longer Booked before: the money is kept here now' : ''}`,
+    body: `${parts.length ? `Money set: ${parts.join(', ')}` : 'Money kept as it was'}${before.booked_before ? '. No longer Booked before the portal: the money is kept here now' : ''}`,
     data: { total, deposit, was: before.total_amount, booked_before_ended: !!before.booked_before },
   })
   return NextResponse.json({ ok: true })

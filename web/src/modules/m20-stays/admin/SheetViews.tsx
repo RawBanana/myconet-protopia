@@ -17,6 +17,7 @@ import type { StayPersonRow, StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
 import '../sheets.css'
 import { fmtDate } from '@/core/lib/format'
+import { isCampsite, roomGroup, ROOM_GROUPS } from '../lib/room-group'
 
 /** A room booking with no stay (made in Rooms, or brought in from the sheet before the import) */
 export interface LooseBooking { id: string; item_id: string; starts_at: string; ends_at: string; status: string; name: string }
@@ -55,16 +56,6 @@ function segments(data: StaysData, peopleOf: Map<string, StayPersonRow[]>, loose
 const holds = (k: Kind) => k !== 'request'
 const on = (s: Seg, night: string) => s.from <= night && night < s.to
 
-/** What kind of room a bed is, for the Calendar's groups: Cabins, Private rooms, Dorm: female, Dorm: male */
-export function roomGroup(r: { name: string; tags?: string[] }): string {
-  const t = r.tags ?? []
-  if (t.includes('female')) return 'Dorm: female'
-  if (t.includes('male')) return 'Dorm: male'
-  if (t.includes('private-room') || /private room/i.test(r.name)) return 'Private rooms'
-  return 'Cabins'
-}
-export const ROOM_GROUPS = ['Cabins', 'Private rooms', 'Dorm: female', 'Dorm: male']
-
 /**
  * The Calendar (Bookings' page): the team sheet's Availability and Occupancy tabs, a month with one row per bed, grouped by kind of
  * room with free beds per group, requests as "?Name" (can be hidden), bars in their status's colour that open the
@@ -78,9 +69,11 @@ export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx }: {
   const second = nextMonth(month), third = nextMonth(second)
   const days = [...daysIn(month), ...daysIn(second), ...daysIn(third)]
   const first = days[0], end = addDays(days[days.length - 1], 1)
-  const rooms = data.rooms.filter(r => r.is_active !== false).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    .map(r => ({ id: r.id, name: r.name, group: roomGroup(r) }))
+  // A place taken out of use still shows while someone is booked in it (camping closed with campers to come)
   const all = segments(data, peopleOf, loose).filter(x => x.from < end && x.to > first)
+  const used = new Set(all.map(x => x.itemId))
+  const rooms = data.rooms.filter(r => r.is_active !== false || used.has(r.id)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map(r => ({ id: r.id, name: r.name, group: roomGroup(r) }))
   const losing = all.filter(x => x.kind === 'request' && all.some(o => o !== x && o.itemId === x.itemId && holds(o.kind) && o.from < x.to && x.from < o.to))
   const roomName = new Map(rooms.map(r => [r.id, r.name]))
   const keys = new Set(all.map(x => x.rowKey).filter(Boolean))
@@ -99,8 +92,10 @@ export function MonthsTable({ data, peopleOf, loose, today }: { data: StaysData;
   for (let i = 0; i < 3; i++) m = prevMonth(m)
   const months: string[] = []
   for (let i = 0; i < 10; i++) { months.push(m); m = nextMonth(m) }
-  const rooms = data.rooms.filter(r => r.is_active !== false)
-  const segs = segments(data, peopleOf, loose).filter(s => holds(s.kind))
+  // Beds only: campers' nights and pitches would hide how full the house is
+  const camp = new Set(data.rooms.filter(isCampsite).map(r => r.id))
+  const rooms = data.rooms.filter(r => r.is_active !== false && !camp.has(r.id))
+  const segs = segments(data, peopleOf, loose).filter(s => holds(s.kind) && !camp.has(s.itemId))
   const currency = data.stays.find(s => s.currency)?.currency ?? 'USD'
   const checked = (stayId: string) => data.payments.filter(p => p.stay_id === stayId && p.checked_at).reduce((n, p) => n + Number(p.amount ?? 0), 0)
   const rows = months.map(mo => {

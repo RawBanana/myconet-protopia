@@ -10,6 +10,7 @@ import { COMMUNITY_NAME, JOIN_AT_ONCE, NEXT_STEP_MINE } from '@/core/lib/instanc
 import { VERSION } from '@/core/lib/version'
 import type { MenuState } from '@/core/lib/menu-server'
 import { Icon } from '@/core/components/v4'
+import { useChatUnread } from '@/modules/chat/live'
 import { colorForId, initialForName } from '@/core/lib/format'
 // Design review: the join path's marks and the locked items' note (rules under html[data-review])
 import './menu-review.css'
@@ -159,6 +160,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 }) {
   const pathname = usePathname()
   const joined = isLoggedIn && isJoiningOrAbove(role)
+  const chatUnread = useChatUnread()
   // Explorers, joining members and visitors get a line under each group (O7)
   const newcomer = state.journey !== 2
   // A newcomer's next step moves as they sign values or fill their profile, but the layout loads it once.
@@ -207,9 +209,10 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
   const countFor = (key: string): number | undefined => {
     if (key === 'dashboard') return joined ? state.counts.tasks : undefined
+    if (key === 'chat') return chatUnread || undefined
     if (key === 'applications') return state.counts.applications || undefined
     if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined
-    // Protopia core exception (behind "stays"): stay requests waiting for the team's review
+    // Protopia core exception (behind "stays"): stay requests waiting for the team's review (0 for everyone else)
     if (key === 'people') return state.counts.people || undefined
     return undefined
   }
@@ -244,8 +247,8 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
           const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
             // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
             && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
-            // With Stays, People and Bookings open for admins and the hospitality lead only: no item that locks
-            && !(STAYS_MENU && (i.key === 'people' || i.key === 'bookings') && !isAdmin(role) && !state.counts.staysTeam))
+            // With Stays, Bookings opens for admins and the hospitality lead only: no item that locks
+            && !(STAYS_MENU && i.key === 'bookings' && !isAdmin(role) && !state.counts.staysTeam))
           if (!items.length) return null
           return (
             <div key={g.label} role="group" aria-label={g.label} className="mv4-group">

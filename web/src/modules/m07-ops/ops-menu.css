@@ -1,0 +1,62 @@
+/* The board's toolbar menus (OpsMenu.tsx): Filter, Display, More, and the chips for what's on. */
+
+.opm { position: relative; display: inline-flex; }
+.opm-btn { height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; transition: background 120ms; }
+.opm-btn:hover, .opm-btn.is-open { background: var(--ctl-hover, #d8deee); }
+.opm-btn.on { background: var(--ink, #111317); color: #fff; }
+.opm-btn--icon { width: 38px; padding: 0; justify-content: center; position: relative; }
+.opm-btn:focus-visible, .opm-item:focus-visible, .opm-chip:focus-visible, .opm-clear:focus-visible, .ops6-note:focus-visible { outline: 2px solid var(--ink, #111317); outline-offset: 2px; }
+.opm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink, #111317); }
+.opm-btn--icon .opm-dot { position: absolute; top: 8px; right: 7px; box-shadow: 0 0 0 2px var(--ctl, #e3e8f4); }
+
+.opm-panel { position: absolute; top: calc(100% + 8px); z-index: 70; width: 380px; max-width: calc(100vw - 32px); padding: 14px; border-radius: 20px; background: var(--surface, #fff); box-shadow: 0 18px 50px -12px rgba(30, 35, 60, .32); display: flex; flex-direction: column; gap: 8px; animation: opm-in 120ms ease-out; }
+.opm-panel--right { right: 0; }
+.opm-panel--left { left: 0; }
+.opm-panel--list { width: 260px; padding: 8px; gap: 2px; }
+@keyframes opm-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .opm-panel { animation: none; } }
+.opm-head, .opm-scrim { display: none; }
+
+.opm-field { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 12px; }
+.opm-field > span { font-size: 13px; color: var(--ink-3, #6b7180); }
+.opm-field .v4-select, .opm-field .v4-cf, .opm-field .v4-cf__btn { width: 100%; min-width: 0; }
+html[data-review] .opm-field :is(.v4-select, .v4-cf__btn) { height: 38px; border-radius: 12px; font-size: 13px; font-weight: 500; }
+.opm-field .v4-cf__btn .v4-icon:last-child { margin-left: auto; }
+.opm-field .v4-cf__panel:not(.v4-cf__panel--sheet) { left: auto; right: 0; }
+.opm-panel > .v4-seg { display: flex; margin-bottom: 4px; }
+.opm-panel > .v4-seg button { flex: 1; justify-content: center; padding: 0 6px; }
+.opm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+
+.opm-label { font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4, #9aa0ad); padding: 8px 10px 4px; }
+.opm-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 7px 10px; border: 0; border-radius: 12px; background: none; font: inherit; text-align: left; color: var(--ink, #111317); cursor: pointer; }
+.opm-item:hover { background: var(--ctl, #e3e8f4); }
+.opm-item > .v4-icon { flex-shrink: 0; color: var(--ink-3, #6b7180); }
+.opm-item > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.opm-item b { font-size: 13px; font-weight: 500; }
+.opm-item small { font-size: 11px; line-height: 1.35; color: var(--ink-3, #6b7180); }
+.opm-item > .opm-tick { color: var(--ink, #111317); }
+
+.opm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.opm-chip { height: 30px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: var(--ink, #111317); color: var(--surface, #fff); font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; max-width: 260px; white-space: nowrap; }
+.opm-chip > .v4-icon { opacity: .65; flex-shrink: 0; }
+.opm-chip:hover > .v4-icon { opacity: 1; }
+.opm-chip > span { overflow: hidden; text-overflow: ellipsis; }
+.opm-clear { border: 0; background: none; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--ink-3, #6b7180); cursor: pointer; }
+.opm-clear:disabled { opacity: .4; cursor: default; }
+.opm-clear:hover { color: var(--ink, #111317); }
+
+@media (max-width: 640px) {
+  .opm-btn { height: 44px; }
+  .opm-btn--icon { width: 44px; }
+  .opm-chip { height: 34px; }
+  .opm-scrim { display: block; position: fixed; inset: 0; z-index: 200; background: rgba(17, 19, 23, .18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .opm-panel { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 210; width: auto; max-width: none; max-height: 82dvh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px)); gap: 10px; animation: none; }
+  .opm-panel--list { gap: 2px; }
+  .opm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .opm-head b { font-size: 18px; font-weight: 600; color: var(--ink, #111317); }
+  .opm-head button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); display: grid; place-items: center; }
+  .opm-item { min-height: 48px; }
+  .opm-item b { font-size: 15px; }
+  .opm-item small { font-size: 13px; }
+  html[data-review] .opm-field :is(.v4-select, .v4-cf__btn) { height: 44px; font-size: 15px; }
+}

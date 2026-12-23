@@ -13,6 +13,7 @@ import { homesOf, homesToFields } from '@/core/lib/homes'
 import { DESCRIBES, pastel, valueList, type PillStats } from '@/core/lib/skills-interests'
 import { type FormProps, COMPENSATION, EYES, type FormData, GROWTH_VISIBILITY, HUMAN_DESIGN, MBTI_TYPES, OFFER_CATEGORIES, REQUEST_CATEGORIES, ZODIAC } from './lib/profile-form'
 import { Field, ItemCard, OceanSlider, ValueChips } from './ProfileFormParts'
+import { RealNameFields } from './RealNameFields'
 
 // Edit profile's sections, one component each (ProfileWizard shows the one for the tab you're on)
 
@@ -98,13 +99,14 @@ export function AboutFields({ form, update, avatarUrl, avatarUploading, onAvatar
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="First name">
+        <Field label="Name people see" hint="What everyone here calls you: a nickname is fine">
           <Input id="pe-name" value={form.first_name} onChange={e => update('first_name', e.target.value)} placeholder="e.g. Alex" />
         </Field>
         <Field label="Last name">
           <Input value={form.last_name} onChange={e => update('last_name', e.target.value)} placeholder="e.g. Rivera" />
         </Field>
       </div>
+      <RealNameFields />
       <Field label="Headline" hint="A few words under your name">
         <Input id="pe-headline" value={form.headline} onChange={e => update('headline', e.target.value)}
           placeholder="e.g. Permaculture designer and community builder" />
