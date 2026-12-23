@@ -15,6 +15,11 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-23 — Shopping: the list, delivery days and costs (Claude, for Roux)
+- What: module `shopping` (`/shopping`), deliveries on the Calendar, "bought / need / not there" on WhatsApp for whoever shops.
+- Files: `web/src/modules/shopping/`, `web/src/app/shopping/`, `web/src/app/api/shopping/`, `web/src/modules/m14-events/lib/deliveries.ts`,
+  `web/src/modules/whatsapp/team/anything.ts`, `instance/migrations/20270304900000_protopia_supply.sql`.
+
 ## 2026-12-23 — Admin › Inbox: a fresh look (Claude, for Roux)
 
 - Nothing moves while the page loads: WhatsApp contacts, labels and the AI's open questions come with the page.

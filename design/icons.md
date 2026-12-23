@@ -89,6 +89,7 @@ Changes marked **Done here** are in this branch and only show with `"designRevie
 | `zoom-out` | Zoom out | 2 | v4/SiteMap, AvatarCropper | keep |  |
 | `loader` | Loading | 14 | app/profile/edit/page×4, app/auth/reset-password/page×3, m01-network/OffersPage×2, AvatarCropper×2, m01-network/SeeksPage×2, m01-network/ProfilePage | keep |  |
 | `help` | Data gaps (menu), a question, help | 1 | m01-network/SeeksPage | keep, move a use | Used as the old Requests empty state; requests are `hand`. |
+| `cart` | Shopping (menu): what we need to buy | 1 | core/lib/nav | keep |  |
 | `briefcase` | Work, profession | 0 | — | keep | Profile only. |
 | `at` | A social handle | 0 | — | keep |  |
 | `up` | Close a dropdown / show less | 2 | m01-network/NetworkSidebar, ui/select | keep |  |

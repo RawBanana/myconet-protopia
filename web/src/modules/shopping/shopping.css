@@ -1,0 +1,80 @@
+/* Shopping (modules/shopping). Tokens from globals.css (v4) */
+.shop input:not([type=checkbox]), .shop select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 10px; background: var(--rv-bg, #fff); color: inherit; font: inherit; font-size: 15px; min-width: 0; }
+.shop input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--ink, #111317); }
+.shop h2 { margin: 0; font-size: 17px; }
+.shop h3 { margin: 0; font-size: 15.5px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.shop small { font-size: 13px; color: var(--ink-3, #6b7180); }
+.shop-error { color: var(--rv-bad, #b91c1c); font-size: 14px; margin: 12px 0 0; }
+.shop-hint { margin: 0; font-size: 13px; color: var(--ink-2, #3a3f4a); }
+.shop-bad { color: var(--rv-bad, #b91c1c); }
+.shop-short.shop-short { width: 130px; flex: none; }
+
+.shop-add, .shop-card { background: var(--rv-bg, #fff); border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; padding: 14px 16px; }
+.shop-add, .shop-edit { display: grid; gap: 10px; }
+.shop-add { margin: 14px 0 20px; }
+.shop-edit { padding: 12px 0; }
+.shop-add__row { display: flex; gap: 8px; }
+.shop-add__row input:first-child { flex: 1; }
+.shop-add__more { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+.shop-add__more label { display: inline-flex; gap: 8px; align-items: center; max-width: 100%; }
+.shop-add__more > input { flex: 1 1 220px; }
+
+.shop-group { background: var(--rv-bg, #fff); border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; padding: 14px 16px 4px; margin-bottom: 14px; }
+.shop-group header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 10px; }
+.shop-group ul { list-style: none; margin: 0; padding: 0; }
+.shop-group li { border-top: 1px solid var(--rv-line, #eee); }
+.shop-item { display: flex; align-items: center; gap: 8px; }
+.shop-item label { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.shop-item label > span { min-width: 0; overflow-wrap: anywhere; }
+.shop-item b, .shop-row b { font-weight: 550; font-size: 15px; }
+.shop-item small, .shop-row small { display: block; margin-top: 1px; }
+.shop-qty { margin: 0 8px; color: var(--ink-2, #3a3f4a); font-size: 14px; }
+.shop-icon { border: 0; background: none; color: var(--ink-3, #6b7180); min-width: 40px; min-height: 40px; border-radius: 10px; cursor: pointer; }
+.shop-icon:hover { background: var(--bg-2, #f3f4f6); }
+
+.shop-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 16px; border-radius: 14px; background: var(--rv-bg, #fff); border: 1px solid var(--ink, #111317); box-shadow: 0 8px 28px rgba(17, 19, 23, .14); }
+.shop-money { display: inline-flex; gap: 4px; }
+.shop-money input { width: 160px; }
+
+.shop-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; align-items: start; margin-bottom: 12px; }
+.shop-card p { margin: 4px 0; font-size: 15px; }
+.shop-card--off { opacity: .65; }
+.shop-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 10px; }
+.shop-row .shop-acts { margin: 0; }
+.shop-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+.shop-card .shop-form { margin-top: 10px; }
+.shop-form > label { display: grid; gap: 4px; align-content: start; }
+.shop-form > .shop-acts, .shop-form > fieldset, .shop-form > .shop-money { grid-column: 1 / -1; margin: 0; }
+.shop-form fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.shop-form legend { padding: 0 0 4px; font-size: 13px; }
+.shop-form fieldset label { display: inline-flex; gap: 6px; align-items: center; }
+.shop-slips { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+.shop-settings { display: grid; gap: 12px; justify-items: start; font-size: 14px; margin-top: 12px; }
+.shop-settings label { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.shop-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0; }
+.shop-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.shop-kpis > * { display: grid; gap: 2px; text-align: left; padding: 14px 16px; border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; background: var(--rv-bg, #fff); font: inherit; color: inherit; }
+.shop-kpis button:not(:disabled) { cursor: pointer; }
+.shop-kpis button[aria-pressed=true] { border-color: var(--ink, #111317); }
+.shop-kpis b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.shop-kpis span { font-size: 13px; color: var(--ink-3, #6b7180); }
+.shop-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.shop-bars { margin: 10px 0 0; display: grid; gap: 8px; font-size: 14px; }
+.shop-bars > div { display: grid; grid-template-columns: 86px 1fr auto; gap: 10px; align-items: center; }
+.shop-bars dt { overflow-wrap: anywhere; }
+.shop-bars dd { margin: 0; }
+.shop-bars dd span { display: block; height: 10px; border-radius: 4px; background: var(--m7, #3f7d58); }
+.shop-num { font-variant-numeric: tabular-nums; }
+.shop-rows { border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; background: var(--rv-bg, #fff); padding: 0 16px; margin-bottom: 12px; }
+.shop-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--rv-line, #eee); }
+.shop-row:first-child { border-top: 0; }
+.shop-row > span:first-child { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.shop-price { border: 0; background: none; font: inherit; color: inherit; min-height: 40px; cursor: pointer; font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: var(--rv-line, #d1d5db); text-underline-offset: 3px; }
+
+@media (max-width: 640px) {
+  .shop-add__row { flex-wrap: wrap; }
+  .shop-add__row input:first-child { flex: 1 0 100%; }
+  .shop-add__row .shop-short { flex: 1; }
+  .shop-bar { bottom: 76px; }
+}

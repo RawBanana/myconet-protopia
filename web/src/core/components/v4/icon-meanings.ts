@@ -76,6 +76,7 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "zoom-in": { means: "Zoom in", verdict: 'keep' },
   "zoom-out": { means: "Zoom out", verdict: 'keep' },
   "loader": { means: "Loading", verdict: 'keep' },
+  "cart": { means: "Shopping (menu): what we need to buy", verdict: 'keep' },
   "help": { means: "Data gaps (menu), a question, help", verdict: 'move a use' },
   "briefcase": { means: "Work, profession", verdict: 'keep' },
   "at": { means: "A social handle", verdict: 'keep' },

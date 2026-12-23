@@ -36,7 +36,8 @@
   // "schedule" = the weekly schedule (the kitchen whiteboard), filled from who is on site (Roux, 2026-12-21)
   // "playbook" = the Playbook, internal and external in one place (Roux, 2026-12-21)
   // "chat" = the community chat at /chat, live, with topics and phone notifications (Roux, 2026-12-23)
-  "modules": ["meetings", "whatsapp", "laundry", "schedule", "playbook", "chat"],
+  // "shopping" = the shared shopping list, delivery days and costs (Roux, 2026-12-23)
+  "modules": ["meetings", "whatsapp", "laundry", "schedule", "playbook", "chat", "shopping"],
 
   // The look: "v4" = Sonia's redesign (DESIGN-SYSTEM.md › v4). Turned on 2026-11-19 (Oscar).
   "design": "v4",

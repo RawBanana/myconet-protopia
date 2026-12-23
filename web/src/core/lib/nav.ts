@@ -14,7 +14,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart'
 
 export interface MenuItem {
   key: string
@@ -74,6 +74,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       ...(moduleOn('chat') ? [{ key: 'chat', name: 'Chat', href: '/chat', icon: 'chat' as const }] : []),
       // Laundry (module 'laundry'): ask for laundry and see what you owe; admins see every room's ledger
       ...(moduleOn('laundry') ? [{ key: 'laundry', name: 'Laundry', href: '/laundry', icon: 'drop' as const }] : []),
+      // Shopping (module 'shopping'): anyone adds what's needed; the team sees delivery days and costs too
+      ...(moduleOn('shopping') ? [{ key: 'shopping', name: 'Shopping', href: '/shopping', icon: 'cart' as const }] : []),
       // Schedule (module 'schedule'): who cooks, cleans and holds which role each day, this week and the weeks ahead
       ...(moduleOn('schedule') ? [{ key: 'schedule', name: 'Schedule', href: '/schedule', icon: 'clock' as const }] : []),
     ] },
