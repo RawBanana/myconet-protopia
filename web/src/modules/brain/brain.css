@@ -1,6 +1,7 @@
 /* The living brain (/brain). Tokens: DESIGN-SYSTEM.md › v4 */
 .brn section { margin-bottom: 26px; }
 .brn p { margin: 0; line-height: 1.5; }
+.brn .v4-ph p { margin-top: 8px; }
 .brn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .brn-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .brn-error { color: var(--red-ink, #ae3a35); font-size: 13.5px; }
