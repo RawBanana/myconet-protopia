@@ -41,7 +41,7 @@ export function PipelineBoard({ cards, columns, labels }: { cards: PipelineCard[
           <section key={c} className={`sty-col ${stc(c)}${c === active ? ' is-active' : ''}`} aria-label={labels[c]}>
             <h3><i className="stc-dot" aria-hidden="true" />{labels[c]} <span>{counts.get(c)}</span></h3>
             {cards.filter(x => x.stage === c).map(x => (
-              <Link key={x.id} href={`/admin/stays/${x.id}`} className="sty-card">
+              <Link prefetch={false} key={x.id} href={`/admin/stays/${x.id}`} className="sty-card">
                 <b>{x.title}</b>
                 <small>{x.meta}</small>
                 {x.next && <small className={x.late ? 'sty-late' : undefined}><Icon name="clock" size={12} /> {x.next}</small>}

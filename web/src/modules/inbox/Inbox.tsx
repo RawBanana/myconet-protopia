@@ -225,7 +225,8 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     const start = () => { if (!timer) { timer = setInterval(check, EVERY_MS); setLive(true) } }
     const stop = () => { if (timer) { clearInterval(timer); timer = null }; setLive(false) }
     const onVisible = () => { if (document.visibilityState === 'visible') { void check(); start() } else stop() }
-    if (document.visibilityState === 'visible') start()
+    // Straight away too: the page may be the copy this browser kept from an earlier visit
+    onVisible()
     document.addEventListener('visibilitychange', onVisible)
     // At once when the database says something changed; asking every few seconds stays for when that connection is down
     window.addEventListener(PORTAL_CHANGED, onVisible)

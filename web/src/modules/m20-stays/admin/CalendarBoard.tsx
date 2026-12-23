@@ -167,9 +167,9 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
     <div className="mg">
       <div className="mg-filters">
         <span className="mg-month">
-          <Link className="ct-chip" href={`/admin/bookings?month=${prev}`} aria-label={`Previous month, ${prevLabel}`}>←</Link>
+          <Link prefetch={false} className="ct-chip" href={`/admin/bookings?month=${prev}`} aria-label={`Previous month, ${prevLabel}`}>←</Link>
           <b>{monthLabel}</b>
-          <Link className="ct-chip" href={`/admin/bookings?month=${next}`} aria-label={`Next month, ${nextLabel}`}>→</Link>
+          <Link prefetch={false} className="ct-chip" href={`/admin/bookings?month=${next}`} aria-label={`Next month, ${nextLabel}`}>→</Link>
         </span>
         <label className="mg-f">Rooms <select className="v4-select" value={group} onChange={e => setGroup(e.target.value)}>
           <option value="">All</option>{groups.filter(g => rooms.some(r => r.group === g)).map(g => <option key={g}>{g}</option>)}
@@ -236,7 +236,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
                         const held = (edge: 'from' | 'to') => drag?.key === x.key && drag.edge === edge
                         const label = <>{canDrag && (!cutL || held('from')) && grip('from')}<span className="mg-name">{x.request ? '?' : ''}{x.name}</span>{canDrag && (!cutR || held('to')) && grip('to')}</>
                         if (x.rowKey && rows.some(rr => rr.key === x.rowKey)) return <button key={x.key} type="button" className={cls} style={style} title={x.title} onClick={() => setOpen({ key: x.rowKey!, stayId: x.stayId })}>{label}</button>
-                        return x.stayId ? <Link key={x.key} href={`/admin/stays/${x.stayId}`} className={cls} style={style} title={x.title}>{label}</Link> : <span key={x.key} className={cls} style={style} title={x.title}>{label}</span>
+                        return x.stayId ? <Link prefetch={false} key={x.key} href={`/admin/stays/${x.stayId}`} className={cls} style={style} title={x.title}>{label}</Link> : <span key={x.key} className={cls} style={style} title={x.title}>{label}</span>
                       })}
                     </div>
                   )
@@ -262,7 +262,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           <h3 className="sty-h2">Requests that would lose their bed <span className="sty-n">{losing.length}</span></h3>
           {losing.length === 0 ? <p className="sty-quiet">None from {rangeLabel}: every request&apos;s bed is still available on its nights.</p> : (
             <ul>{losing.map(x => (
-              <li key={x.key}>{x.stayId ? <Link href={`/admin/stays/${x.stayId}`}>{x.name}</Link> : x.name} · {x.dates} · {x.room}: the bed is booked on some of those nights. Offer another bed, or other dates.</li>
+              <li key={x.key}>{x.stayId ? <Link prefetch={false} href={`/admin/stays/${x.stayId}`}>{x.name}</Link> : x.name} · {x.dates} · {x.room}: the bed is booked on some of those nights. Offer another bed, or other dates.</li>
             ))}</ul>
           )}
         </section>

@@ -53,7 +53,7 @@ function Tabs<K extends string>({ tabs, on, counts = {} }: { tabs: { key: K; lab
   return (
     <nav className="v4-seg v4-seg--links sty-views" aria-label="Views">
       {tabs.map(t => (
-        <Link key={t.key} href={t.href} className={t.key === on ? 'on' : undefined} aria-current={t.key === on ? 'page' : undefined}>
+        <Link prefetch={false} key={t.key} href={t.href} className={t.key === on ? 'on' : undefined} aria-current={t.key === on ? 'page' : undefined}>
           {t.label}{(counts[t.key] ?? 0) > 0 && <span className="sty-tabn">{counts[t.key]}</span>}
         </Link>
       ))}
@@ -322,7 +322,7 @@ export function StayTimeline({ data, today, peopleOf }: { data: StaysData; today
                 {shown.filter(s => s.item_id === r.id).map(s => {
                   const left = at(s.check_in!), width = Math.max(1, at(s.check_out!) - left)
                   return (
-                    <Link key={s.id} href={`/admin/stays/${s.id}`} className={`stl-bar stl-bar--${kind(s)}${clashes.has(s.id) ? ' stl-bar--clash' : ''}`}
+                    <Link prefetch={false} key={s.id} href={`/admin/stays/${s.id}`} className={`stl-bar stl-bar--${kind(s)}${clashes.has(s.id) ? ' stl-bar--clash' : ''}`}
                       style={{ left: `${(left / DAYS) * 100}%`, width: `${(width / DAYS) * 100}%` }}
                       title={`${partyName(peopleOf.get(s.id) ?? [])} · ${dates(s.check_in, s.check_out)} · ${STAGE_LABEL[s.stage]}${s.stage === 'confirmed' && s.hold_until ? ` · held until ${day(s.hold_until)}` : ''}`}>
                       {(peopleOf.get(s.id) ?? []).find(p => p.is_booker)?.first_name ?? STAGE_LABEL[s.stage]}

@@ -205,7 +205,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
           <div style={{ color: 'var(--ink-3)' }}>This draft wasn’t made from a meeting, so there’s no line or meeting behind it.</div>
         )}
         {whyRow.meeting?.title && (
-          <Link href={`/meetings/${whyRow.meeting.id}`} className="dl4-basis__link" style={{ fontSize: 12.5 }}>Open the meeting’s notes →</Link>
+          <Link prefetch={false} href={`/meetings/${whyRow.meeting.id}`} className="dl4-basis__link" style={{ fontSize: 12.5 }}>Open the meeting’s notes →</Link>
         )}
       </div>
     </ModalShell>,
@@ -234,7 +234,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
             {x.meeting ? (
               <span className="dl4-basis__src">
                 {x.meeting.title
-                  ? <Link href={`/meetings/${x.meeting.id}`} className="dl4-basis__link">{x.meeting.title} →</Link>
+                  ? <Link prefetch={false} href={`/meetings/${x.meeting.id}`} className="dl4-basis__link">{x.meeting.title} →</Link>
                   : <em>a meeting you can’t open</em>}
                 {x.meeting.date && <span suppressHydrationWarning> · {day(x.meeting.date)}</span>}
               </span>
@@ -295,7 +295,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
       <div key={t.deliverable_id} className="mt4-taskwrap">
         <div className="v4-row mt4-task">
           <span className="v4-row__lead"><span className="v4-avatar">{(t.assignee ?? t.person_name ?? '?').slice(0, 1).toUpperCase()}</span></span>
-          <Link href={t.project_id ? `/operations/${t.project_id}?task=${t.deliverable_id}` : `/operations?task=${t.deliverable_id}`} className="v4-row__main mt4-tlink" onClick={e => openHere(e, t)} aria-busy={opening === t.deliverable_id}>
+          <Link prefetch={false} href={t.project_id ? `/operations/${t.project_id}?task=${t.deliverable_id}` : `/operations?task=${t.deliverable_id}`} className="v4-row__main mt4-tlink" onClick={e => openHere(e, t)} aria-busy={opening === t.deliverable_id}>
             <b className={t.status === 'done' ? 'mt4-done' : undefined}>{t.title}</b>
             <small>{who}{t.due_date ? ` · ${fmtTaskWhen(t.due_date, t.due_time)}` : ''}{t.project_title ? ` · subtask of “${t.project_title}”` : ''}</small>
             {t.item_text && t.item_text !== t.title && <small className="mt4-quote">“{t.item_text.slice(0, 120)}”</small>}
@@ -321,7 +321,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
         {t.meeting && (
           <div className="mt4-taskedit dl4-source">
             From {t.meeting.title
-              ? <Link href={`/meetings/${t.meeting.id}`} className="dl4-basis__link">{t.meeting.title} →</Link>
+              ? <Link prefetch={false} href={`/meetings/${t.meeting.id}`} className="dl4-basis__link">{t.meeting.title} →</Link>
               : <em>a meeting you can’t open</em>}
             {t.meeting.date && <span suppressHydrationWarning> · {day(t.meeting.date)}</span>}
             {t.said_by && <> · said by <b>{t.said_by}</b></>}
@@ -380,7 +380,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
             {isOpen && (
               <>
                 <div className="v4-list">{g.list.map(row)}</div>
-                {g.meeting && <Link href={`/meetings/${g.meeting.id}`} className="pm4-meeting__open">Open the meeting →</Link>}
+                {g.meeting && <Link prefetch={false} href={`/meetings/${g.meeting.id}`} className="pm4-meeting__open">Open the meeting →</Link>}
               </>
             )}
           </div>

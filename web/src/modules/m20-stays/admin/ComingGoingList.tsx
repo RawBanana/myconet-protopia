@@ -38,7 +38,7 @@ function Row({ r, leaver, today, canOpen, canMove, onOpen, onArrived, busy, me }
       <span className="cg-main">
         {canOpen
           ? <button type="button" className="cg-open no-min-height" onClick={onOpen}>{r.name}</button>
-          : <Link className="cg-open no-min-height" href={`/admin/stays/${r.stayId}`}>{r.name}</Link>}
+          : <Link prefetch={false} className="cg-open no-min-height" href={`/admin/stays/${r.stayId}`}>{r.name}</Link>}
         <small className="cg-meta">
           {r.late && <><b>Not marked arrived yet</b> · </>}
           {r.time && <><b>Arrives {r.time}</b> · </>}
