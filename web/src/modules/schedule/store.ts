@@ -353,3 +353,58 @@ export function dietLine(h: Headcount): string {
 }
 export const dietWords = (f: FoodNeed) =>
   [...f.diet.filter(d => d !== 'none' && d !== 'other').map(d => DIET_WORD[d] ?? d), ...(f.diet_other ? [f.diet_other] : [])].join(', ')
+
+// ── Planning the week: hands, hours, crews pointed at the order of events ───────
+export interface PlanDay { day: string; here: number; hands: number; hours: number; essential: number; free: number; arriving: string[]; leaving: string[] }
+export interface PlanCrew {
+  duty_id: string; name: string; size: number | null; per_day: number; hours: number; days: number[]; note: string | null
+  step_id: string | null; step: string | null; state: string | null; initiative_id: string | null; project: string | null; suggested: number
+}
+export interface PlanStep { id: string; title: string; state: string; initiative_id: string | null }
+export interface WeekPlan {
+  week: string; status: string | null; hours_a_day: number; light_hours_a_day: number
+  days: PlanDay[]; free_a_day: number; crews: PlanCrew[]; steps: PlanStep[]
+}
+export interface ReviewRow { duty_id: string; name: string; section: string; seats: number; filled: number; hours: number; step: string | null; project: string | null; tasks_done: number | null }
+export interface WeekReview { week: string; crews: ReviewRow[] }
+
+export async function readWeekPlan(db: SupabaseClient, monday: string): Promise<WeekPlan | null> {
+  const { data, error } = await db.rpc('schedule_week_plan', { p_week: monday })
+  if (error) { if (error.code === '42501' || error.code === 'PGRST202') return null; throw new Error(storeError(error)) }
+  return data as WeekPlan
+}
+
+export async function readWeekReview(db: SupabaseClient, monday: string): Promise<WeekReview | null> {
+  const { data, error } = await db.rpc('schedule_week_review', { p_week: monday })
+  if (error) { if (error.code === '42501' || error.code === 'PGRST202') return null; throw new Error(storeError(error)) }
+  return data as WeekReview
+}
+
+/** A crew's size for one week (null = back to its usual number), and what the time is for */
+export const setCrewWeek = (db: SupabaseClient, monday: string, dutyId: string, size: number | null, stepId: string | null, note: string | null) =>
+  rpc(db, 'schedule_crew_set', { p_week: monday, p_duty: dutyId, p_size: size, p_step: stepId, p_initiative: null, p_note: note })
+
+export function cleanCrewWeek(b: Record<string, unknown>): { week: string; duty_id: string; size: number | null; step_id: string | null; note: string | null } | string {
+  if (!isDay(b.week)) return 'Which week?'
+  if (typeof b.duty_id !== 'string' || !b.duty_id) return 'Which crew?'
+  const size = b.size === null || b.size === '' || b.size === undefined ? null : Number(b.size)
+  if (size !== null && (!Number.isInteger(size) || size < 0 || size > 6)) return 'A crew is 0 to 6 people'
+  const step = typeof b.step_id === 'string' && b.step_id ? b.step_id : null
+  const note = String(b.note ?? '').trim().slice(0, 200) || null
+  return { week: mondayOf(b.week), duty_id: b.duty_id, size, step_id: step, note }
+}
+
+/** Hours a crew gets in a week at a size: seats × days it runs × hours a seat */
+export function crewHours(c: Pick<PlanCrew, 'hours' | 'days'>, size: number): number {
+  return Math.round(size * c.days.length * c.hours * 10) / 10
+}
+
+/** Crew sizes set for one week, by duty (anyone signed in reads them, so open seats show on the board) */
+export async function readCrewSizes(db: SupabaseClient, monday: string): Promise<Record<string, number>> {
+  const { data, error } = await db.from('schedule_crew_weeks').select('duty_id, size').eq('week_start', monday)
+  if (error) { if (error.code === '42P01' || error.code === 'PGRST205') return {}; throw new Error(storeError(error)) }
+  return Object.fromEntries((data ?? []).map(r => [r.duty_id as string, r.size as number]))
+}
+
+/** Seats a duty has in a week: the week's crew size, else its usual number a day */
+export const seatsOf = (d: Pick<Duty, 'id' | 'per_day'>, sizes: Record<string, number>) => sizes[d.id] ?? d.per_day

@@ -1,7 +1,7 @@
 // Run: cd web && npm test (node --test; Node reads TypeScript itself)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, cleanDuty, daysLabel, isDay, isoDow, mondayOf, splitNames, weekDays } from './store.ts'
+import { addDays, cleanCrewWeek, cleanDuty, crewHours, daysLabel, isDay, isoDow, mondayOf, seatsOf, splitNames, weekDays } from './store.ts'
 
 test('weeks start on Monday', () => {
   assert.equal(mondayOf('2026-12-21'), '2026-12-21')
@@ -57,4 +57,14 @@ test('diets as a line', async () => {
   const { dietLine, dietWords } = await import('./store.ts')
   assert.equal(dietLine({ day: 'x', adults: 9, children: 0, vegetarian: 2, vegan: 1, gluten_free: 0, other_diet: 0, allergies: 1, no_answer: 3 }), '2 vegetarian · 1 vegan · 1 allergy')
   assert.equal(dietWords({ name: 'Ava', diet: ['vegan', 'gluten_free', 'other'], diet_other: 'no onions', allergies: null }), 'vegan, gluten-free, no onions')
+})
+
+test('a crew is sized for one week, 0 to 6, on its Monday', () => {
+  assert.deepEqual(cleanCrewWeek({ week: '2026-12-30', duty_id: 'g', size: 3, step_id: 's' }), { week: '2026-12-28', duty_id: 'g', size: 3, step_id: 's', note: null })
+  assert.equal((cleanCrewWeek({ week: '2026-12-30', duty_id: 'g', size: null }) as { size: null }).size, null)
+  assert.equal(cleanCrewWeek({ week: '2026-12-30', duty_id: 'g', size: 7 }), 'A crew is 0 to 6 people')
+  assert.equal(cleanCrewWeek({ week: 'x', duty_id: 'g', size: 1 }), 'Which week?')
+  assert.equal(crewHours({ hours: 3, days: [1, 2, 3, 4, 5] }, 2), 30)
+  assert.equal(seatsOf({ id: 'g', per_day: 0 }, { g: 3 }), 3)
+  assert.equal(seatsOf({ id: 'c', per_day: 2 }, { g: 3 }), 2)
 })

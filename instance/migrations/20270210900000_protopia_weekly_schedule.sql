@@ -281,6 +281,21 @@ end $$;
 -- Duties someone gets only when nobody else can (also in 20270210900200, which documents it)
 alter table public.schedule_people add column if not exists avoid_duties text[];
 
+-- How many seats a duty has on a day: the size set for that week (public.schedule_crew_weeks, 20270227900000), else
+-- the duty's own number a day. Read through EXECUTE so this file runs before that table exists.
+create or replace function private.schedule_seats(p_duty uuid, p_day date)
+ returns int language plpgsql stable security definer set search_path to ''
+as $$
+declare v int;
+begin
+  if to_regclass('public.schedule_crew_weeks') is not null then
+    execute 'select size from public.schedule_crew_weeks where duty_id = $1 and week_start = $2'
+      into v using p_duty, p_day - (extract(isodow from p_day)::int - 1);
+  end if;
+  return coalesce(v, (select per_day from public.schedule_duties where id = p_duty));
+end $$;
+revoke all on function private.schedule_seats(uuid, date) from public, anon, authenticated;
+
 create or replace function private.schedule_pick(p_day date, p_duty uuid, p_week date, p_n int)
  returns table (profile_id uuid, name text)
  language plpgsql stable security definer set search_path to ''
@@ -474,7 +489,7 @@ begin
       end loop;
 
       v_need := case when d.auto_fill
-                     then d.per_day - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id)
+                     then private.schedule_seats(d.id, v_day) - (select count(*) from public.schedule_slots s where s.day = v_day and s.duty_id = d.id)
                      else v_cover * d.cover end;
       if v_need > 0 then
         insert into public.schedule_slots (day, week_start, duty_id, profile_id, name, source)

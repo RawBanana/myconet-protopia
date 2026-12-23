@@ -7,8 +7,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
-  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week,
+  addDays, crewHours, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew,
 } from './store'
 import './schedule.css'
 
@@ -30,7 +30,7 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
 
 export default function SchedulePage(props: {
   team: boolean; today: string; thisWeek: string; week: string; settings: Settings
-  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; heads: Headcount[]; food: FoodNeed[]; myAway: DayOff[]; initialError: string
+  duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; heads: Headcount[]; food: FoodNeed[]; myAway: DayOff[]; sizes: Record<string, number>; plan: WeekPlan | null; review: WeekReview | null; initialError: string
 }) {
   const { team, today, thisWeek, week, onSite } = props
   const router = useRouter()
@@ -42,6 +42,8 @@ export default function SchedulePage(props: {
   const [error, setError] = useServerState(props.initialError)
   const [busy, setBusy] = useState('')
   const [daysOff, setDaysOff] = useServerState(props.daysOff)
+  const [sizes, setSizes] = useServerState(props.sizes)
+  const [plan, setPlan] = useServerState(props.plan)
   const [editing, setEditing] = useState<{ day: string; duty: string } | null>(null)
   const days = weekDays(week)
 
@@ -125,6 +127,9 @@ export default function SchedulePage(props: {
                   <tr className="sched-section"><th colSpan={8}>{SECTION_LABEL[sec]}</th></tr>
                   {rows.map((duty, n) => {
                     const regs = regulars.filter(r => r.duty_id === duty.id)
+                    const seats = seatsOf(duty, sizes)
+                    // a crew put on by name shows its open seats once it has a size for the week
+                    const counted = duty.auto_fill || sizes[duty.id] != null
                     return (
                       <tr key={duty.id}>
                         <th className="sched-duty">
@@ -137,9 +142,9 @@ export default function SchedulePage(props: {
                           const here = cell(day, duty.id)
                           const open = editing?.day === day && editing.duty === duty.id
                           return (
-                            <td key={day} className={[runs ? '' : 'is-off', day === today ? 'is-today' : '', here.length < duty.per_day && runs && duty.auto_fill ? 'is-short' : ''].join(' ')}>
+                            <td key={day} className={[runs ? '' : 'is-off', day === today ? 'is-today' : '', here.length < seats && runs && counted ? 'is-short' : ''].join(' ')}>
                               {open ? (
-                                <CellEditor initial={here.map(s => s.name)} seats={duty.auto_fill ? duty.per_day : 1} names={hereOn(day).filter(h => !isOff(daysOff, day, h.name, h.profile_id)).map(h => h.name)}
+                                <CellEditor initial={here.map(s => s.name)} seats={counted ? Math.max(seats, 1) : 1} names={hereOn(day).filter(h => !isOff(daysOff, day, h.name, h.profile_id)).map(h => h.name)}
                                   onCancel={() => setEditing(null)}
                                   onSave={async names => { if (await act('cell', { action: 'cell', day, duty_id: duty.id, names })) setEditing(null) }} />
                               ) : (
@@ -147,10 +152,10 @@ export default function SchedulePage(props: {
                                   title={team ? 'Change who does this' : undefined}
                                   onClick={() => team && setEditing({ day, duty: duty.id })}>
                                   {here.map(s => <span key={s.id} className={`sched-name is-${s.source}`}>{s.name}</span>)}
-                                  {runs && duty.auto_fill && Array.from({ length: Math.max(0, duty.per_day - here.length) }, (_, k) => (
+                                  {runs && counted && Array.from({ length: Math.max(0, seats - here.length) }, (_, k) => (
                                     <span key={'open' + k} className="sched-name is-open" title="Nobody on this yet">Open</span>
                                   ))}
-                                  {!here.length && runs && team && !duty.auto_fill && <span className="sched-empty">+</span>}
+                                  {!here.length && runs && team && !counted && <span className="sched-empty">+</span>}
                                 </button>
                               )}
                             </td>
@@ -206,6 +211,15 @@ export default function SchedulePage(props: {
 
       <MyAway initial={props.myAway} today={today} onError={setError} onChange={() => router.refresh()} />
 
+      {team && plan && <PlanWeek plan={plan} busy={busy} onSize={async (c, size, step) => {
+        const data = await act('crew' + c.duty_id, { action: 'crew_week', week, duty_id: c.duty_id, size, step_id: step, note: c.note })
+        if (!data) return
+        if (data.plan) setPlan(data.plan as WeekPlan)
+        setSizes(s => { const n = { ...s }; if (size == null) delete n[c.duty_id]; else n[c.duty_id] = size; return n })
+      }} />}
+
+      {team && props.review && <LastWeek review={props.review} />}
+
       {team && <PeopleAndTypes rules={props.rules} people={props.people} rotaDuties={active.filter(d => d.auto_fill).map(d => d.name)} onError={setError} />}
 
       {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
@@ -217,6 +231,96 @@ export default function SchedulePage(props: {
 }
 
 /** Anyone: "I'll be away" (a holiday, Carnival). Off the schedule and not counted for meals those days */
+const STEP_STATE: Record<string, string> = { now: 'now', next: 'next', running: 'going', later: 'later' }
+
+/**
+ * Plan the week: who's here, the hands and hours left after the meals and the cleaning, who comes and goes, and how
+ * big each crew is this week (0 to 3 for a push, e.g. the garden crew for one week), pointed at a step in the order of
+ * events. The suggestion shares the hours left by where each step is (now counts most); one click takes it.
+ */
+function PlanWeek({ plan, busy, onSize }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void }) {
+  const days = plan.days
+  const moves = days.flatMap(d => [...d.arriving.map(n => `${n} arrives ${fmtDate(d.day, 'day')}`), ...d.leaving.map(n => `${n} leaves ${fmtDate(d.day, 'day')}`)])
+  const planned = plan.crews.reduce((t, c) => t + (c.size ? crewHours(c, c.size) : 0), 0)
+  const free = days.reduce((t, d) => t + Number(d.free), 0)
+  return (
+    <section className="sched-plan">
+      <SectionHead title="Plan the week" />
+      <p className="v4-hint">
+        Hours left after the meals and the cleaning: about <b>{plan.free_a_day}</b> a day, <b>{Math.round(free)}</b> this week
+        ({plan.hours_a_day} h a day for each person on the rota, {plan.light_hours_a_day} h on the light rota).
+        {planned > 0 && <> Crews below take <b>{Math.round(planned)}</b> of them.</>}
+        {plan.status === 'published' && ' This week is published: a new size shows as open seats to fill by name.'}
+      </p>
+      <div className="sched-scroll">
+        <table className="sched-grid sched-plan-days">
+          <thead><tr><th className="sched-duty" />{days.map((d, i) => <th key={d.day}>{DAY_SHORT[i]}<span>{fmtDate(d.day, 'day')}</span></th>)}</tr></thead>
+          <tbody>
+            <tr><th className="sched-duty"><b>Here</b><span>on the rota</span></th>{days.map(d => <td key={d.day}><b>{d.here}</b> <span>{d.hands} on rota</span></td>)}</tr>
+            <tr><th className="sched-duty"><b>Hours</b><span>meals and cleaning / left</span></th>{days.map(d => <td key={d.day} className={Number(d.free) <= 0 ? 'is-short' : undefined}><span>{Number(d.essential)} h</span> <b>{Number(d.free)} h left</b></td>)}</tr>
+          </tbody>
+        </table>
+      </div>
+      {moves.length > 0 && <p className="v4-hint">Coming and going: {moves.join(' · ')}</p>}
+      {!plan.crews.length ? <p className="v4-hint">No crews to point yet. Add one in Team setup (section Crew, not filled from the rota), or the living brain proposes one for the step that is now.</p> : (
+        <ul className="sched-crews">
+          {plan.crews.map(c => {
+            const size = c.size ?? c.per_day
+            return (
+              <li key={c.duty_id}>
+                <div>
+                  <b>{c.name}</b> <span className="sched-muted">{daysLabel(c.days)} · {c.hours} h a seat</span>
+                  <div className="sched-crew-for">
+                    For{' '}
+                    <select value={c.step_id ?? ''} disabled={!!busy} onChange={e => onSize(c, size, e.target.value || null)}>
+                      <option value="">nothing in particular</option>
+                      {plan.steps.map(s => <option key={s.id} value={s.id}>{s.title}{STEP_STATE[s.state] ? ` (${STEP_STATE[s.state]})` : ''}</option>)}
+                    </select>
+                    {c.project && <span className="sched-muted"> · project: {c.project}</span>}
+                  </div>
+                </div>
+                <div className="sched-crew-size">
+                  {[0, 1, 2, 3].map(n => (
+                    <Chip key={n} on={size === n} onClick={() => !busy && onSize(c, n, c.step_id)}>{n}</Chip>
+                  ))}
+                  <span className="sched-muted">{crewHours(c, size)} h</span>
+                  {c.suggested !== size && (
+                    <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => onSize(c, c.suggested, c.step_id)}>
+                      Use {c.suggested} (suggested)
+                    </Button>
+                  )}
+                  {c.size != null && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => onSize(c, null, null)}>Usual ({c.per_day})</Button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Last week: hours each meal and crew got, and what moved on the project a crew worked for */
+function LastWeek({ review }: { review: WeekReview }) {
+  if (!review.crews.length) return null
+  return (
+    <section className="sched-plan">
+      <SectionHead title={`The week before (from ${fmtDate(review.week, 'day')})`} />
+      <table className="sched-review">
+        <thead><tr><th>Duty</th><th>Seats filled</th><th>Hours</th><th>For</th><th>Tasks done</th></tr></thead>
+        <tbody>
+          {review.crews.map(r => (
+            <tr key={r.duty_id} className={r.filled < r.seats ? 'is-short' : undefined}>
+              <td>{r.name}</td><td>{r.filled} of {r.seats}</td><td>{Number(r.hours)}</td>
+              <td>{r.step ?? r.project ?? ''}</td><td>{r.tasks_done ?? ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
 function MyAway({ initial, today, onError, onChange }: { initial: DayOff[]; today: string; onError: (e: string) => void; onChange: () => void }) {
   const [list, setList] = useState(initial)
   const [from, setFrom] = useState(today)

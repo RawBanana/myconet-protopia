@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
 import {
-  buildWeek, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -28,6 +28,8 @@ const fail = (e: unknown, status = 500) =>
  *   type_rule { rule }             a stay type's rota rule (on the rota, most slots a week, which parts of the board)
  *   person { person }              one person's own word: stay type, on the rota, most slots a week, board name
  *   ongoing { profile_id, ongoing }  their stay has no fixed end (its check-out is the latest they'd leave)
+ *   crew_week { week, duty_id, size, step_id, note }   a crew's size that week (0–6; null = its usual number) and the
+ *                                  step in the order of events it works for; a draft week is filled again
  * After type_rule and person the drafts ahead are filled again tonight (or with Fill again).
  */
 export async function GET(req: NextRequest) {
@@ -58,6 +60,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true }, { headers: noStore })
     }
     switch (b.action) {
+      case 'crew_week': {
+        const c = cleanCrewWeek(b)
+        if (typeof c === 'string') return fail(c, 400)
+        await setCrewWeek(who.db, c.week, c.duty_id, c.size, c.step_id, c.note)
+        const [{ slots, week }, plan] = await Promise.all([readWeek(who.db, c.week), readWeekPlan(who.db, c.week)])
+        return NextResponse.json({ slots, status: week?.status ?? 'draft', plan }, { headers: noStore })
+      }
       case 'build': {
         if (!isDay(b.week)) return fail('Which week?', 400)
         const made = await buildWeek(who.db, mondayOf(b.week))
