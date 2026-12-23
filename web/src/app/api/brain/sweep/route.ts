@@ -19,21 +19,25 @@ export async function POST(req: NextRequest) {
 
   if (aiReady()) {
     const { data: told } = await db.from('brain_notes').select('id, body, created_by').eq('kind', 'told').eq('status', 'kept').is('sorted_at', null).order('created_at').limit(3)
-    for (const n of told ?? []) {
+    // All at once: the database stops waiting after 180 s, and the AI can take a minute or two for each
+    const sorting = (told ?? []).map(async n => {
       try {
         const s = await sortNote(db, n.body as string)
-        await db.from('brain_notes').update({ sorted_at: new Date().toISOString() }).eq('id', n.id)
+        // Claimed before saving, as in /api/brain/tell: the person's own page may be sorting it right now
+        const { data: mine } = await db.from('brain_notes').update({ sorted_at: new Date().toISOString() }).eq('id', n.id).is('sorted_at', null).select('id')
+        if (!mine?.length) return
         await saveSorted(db, s, { parent: n.id as string, source: 'person', by: n.created_by as string | null, signal: 'talk' })
         report.sorted++
       } catch (e) { errors.push(`note: ${(e as Error).message}`) }
-    }
-    try {
+    })
+    const looking = (async () => { try {
       const since = new Date(Date.now() - 26 * 3600e3).toISOString()
       const { data: met } = await db.from('meeting_transcripts').select('title, summary').eq('visibility', 'community').gte('processed_at', since).not('summary', 'is', null).limit(4)
       const s = await lookAround(db, (met ?? []).map(m => `${m.title}\n${m.summary}`))
       await saveSorted(db, s, { source: 'meeting', signal: 'ai' })
       Object.assign(report, { meetings: met?.length ?? 0, notes: s.notes.length, proposals: s.proposals.length })
-    } catch (e) { errors.push(`look: ${(e as Error).message}`) }
+    } catch (e) { errors.push(`look: ${(e as Error).message}`) } })()
+    await Promise.all([...sorting, looking])
   }
 
   if (secondBrainOn()) {
