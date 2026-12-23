@@ -12,6 +12,7 @@ import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { loadMyStay, myStayLine, stayCta } from '@/modules/m20-stays/lib/my-stay'
 import { StayButtons, StayCard } from '@/modules/m20-stays/StayButtons'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
+import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import YourTasks, { type DashTask } from './YourTasks'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadJoinPath, JOIN_REVIEWER } from '@/core/lib/join-path'
@@ -46,7 +47,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const tiersP = MEMBER_TIERS
     ? Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
     : Promise.resolve([null, null, []] as [null, null, []])
-  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite]] = await Promise.all([
+  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite], gaps] = await Promise.all([
     userId
       ? supabase.from('deliverables').select('id, title, status, due_date, project_id, circle, projects(id, title)')
           .eq('assignee_id', userId).order('due_date', { ascending: true, nullsFirst: false }).limit(60)
@@ -60,6 +61,8 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
     // Each voter's role, as Governance reads it (app/governance/page.tsx): the checks count circle leads and advisors
     supabase.rpc('open_proposal_voter_roles'),
     myStayP, reviewP, tiersP,
+    // What the portal doesn't know: all of it for the team, about themselves for everyone else
+    userId ? loadOpenGaps(supabase) : Promise.resolve([]),
   ])
 
   const tasks: DashTask[] = ((tasksRes.data ?? []) as any[]).map(t => ({
@@ -151,6 +154,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
 
       <div className={onlyWayIn ? 'nc-only' : 'v4-split'}>
         <div>
+          {userId && gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!review?.[0]?.counts.staysTeam || role === 'admin'} />}
           {/* Join the portal / Stay with us / Your stay as buttons, first on the page (Sonia, 28 Nov) */}
           {/* With a stay: the Your stay card with its five steps (Sonia, 6 Dec, #154) */}
           {STAYS_ON && userId && (myStay

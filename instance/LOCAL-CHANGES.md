@@ -48,6 +48,11 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   `web/src/core/components/LiveRefresh.tsx`, `web/src/core/components/shell/{AppShell,MenuV4,TabBarV4}.tsx`,
   `web/src/core/lib/{bell,modules,nav}.ts`.
 
+## 2026-12-23 — Data gaps (Roux)
+- What: `/data-gaps`, one list of missing facts, filled in there or asked on WhatsApp one question at a time; a notice and a quick question on the Dashboard; badges on profiles; a menu item under Admin.
+- Files: `web/src/modules/gaps/`, `web/src/app/data-gaps/`, `web/src/app/api/data-gaps/`, `web/src/core/lib/nav.ts`, `web/src/core/lib/menu-server.ts`, `web/src/core/components/shell/MenuV4.tsx`, `web/src/modules/m00-dashboard/DashboardV4.tsx`, `web/src/app/u/[username]/page.tsx`, `instance/migrations/20270227900000_protopia_data_gaps.sql`
+- Core later? No.
+
 ## 2026-12-23 — Pages open at once and follow changes live (Claude, for Roux)
 - What: the Worker runs beside the database (`cloudflare.placement`), pages load their data together, an outline shows on
   click, visited and menu pages are kept ready in the browser, and the Realtime channel `portal` tells open pages when a

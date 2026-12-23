@@ -1,0 +1,41 @@
+/* Data gaps (modules/gaps): the list, the Dashboard's notice and question, and the red badges beside a name */
+.gap-error { color: var(--rv-bad, #b91c1c); font-size: 14px; margin: 0 0 12px; }
+.gap-list { display: grid; gap: 12px; }
+.gap-card { background: var(--rv-bg, #fff); border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; padding: 14px 16px 4px; }
+.gap-card h3 { margin: 0 0 4px; font-size: 16px; }
+.gap-row { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(240px, 1.4fr) auto; gap: 6px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rv-line, #eee); }
+.gap-what { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 14px; }
+.gap-what b { font-weight: 500; }
+.gap-said { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-2, #3a3f4a); overflow-wrap: anywhere; }
+.gap-answer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap-answer input, .gap-answer select, .gap-settings input:not([type=checkbox]), .gap-settings select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 8px; background: var(--rv-bg, #fff); color: inherit; font: inherit; font-size: 14px; }
+.gap-answer input, .gap-answer select { flex: 1 1 150px; min-width: 0; }
+.gap-answer small { flex-basis: 100%; color: var(--rv-bad, #b91c1c); font-size: 13px; }
+.gap-acts { display: flex; gap: 12px; justify-content: flex-end; }
+
+.gap-settings { display: grid; gap: 14px; }
+.gap-switch { display: flex; gap: 10px; align-items: flex-start; }
+.gap-switch input { width: 18px; height: 18px; margin-top: 2px; }
+.gap-switch small { display: block; font-size: 13px; color: var(--ink-3, #6b7180); }
+.gap-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.gap-fields label { display: grid; gap: 4px; font-size: 13px; }
+.gap-askers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.gap-askers span { flex: 0 0 220px; }
+.gap-people { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; }
+
+.gap-notice { display: flex; gap: 12px; align-items: center; margin: 0 0 14px; padding: 12px 16px; border: 1px solid #fecaca; border-radius: 14px; background: #fef2f2; color: #7f1d1d; text-decoration: none; }
+.gap-notice span { flex: 1; min-width: 0; }
+.gap-notice small { display: block; font-size: 13px; }
+.gap-own { display: grid; gap: 8px; margin: 0 0 14px; }
+.gap-own > small { font-size: 13px; color: var(--ink-3, #6b7180); }
+.gap-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.gap-badge { padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; background: #fee2e2; color: #991b1b; text-decoration: none; }
+
+@media (max-width: 760px) {
+  .gap-row { grid-template-columns: 1fr; padding: 12px 0; }
+  .gap-acts { justify-content: flex-start; }
+  .gap-answer input, .gap-answer select { min-height: 44px; font-size: 16px; }
+  .gap-askers span { flex-basis: 100%; }
+}
+
+.gap-profile { max-width: 1080px; margin: 0 auto; padding: 16px 24px 0; }

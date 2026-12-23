@@ -214,6 +214,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
     if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined
     // Protopia core exception (behind "stays"): stay requests waiting for the team's review (0 for everyone else)
     if (key === 'people') return state.counts.people || undefined
+    if (key === 'gaps') return state.counts.gaps || undefined
     return undefined
   }
 
@@ -248,7 +249,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
             // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
             && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
             // With Stays, Bookings opens for admins and the hospitality lead only: no item that locks
-            && !(STAYS_MENU && i.key === 'bookings' && !isAdmin(role) && !state.counts.staysTeam))
+            && !(STAYS_MENU && (i.key === 'bookings' || i.key === 'gaps') && !isAdmin(role) && !state.counts.staysTeam))
           if (!items.length) return null
           return (
             <div key={g.label} role="group" aria-label={g.label} className="mv4-group">

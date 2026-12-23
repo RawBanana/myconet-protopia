@@ -55,6 +55,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       // for everyone, with the team's views inside it (Roux, 23 Dec 2026: People and Members as two tabs was confusing). The pages let in admins and the hospitality lead, and circle leads for rooms, tools and spaces
       ...WHATSAPP_ITEM,
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
+      // What the portal doesn't know yet (modules/gaps; Roux, 23 Dec 2026), for admins and the hospitality lead
+      { key: 'gaps', name: 'Data gaps', href: '/data-gaps', icon: 'list' as const, admin: true },
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
     ] : [
       { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
