@@ -13,8 +13,8 @@
 --   · "Booked before" (stays.booked_before) already means "the money is handled outside the portal".
 --
 -- New:
---   1. booking_items.code: the bed's short name. Dorm 1 (the male dorm) is D1, so D1-1 … D1-10; Dorm 2 (the female
---      dorm) D2-1 … D2-10; the private rooms R1 … R9; the glass houses GH1, GH2; the bamboo house BH. Admins change
+--   1. booking_items.code: the bed's short name. the female dorm is D1, so D1-1 … D1-10; the male dorm
+--      D2-1 … D2-10; the private rooms R1 … R9; the glass houses GH1, GH2; the bamboo house BH. Admins change
 --      a code, or give a new bed one, in Manage places (or here). Codes that share a start (D1-…) are one kind: a
 --      guest may be moved between them, never to another kind. A place tagged cabin is never swapped.
 --   2. Automatic beds. Approve (stay_confirm) books the bed the guest asked for, or, when someone took it meanwhile,
@@ -22,7 +22,7 @@
 --      booked or on-site stay that has none (by hand, imported); public.beds_assign_missing() does it for all of them
 --      and says what it did. public.bed_board(day) lists every bed and who sleeps in it that night.
 --   3. The bed on WhatsApp. On their arrival day, from bed_message_at (09:00), each adult on the stay with a number gets
---      "Welcome to Protopia, Ana 🌿 Your bed is D1-1 (Male dorm – bed 1)…", once per stay, number and bed (a move
+--      "Welcome to Protopia, Ana 🌿 Your bed is D1-1 (Female dorm – bed 1)…", once per stay, number and bed (a move
 --      sends the new one). Template bed_message_template ({{1}} name, {{2}} code, {{3}} place) when their 24-hour
 --      window is closed. Off until bed_message_on. Log: whatsapp_bed_messages.
 --      public.stay_bed_for_phone(phone): the bed of a number's current or next stay, for the WhatsApp assistant.
@@ -39,10 +39,11 @@ create unique index if not exists booking_items_code_key on public.booking_items
 comment on column public.booking_items.code is
   'Short name of a bed or room, said to guests (D1-1 = Dorm 1, bed 1). Codes with the same start before the number are one kind.';
 
+-- Roux (21 Dec): D1 is the female dorm, D2 the male dorm (not the old Dorm 1 / Dorm 2 names)
 update public.booking_items set code = 'D1-' || substring(name from '([0-9]+)$')
- where code is null and category = 'accommodation' and (name ~ '^Male dorm – bed [0-9]+$' or name ~ '^Dorm 1 – bed [0-9]+$');
+ where code is null and category = 'accommodation' and name ~ '^Female dorm – bed [0-9]+$';
 update public.booking_items set code = 'D2-' || substring(name from '([0-9]+)$')
- where code is null and category = 'accommodation' and (name ~ '^Female dorm – bed [0-9]+$' or name ~ '^Dorm 2 – bed [0-9]+$');
+ where code is null and category = 'accommodation' and name ~ '^Male dorm – bed [0-9]+$';
 update public.booking_items set code = 'R' || substring(name from '([0-9]+)$')
  where code is null and category = 'accommodation' and name ~* '^(Private )?Room [0-9]+$';
 update public.booking_items set code = 'GH' || substring(name from '([0-9]+)$')
@@ -213,7 +214,8 @@ create or replace function public.stay_assign_bed(p_stay uuid, p_item uuid defau
 as $$
 declare v public.stays;
 begin
-  if not (select private.stays_admin()) then
+  -- No session: the SQL editor or the server (anon can't call it)
+  if (select auth.uid()) is not null and not (select private.stays_admin()) then
     raise exception 'Only an admin can book a bed' using errcode = '42501';
   end if;
   select * into v from public.stays where id = p_stay;
@@ -240,7 +242,7 @@ declare
   s record;
   v_booking uuid;
 begin
-  if not (select private.stays_admin()) then
+  if (select auth.uid()) is not null and not (select private.stays_admin()) then
     raise exception 'Only an admin can book beds' using errcode = '42501';
   end if;
   for s in
@@ -273,7 +275,7 @@ create or replace function public.bed_board(p_day date default null)
 as $$
 declare v_day date := coalesce(p_day, private.community_today());
 begin
-  if not (select private.stays_host()) then
+  if (select auth.uid()) is not null and not (select private.stays_host()) then
     raise exception 'Only the team can see the beds' using errcode = '42501';
   end if;
   return query
@@ -453,7 +455,7 @@ as $$
 declare
   v public.stays;
 begin
-  if not (select private.stays_admin()) then
+  if (select auth.uid()) is not null and not (select private.stays_admin()) then
     raise exception 'Only an admin can skip the payment' using errcode = '42501';
   end if;
   select * into v from public.stays where id = p_stay for update;
