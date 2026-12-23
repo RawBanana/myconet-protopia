@@ -22,7 +22,7 @@ import './menu-review.css'
  * slim rail of icons (names on hover) instead of disappearing.
  *
  * Arrows mean "go somewhere" only on the next-step card. The open/slim switch is a sidebar icon (top right
- * when open, at the foot of the rail), and the rail's next step is a green flag, so no two arrows sit side
+ * when open, under the mark in the rail, where it says "Open"), and the rail's next step is a green flag, so no two arrows sit side
  * by side (v4.99.0). The rail's names show in a quick label beside the icon, on hover and keyboard focus.
  */
 
@@ -201,9 +201,10 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
   const toggle = onToggleCollapse && (
     <button type="button" className="mv4-collapse" onClick={() => { setTip(null); onToggleCollapse() }}
-      aria-expanded={!collapsed} aria-label={collapsed ? 'Open the menu' : 'Make the menu slim'}
-      data-tip={rail ? 'Open the menu' : undefined} title={rail ? undefined : 'Make the menu slim'}>
+      aria-expanded={!collapsed} aria-label={collapsed ? 'Open the menu, with names' : 'Make the menu slim'}
+      data-tip={rail ? 'Open the menu, with names' : undefined} title={rail ? undefined : 'Make the menu slim'}>
       <Icon name="sidebar" size={17} />
+      {rail && <span aria-hidden="true">Open</span>}
     </button>
   )
 
@@ -220,7 +221,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
   return (
     <nav ref={navRef} id="app-menu" aria-label="Menu" tabIndex={-1} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`app-shell-sidenav menu-v4${mobileOpen ? ' mobile-open' : ''}${rail ? ' mv4--rail' : ''}`}
-      onMouseOver={showTip} onFocus={showTip} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)} onScroll={() => setTip(null)}>
+      onMouseOver={showTip} onMouseMove={e => { if (rail && !tip) showTip(e) }} onFocus={showTip} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)} onScroll={() => setTip(null)}>
       <div className="mv4-handle" aria-hidden="true" />
       <div className="mv4-top">
         {/* One home per role (design review): About for a visitor, My dashboard once signed in */}
@@ -230,7 +231,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
             : <span className="mv4-mark" aria-hidden="true">{COMMUNITY_NAME.slice(0, 1).toUpperCase()}</span>}
           <span className="mv4-brand__txt"><b>{COMMUNITY_NAME}</b><small>Portal</small></span>
         </Link>
-        {!rail && toggle}
+        {toggle}
         <button ref={closeRef} type="button" className="mv4-close" onClick={onClose} aria-label="Close the menu"><Icon name="x" size={16} /></button>
       </div>
 
@@ -265,7 +266,6 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
       </div>
 
       <div className="mv4-foot">
-        {rail && toggle}
         {state.me ? (
           <Link href={state.me.username ? `/u/${state.me.username}` : '/profile/edit'} className="mv4-me" onClick={onClose}
             data-tip={rail ? state.me.name : undefined} aria-label={rail ? state.me.name : undefined}>
