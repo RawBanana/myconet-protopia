@@ -15,6 +15,17 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-23 — Admin › Inbox: a fresh look (Claude, for Roux)
+
+- Nothing moves while the page loads: WhatsApp contacts, labels and the AI's open questions come with the page.
+- "Waiting on us" filter (they wrote last, or a booking request nobody answered); the newest one opens on a wide screen.
+- Who someone is comes from People (`modules/inbox/people.ts` reads `loadBoard` with the admin's session; `people-line.ts`
+  writes it with People's `whenWords`): Team shows as Team, and an old cancelled stay no longer says "Not coming".
+- The WhatsApp name, labels and team note moved from the top of the chat into the person panel (ContactCard `inPanel`).
+- Template sends read as their text or a readable name ("Team alert (template)"), not `protopia_team_alert`.
+- The AI's team alerts say "Admin › Inbox" (engine.ts; the Lovable copy still needs the same line), and the AI and Team
+  pages' eyebrow too.
+
 ## 2026-12-23 — Badges people can share (Claude, for Roux)
 - What: badges given by admins or earned by staying and joining, each with a public page and picture its person can share.
   How and why: `web/src/modules/m08-contributions/README.md`, `instance/log/2026-12-23-badges.md`.

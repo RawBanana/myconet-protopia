@@ -7,6 +7,9 @@ import { canSend, inboxAddress, readEmails, type EmailMessage } from '@/modules/
 import { readBookings, type InboxBooking } from '@/modules/inbox/bookings'
 import { canSendInstagram, instagramOn, readInstagram, type IgContact, type IgMessage } from '@/modules/inbox/instagram'
 import { inboxOn } from '@/modules/inbox/gate'
+import { readPeople } from '@/modules/inbox/people'
+import { readContacts } from '@/modules/whatsapp/contacts'
+import { readQuestions } from '@/modules/whatsapp/ai/store'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import Inbox from '@/modules/inbox/Inbox'
 
@@ -27,15 +30,20 @@ export default async function AdminInboxPage() {
   const email = inboxAddress()
   const errors: string[] = []
   const instagram = instagramOn()
-  const [messages, emails, ig, bookings] = await Promise.all([
+  // Contacts, the AI's open questions and who's who come with the page, so nothing moves when they'd arrive later
+  const [messages, emails, ig, bookings, cl, ai, people] = await Promise.all([
     whatsapp ? readMessages(db).catch((e: Error) => { errors.push(e.message || 'Could not read WhatsApp.'); return [] as WhatsAppMessage[] }) : [],
     email ? readEmails(db).catch((e: Error) => { errors.push(e.message || 'Could not read emails.'); return [] as EmailMessage[] }) : [],
     instagram ? readInstagram(db).catch((e: Error) => { errors.push(e.message || 'Could not read Instagram.'); return { messages: [] as IgMessage[], contacts: [] as IgContact[] } }) : { messages: [] as IgMessage[], contacts: [] as IgContact[] },
     STAYS_ON ? readBookings(db) : ([] as InboxBooking[]),
+    whatsapp ? readContacts(db).catch(() => null) : null,
+    whatsapp ? readQuestions(db, 'open', 1).catch(() => null) : null,
+    STAYS_ON ? readPeople() : [],
   ])
   return (
     <Inbox initial={messages} initialEmails={emails} initialBookings={bookings} initialError={errors.join(' ')}
       initialInstagram={ig.messages} initialIgContacts={ig.contacts}
+      initialContacts={cl ? cl.contacts : undefined} initialLabels={cl ? cl.labels : undefined} initialAiOpen={ai?.open ?? 0} people={people}
       whatsapp={whatsapp} email={email} canSendEmail={canSend()} instagram={instagram} canSendInstagram={canSendInstagram()} bookingsOn={STAYS_ON} />
   )
 }

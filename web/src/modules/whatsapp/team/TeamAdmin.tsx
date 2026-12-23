@@ -74,7 +74,7 @@ export default function TeamAdmin() {
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '0 16px 40px' }}>
-      <PageHeader eyebrow="Admin › WhatsApp" title="Team check-ins"
+      <PageHeader eyebrow="Admin › Inbox" title="Team check-ins"
         subtitle="Send people their top tasks each morning and ask the team questions on WhatsApp. Their replies, typed or spoken, update the board."
         actions={<a href="/admin/inbox" style={btn()}>Back to the inbox</a>} />
 

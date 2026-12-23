@@ -19,6 +19,8 @@ import { EmailComposer, EmailMessages } from './EmailThread'
 import BookingView from './BookingView'
 import PersonPanel from './PersonPanel'
 import { personLine, pickStay, stayStatus, todayIn } from './person'
+import { peopleLine } from './people-line'
+import type { InboxPerson } from './people'
 import SourceIcon, { SOURCE_COLOR, SOURCE_SHORT, SOURCE_TIP_CSS, type Source } from './SourceIcon'
 
 /**
@@ -69,8 +71,25 @@ function preview(m: WhatsAppMessage): string {
   if (t === 'video') return m.body ? `Video: ${m.body}` : 'Video'
   if (t === 'sticker') return 'Sticker'
   if (t === 'document') return `File: ${m.media_filename || 'file'}`
-  if (m.template_name) return `Template: ${m.template_name}`
+  if (m.template_name) return m.body || templateWords(m.template_name)
   return m.body || (t ? t[0].toUpperCase() + t.slice(1) : 'Message')
+}
+
+/** "protopia_team_alert" → "Team alert (template)": the approved message's name, readable */
+function templateWords(name: string): string {
+  const words = name.replace(/^protopia_/i, '').replace(/_/g, ' ').trim()
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)} (template)`
+}
+
+/** The ball is in our court: they wrote last (or a booking request nobody has answered) */
+function waitingOnUs(c: Conversation): boolean {
+  if (c.kind === 'portal') return c.booking.stage === 'new'
+  if (c.kind === 'whatsapp') {
+    const last = [...c.messages].reverse().find(m => m.message_type !== 'reaction')
+    return !!last && isIncoming(last)
+  }
+  const last = c.messages[c.messages.length - 1] as { direction: string } | undefined
+  return !!last && last.direction === 'inbound'
 }
 
 interface WaConv { kind: 'whatsapp'; key: string; phone: string; name: string; messages: WhatsAppMessage[]; at: string; fresh: number }
@@ -119,7 +138,8 @@ function convPreview(c: Conversation, day: string): string {
 }
 
 export default function Inbox({ initial, initialEmails, initialBookings, initialError, whatsapp, email, canSendEmail, bookingsOn,
-  initialInstagram = [], initialIgContacts = [], instagram = false, canSendInstagram = false }: {
+  initialInstagram = [], initialIgContacts = [], instagram = false, canSendInstagram = false,
+  initialContacts, initialLabels, initialAiOpen = 0, people = [] }: {
   initial: WhatsAppMessage[]
   initialEmails: EmailMessage[]
   initialBookings: InboxBooking[]
@@ -135,6 +155,12 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   /** Instagram DMs are on (config "inbox.instagram"); shown even before Meta is connected, so the team knows it's coming */
   instagram?: boolean
   canSendInstagram?: boolean
+  /** Read with the page, so nothing moves when they arrive (undefined: the page asks for them) */
+  initialContacts?: Contact[]
+  initialLabels?: ContactLabel[]
+  initialAiOpen?: number
+  /** Who's who, as People decides it (inbox/people.ts) */
+  people?: InboxPerson[]
 }) {
   const [rows, setRows] = useState(() => merge([], initial))
   const [emails, setEmails] = useState(() => mergeRows([], initialEmails, emailWhen))
@@ -150,8 +176,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const [open, setOpen] = useState<string | null>(null)
   // A conversation opened from a booking before anyone has written (a first email, a first WhatsApp template)
   const [drafts, setDrafts] = useState<Map<string, string>>(new Map())
-  const [contacts, setContacts] = useState<Map<string, Contact>>(new Map())
-  const [labels, setLabels] = useState<ContactLabel[]>([])
+  const [contacts, setContacts] = useState<Map<string, Contact>>(() => new Map((initialContacts ?? []).map(c => [c.phone, c])))
+  const [labels, setLabels] = useState<ContactLabel[]>(initialLabels ?? [])
+  const [waitingOnly, setWaitingOnly] = useState(false)
   const [onlyLabel, setOnlyLabel] = useState('')
   const [contactsError, setContactsError] = useState('')
   const since = useRef(latest(initial))
@@ -241,7 +268,8 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     setContactsError('')
     gotContacts(body)
   }, [gotContacts])
-  useEffect(() => { if (whatsapp) void Promise.resolve().then(loadContacts) }, [loadContacts, whatsapp])
+  const hadContacts = initialContacts !== undefined
+  useEffect(() => { if (whatsapp && !hadContacts) void Promise.resolve().then(loadContacts) }, [loadContacts, whatsapp, hadContacts])
 
   // Ask every few seconds while the tab is visible; check at once when it comes back
   useEffect(() => {
@@ -331,8 +359,10 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     const b = c.booking
     return [b.ref, b.email, b.phone, b.wish, b.about, b.what_brings_you, b.place].some(x => x?.toLowerCase().includes(q))
   }
+  const waitingCount = conversations.filter(c => (filter === 'all' || c.kind === filter) && waitingOnUs(c)).length
   const listed = conversations.filter(c =>
     (filter === 'all' || c.kind === filter)
+    && (!waitingOnly || waitingOnUs(c))
     && (!onlyLabel || (c.kind === 'whatsapp' && contacts.get(c.phone)?.labels.includes(onlyLabel)))
     && matches(c))
 
@@ -403,9 +433,41 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     : c.kind === 'instagram' ? bookings.filter(b => b.id === c.contact?.stay_id)
     : bookingsByEmail.get(c.email) ?? []
   const stayOf = (c: Conversation) => (c.kind === 'portal' ? c.booking : pickStay(staysOf(c), day))
+  const peopleBy = useMemo(() => {
+    const phone = new Map<string, InboxPerson>(), mail = new Map<string, InboxPerson>(), stay = new Map<string, InboxPerson>()
+    for (const p of people) {
+      if (p.phone && !phone.has(p.phone)) phone.set(p.phone, p)
+      if (p.email && !mail.has(p.email)) mail.set(p.email, p)
+      if (p.stayId) stay.set(p.stayId, p)
+    }
+    return { phone, mail, stay }
+  }, [people])
+  const personOf = (c: Conversation): InboxPerson | null => {
+    if (c.kind === 'whatsapp') return peopleBy.phone.get(digits(c.phone)) ?? null
+    if (c.kind === 'email') return peopleBy.mail.get(c.email) ?? null
+    if (c.kind === 'instagram') return (c.contact?.stay_id && peopleBy.stay.get(c.contact.stay_id)) || null
+    const b = c.booking
+    return peopleBy.stay.get(b.id) ?? (b.phone ? peopleBy.phone.get(b.phone) : undefined) ?? (b.email ? peopleBy.mail.get(b.email.toLowerCase()) : undefined) ?? null
+  }
+  // People's answer first; without it, the stay, but an old cancelled one says nothing about who they are now
+  const whoOf = (c: Conversation): string => {
+    const p = personOf(c)
+    if (p) return peopleLine(p, day)
+    const s = stayOf(c)
+    return s && s.stage !== 'not_coming' ? personLine(s, day) : ''
+  }
+
+  // Open the newest conversation waiting on us, once, on a screen wide enough to show it beside the list
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current || open || window.innerWidth <= 760) return
+    opened.current = true
+    const first = conversations.find(waitingOnUs) ?? conversations[0]
+    if (first) void Promise.resolve().then(() => setOpen(o => o ?? first.key))
+  }, [conversations, open])
 
   // The AI's open questions stay in sight (Roux: "the questions are outstanding, so that's really important")
-  const [aiOpen, setAiOpen] = useState(0)
+  const [aiOpen, setAiOpen] = useState(initialAiOpen)
   useEffect(() => {
     if (!whatsapp) return
     fetch('/api/admin/whatsapp/ai/questions?show=open', { cache: 'no-store' }).then(r => r.json())
@@ -453,6 +515,10 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
             ))}
           </span>
         )}
+        <button onClick={() => setWaitingOnly(w => !w)} aria-pressed={waitingOnly} style={chip(waitingOnly, '#b45309')}
+          title="Only the conversations where they wrote last, and booking requests nobody has answered">
+          Waiting on us <span style={{ fontWeight: 500 }}>{waitingCount}</span>
+        </button>
         {labels.length > 0 && (filter === 'all' || filter === 'whatsapp') && (
           <select value={onlyLabel} onChange={e => setOnlyLabel(e.target.value)} aria-label="Show one label" style={{ fontSize: 12.5, padding: '4px 10px' }}>
             <option value="">All labels</option>
@@ -481,7 +547,8 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
         <div className="wa-grid" data-open={current ? '1' : '0'}>
           <aside className="wa-list" aria-label="Conversations">
             <div style={{ overflowY: 'auto', flex: 1 }}>
-              {listed.length === 0 && (filter === 'instagram' && counts.instagram === 0 && !q
+              {listed.length === 0 && waitingOnly && <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)' }}>Nobody is waiting on us. Nice.</p>}
+              {listed.length === 0 && !waitingOnly && (filter === 'instagram' && counts.instagram === 0 && !q
                 ? <p style={{ padding: 16, fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
                     {canSendInstagram ? 'No Instagram DMs yet. New ones show up here within a few seconds.'
                       : 'Instagram DMs aren’t connected yet. Once Protopia’s Instagram is linked, new DMs show up here, and someone new who writes becomes a lead.'}
@@ -491,7 +558,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
                 const on = c.key === open
                 const color = SOURCE_COLOR[c.kind]
                 const isNewBooking = c.kind === 'portal' && c.booking.stage === 'new'
-                const who = c.kind === 'portal' ? '' : personLine(stayOf(c), day)
+                const who = c.kind === 'portal' ? '' : whoOf(c)
                 return (
                   <button key={c.key} onClick={() => choose(c.key)} aria-current={on || undefined}
                     style={{ display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', textAlign: 'left', padding: '11px 14px', border: 0, borderBottom: '1px solid var(--rule)', cursor: 'pointer',
@@ -553,10 +620,6 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
 
                 {current.kind === 'whatsapp' && (
                   <>
-                    {!contactsError && current.messages.length > 0 && (
-                      <ContactCard key={`${current.phone}:${contacts.get(current.phone)?.name ?? ''}:${contacts.get(current.phone)?.note ?? ''}`}
-                        phone={current.phone} contact={contacts.get(current.phone) ?? null} labels={labels} onSaved={gotContacts} />
-                    )}
                     <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px', display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
                       {bubbles.length === 0 && <p style={{ margin: 'auto', fontSize: 13, color: 'var(--ink-3)' }}>No WhatsApp messages with {current.name} yet. Start with an approved template.</p>}
                       {bubbles.map((m, i) => {
@@ -620,8 +683,14 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
               const all = staysOf(current)
               const stay = stayOf(current)
               return (
-                <PersonPanel name={current.name} stay={stay} others={all.filter(b => b.id !== stay?.id)}
-                  contact={current.kind === 'whatsapp' ? contacts.get(current.phone) ?? null : null} window={win} today={day} />
+                <PersonPanel name={current.name} stay={stay} others={all.filter(b => b.id !== stay?.id)} who={whoOf(current)}
+                  contact={current.kind === 'whatsapp' ? contacts.get(current.phone) ?? null : null} window={win} today={day}>
+                  {/* Their name, labels and team note sit with who they are, so the chat keeps its room */}
+                  {current.kind === 'whatsapp' && !contactsError && current.messages.length > 0 && (
+                    <ContactCard key={`${current.phone}:${contacts.get(current.phone)?.name ?? ''}:${contacts.get(current.phone)?.note ?? ''}`} inPanel
+                      phone={current.phone} contact={contacts.get(current.phone) ?? null} labels={labels} onSaved={gotContacts} />
+                  )}
+                </PersonPanel>
               )
             })() : (
               <p style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
