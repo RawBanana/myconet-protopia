@@ -15,7 +15,7 @@ import { fmtKg, fmtMoney, STATUS_LABEL, totals, type LaundryRequest, type Laundr
 
 type View = 'requested' | 'owed' | 'paid' | 'all'
 
-const TONE: Record<LaundryStatus, 'attention' | 'bad' | 'good' | 'neutral'> = { requested: 'attention', owed: 'bad', paid: 'good', cancelled: 'neutral' }
+const TONE: Record<LaundryStatus, 'attention' | 'bad' | 'good' | 'neutral'> = { requested: 'attention', out: 'neutral', owed: 'bad', paid: 'good', billed: 'good', cancelled: 'neutral' }
 const SOURCE: Record<LaundryRequest['source'], string> = { portal: 'on the portal', whatsapp: 'on WhatsApp', staff: 'by the laundry', admin: 'by the team' }
 
 async function call(url: string, method: string, body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
@@ -190,7 +190,7 @@ function LedgerRow({ r, settings, onDone, onError }: {
   )
 }
 
-function Settings({ settings, onSaved }: { settings: LaundrySettings; onSaved: (s: LaundrySettings) => void }) {
+export function Settings({ settings, onSaved }: { settings: LaundrySettings; onSaved: (s: LaundrySettings) => void }) {
   const [s, setS] = useState({ ...settings, phones: settings.staff_phones.join(', ') })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
