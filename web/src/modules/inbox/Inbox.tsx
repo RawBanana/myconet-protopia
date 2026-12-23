@@ -85,8 +85,13 @@ function templateWords(name: string): string {
 function waitingOnUs(c: Conversation): boolean {
   if (c.kind === 'portal') return c.booking.stage === 'new'
   if (c.kind === 'whatsapp') {
-    const last = [...c.messages].reverse().find(m => m.message_type !== 'reaction')
-    return !!last && isIncoming(last)
+    // Our reaction answers them (a heart is a reply), except the AI's 👀, which means it handed them to the team
+    for (const m of [...c.messages].reverse()) {
+      if (isIncoming(m)) { if (m.message_type === 'reaction') continue; return true }
+      if (m.message_type === 'reaction' && (m.source ?? '').toLowerCase() === 'ai' && m.body === '\u{1F440}') continue
+      return false
+    }
+    return false
   }
   const last = c.messages[c.messages.length - 1] as { direction: string } | undefined
   return !!last && last.direction === 'inbound'
