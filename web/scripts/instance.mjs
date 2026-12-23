@@ -40,6 +40,7 @@ export function loadInstance() {
   if (!cfg.displayName) problems.push('displayName is required')
   if (!/^https:\/\/[^/]+$/.test(cfg.appUrl ?? '')) problems.push('appUrl: https://host, no trailing slash')
   if (!/^[a-z0-9-]+$/.test(cfg.cloudflare?.workerName ?? '')) problems.push('cloudflare.workerName: lowercase letters, numbers and dashes')
+  if (cfg.cloudflare?.placement && !/^(aws|gcp|azure):[a-z0-9-]+$/.test(cfg.cloudflare.placement)) problems.push('cloudflare.placement: "<aws|gcp|azure>:<region>", the database\'s region (e.g. "aws:us-west-2")')
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.supabase?.url ?? '')) problems.push('supabase.url: https://<ref>.supabase.co')
   if (!cfg.supabase?.anonKey) problems.push('supabase.anonKey is required')
   const known = ['meetings', 'points', 'whatsapp', 'laundry']
@@ -89,6 +90,9 @@ function wranglerConfig(cfg) {
     name: cfg.cloudflare.workerName,
     ...(cfg.cloudflare.accountId ? { account_id: cfg.cloudflare.accountId } : {}),
     workers_dev: true,
+    // Where the Worker runs: next to the database ("cloudflare.placement", e.g. "aws:us-west-2"). A page asks the database
+    // several things, some only after others, so each trip counts; the reader's own trip happens once
+    ...(cfg.cloudflare.placement ? { placement: { region: cfg.cloudflare.placement } } : {}),
     compatibility_date: '2026-05-11',
     compatibility_flags: ['nodejs_compat', 'global_fetch_strictly_public'],
     vars: publicEnv(cfg),

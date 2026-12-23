@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/core/components/v4'
+import { PORTAL_CHANGED } from '@/core/components/LiveRefresh'
 import { fmtDate } from '@/core/lib/format'
 import type { WhatsAppMessage } from '@/modules/whatsapp/messages'
 import { windowFrom } from '@/modules/whatsapp/rules'
@@ -226,7 +227,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
     const onVisible = () => { if (document.visibilityState === 'visible') { void check(); start() } else stop() }
     if (document.visibilityState === 'visible') start()
     document.addEventListener('visibilitychange', onVisible)
-    return () => { stop(); document.removeEventListener('visibilitychange', onVisible) }
+    // At once when the database says something changed; asking every few seconds stays for when that connection is down
+    window.addEventListener(PORTAL_CHANGED, onVisible)
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(PORTAL_CHANGED, onVisible) }
   }, [check])
 
   // The same person on other channels: a booking carries their phone and email

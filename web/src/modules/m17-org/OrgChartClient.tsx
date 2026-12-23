@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useEffect, useState } from 'react'
 import { type JoinRequest } from './JoinRequests'
 import { createClient } from '@/core/lib/supabase/client'
@@ -40,9 +41,9 @@ export default function OrgChartClient({
   const circles = useCircles()
   const patchCircle = usePatchCircle()
   const supabase = createClient()
-  const [units, setUnits] = useState(initialUnits)
-  const [members, setMembers] = useState(initialMembers)
-  const [requests, setRequests] = useState(joinRequests)
+  const [units, setUnits] = useServerState(initialUnits)
+  const [members, setMembers] = useServerState(initialMembers)
+  const [requests, setRequests] = useServerState(joinRequests)
   const [editing, setEditing] = useState<{ unit: OrgUnit | null; circle: CircleSlug } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 

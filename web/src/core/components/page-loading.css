@@ -1,0 +1,10 @@
+/* Appears only when loading takes longer than a blink, so quick pages don't flash */
+.pl { animation: pl-in .2s .12s both; }
+.pl i { display: block; border-radius: 10px; background: color-mix(in srgb, currentColor 8%, transparent); animation: pl-breathe 1.4s ease-in-out infinite; }
+.pl-title { width: min(240px, 60%); height: 30px; }
+.pl-line { width: min(420px, 85%); height: 14px; margin-top: 12px; }
+.pl-rows { display: grid; gap: 10px; margin-top: 26px; }
+.pl-rows i { height: 58px; }
+@keyframes pl-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pl-breathe { 50% { opacity: .55 } }
+@media (prefers-reduced-motion: reduce) { .pl i { animation: none } }

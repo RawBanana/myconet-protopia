@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import Link from 'next/link'
 import { MeetingNotesLink } from '@/modules/m18-meetings/MeetingNotesLink'
 import { PmLink } from './PmLink'
@@ -55,7 +56,7 @@ export function CirclesTab({
   teams?: { id: string; name: string; circle: string }[]
 }) {
   const circles = useCircles()
-  const [members, setMembers] = useState(initialCircleMembers)
+  const [members, setMembers] = useServerState(initialCircleMembers)
   // Circles opened to show their projects
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const toggle = (c: string) => setExpanded(prev => { const n = new Set(prev); if (n.has(c)) n.delete(c); else n.add(c); return n })

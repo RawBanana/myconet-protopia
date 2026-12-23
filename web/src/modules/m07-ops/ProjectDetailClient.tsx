@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { DraftSwipe } from './DraftSwipe'
@@ -98,8 +99,8 @@ export default function ProjectDetailClient({
   const canPropose = openToHelp && (userId ? isJoiningOrAbove(userRole) : false)
 
   // ── Kanban state ─────────────────────────────────────────────────────────
-  const [deliverables, setDeliverables] = useState<Deliverable[]>(initialDeliverables)
-  const [pendingProposals, setPendingProposals] = useState<CollaborationAgreement[]>(initialPendingProposals)
+  const [deliverables, setDeliverables] = useServerState<Deliverable[]>(initialDeliverables)
+  const [pendingProposals, setPendingProposals] = useServerState<CollaborationAgreement[]>(initialPendingProposals)
   // The Ideas column holds offers to help and subtasks that are Ideas (v4.122.0): each draws as what it is (Oscar found an
   // Idea subtask drawn as an empty "Community member · Offers: · Wants:" card)
   const proposalIds = new Set(pendingProposals.map(p => p.id))
@@ -130,7 +131,7 @@ export default function ProjectDetailClient({
   const [savingSettings, setSavingSettings] = useState(false)
 
   // ── Proposal form ─────────────────────────────────────────────────────────
-  const [myProposal, setMyProposal] = useState<MyProposal | null>(initialMyProposal)
+  const [myProposal, setMyProposal] = useServerState<MyProposal | null>(initialMyProposal)
   const hasBlockingProposal = !!myProposal && BLOCKING_STATUSES.includes(myProposal.status)
   const [showProposalForm, setShowProposalForm] = useState(false)
   const [workDesc, setWorkDesc] = useState(myProposal?.work_description ?? '')
@@ -140,12 +141,12 @@ export default function ProjectDetailClient({
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   // ── Project subscriptions ─────────────────────────────────────────────────
-  const [subscribedToProject, setSubscribedToProject] = useState(initialIsProjectSubscribed)
-  const [projectSubsList, setProjectSubsList] = useState<SubscriberProfile[]>(initialProjectSubscribers)
+  const [subscribedToProject, setSubscribedToProject] = useServerState(initialIsProjectSubscribed)
+  const [projectSubsList, setProjectSubsList] = useServerState<SubscriberProfile[]>(initialProjectSubscribers)
   const [togglingProjectSub, setTogglingProjectSub] = useState(false)
 
   // ── Deliverable subscriptions ─────────────────────────────────────────────
-  const [deliverableSubsMap, setDeliverableSubsMap] = useState<Record<string, SubscriberProfile[]>>(initialDeliverableSubscribers)
+  const [deliverableSubsMap, setDeliverableSubsMap] = useServerState<Record<string, SubscriberProfile[]>>(initialDeliverableSubscribers)
 
   // ── The task pop-up (TaskModal) ──────────────────────────────────────────
   const [editModal, setEditModal] = useState<Deliverable | null>(() => (initialTaskId ? initialDeliverables.find(x => x.id === initialTaskId) ?? null : null))

@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
@@ -49,8 +50,8 @@ export default function EventsClient({
   const circles = useCircles()
   const router = useRouter()
   const supabase = createClient()
-  const [events, setEvents] = useState(initialEvents)
-  const [rsvps, setRsvps] = useState(initialRsvps)
+  const [events, setEvents] = useServerState(initialEvents)
+  const [rsvps, setRsvps] = useServerState(initialRsvps)
   const [kinds, setKinds] = useState<EventKind[]>(initialKinds)
   const [view, setView] = useState<EventsView>(initialView)
   // The circle filter: several circles at once ([] = all), in the address as ?circle=a,b (v4.68.0)

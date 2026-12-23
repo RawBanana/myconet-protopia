@@ -19,30 +19,42 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  let isAdmin = false
-  let userRole = 'explorer'
-  let leadCircles: string[] = []
-  if (user) {
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('role, lead_circles')
-      .eq('id', user.id)
-      .maybeSingle()
-    userRole = profile?.role ?? 'explorer'
-    leadCircles = profile?.lead_circles ?? []
-    isAdmin = isOpsAdmin(userRole)
-    userRole = await promoteToMemberIfEligible(supabase, user.id, userRole)
-  }
-
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, people, tags')
-    .order('created_at', { ascending: false })
-
-  const { data: deliverablesRaw } = await supabase
-    .from('deliverables')
-    .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
-    .order('due_date', { ascending: true })
+  // Everything the board shows, asked at once: one after the other, these were a dozen trips to the database. Only what
+  // to decide waits for the person's role
+  const meP = (async () => {
+    if (!user) return { role: 'explorer', leadCircles: [] as string[] }
+    const { data: profile } = await supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle()
+    return { role: profile?.role ?? 'explorer', leadCircles: (profile?.lead_circles ?? []) as string[] }
+  })()
+  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions] = await Promise.all([
+    meP,
+    supabase
+      .from('projects')
+      .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, people, tags')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('deliverables')
+      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
+      .order('due_date', { ascending: true }),
+    supabase
+      .from('project_updates')
+      .select('id, project_id, user_id, content, created_at, user_profiles(first_name)')
+      .order('created_at', { ascending: false })
+      .limit(20),
+    // Project subscribers for board cards
+    supabase
+      .from('project_subscriptions')
+      .select('project_id, user_id, user_profiles(first_name, username)'),
+    fetchCircleDirectory(supabase),
+    // Everything to decide, as one list (v4.114.0): drafts and the project manager's suggestions, each task once
+    user ? meP.then(m => loadDecisions(supabase, { id: user.id, role: m.role, leadCircles: m.leadCircles }, { all: true })) : { rows: [], suggestions: [], actions: [] },
+    user ? meetingCountsByCircle(supabase) : null,
+    loadCircleMembers(supabase),
+    loadTaskOptions(supabase),
+  ])
+  const leadCircles = me.leadCircles
+  const isAdmin = isOpsAdmin(me.role)
+  const userRole = user ? await promoteToMemberIfEligible(supabase, user.id, me.role) : me.role
 
   // Visitors don't see who a task is assigned to (decision #73)
   const deliverables = (deliverablesRaw ?? []).map((d: any) => (user ? d : { ...d, assignee_id: null, assignee_name: null, user_profiles: null })).map((d: any) => ({
@@ -71,12 +83,6 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     assignee_username: d.user_profiles?.username ?? null,
   }))
 
-  const { data: updatesRaw } = await supabase
-    .from('project_updates')
-    .select('id, project_id, user_id, content, created_at, user_profiles(first_name)')
-    .order('created_at', { ascending: false })
-    .limit(20)
-
   const updates = (updatesRaw ?? []).map((u: any) => ({
     id: u.id as string,
     project_id: u.project_id as string,
@@ -85,11 +91,6 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     created_at: u.created_at as string,
     author_first_name: u.user_profiles?.first_name ?? null,
   }))
-
-  // Fetch project subscribers for board cards
-  const { data: subsRaw } = await supabase
-    .from('project_subscriptions')
-    .select('project_id, user_id, user_profiles(first_name, username)')
 
   // Group subscribers by project
   const projectSubscribers: Record<string, SubscriberProfile[]> = {}
@@ -126,9 +127,6 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
   const atRiskCount = deliverables.filter(d => isTaskOverdue(d.due_date, d.due_time, d.status)).length
 
   const sprintName = allProjects.find(p => p.sprint_name)?.sprint_name ?? null
-  const circleDirectory = await fetchCircleDirectory(supabase)
-  // Everything to decide, as one list (v4.114.0): drafts and the project manager's suggestions, each task once
-  const pm = user ? await loadDecisions(supabase, { id: user.id, role: userRole, leadCircles }, { all: true }) : { rows: [], suggestions: [], actions: [] }
 
   return (
     <OpsClient
@@ -149,15 +147,15 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       canPropose={isJoiningOrAbove(userRole)}
       circleDirectory={circleDirectory}
       initialTab={initialTab}
-      meetingCounts={user ? await meetingCountsByCircle(supabase) : null}
+      meetingCounts={meetingCounts}
       initialCircle={circle ?? null}
       pmSuggestions={pm.suggestions}
       pmActions={pm.actions}
       decisions={pm.rows}
       initialTaskId={task ?? null}
       initialView={view === 'tasks' ? 'tasks' : 'projects'}
-      {...await loadCircleMembers(supabase)}
-      {...await loadTaskOptions(supabase)}
+      {...circleMembers}
+      {...taskOptions}
     />
   )
 }

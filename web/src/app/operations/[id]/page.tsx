@@ -20,7 +20,7 @@ export default async function ProjectDetailPage({ params, searchParams }: {
   const [
     projectRes, updatesRes,
     pendingProposalsRes, deliverablesRes,
-    projectSubsRes,
+    projectSubsRes, { people, projectOptions, teams }, circleDirectory, { data: eventRows },
   ] = await Promise.all([
     supabase.from('projects').select('*, created_by, lead_user_id').eq('id', id).single(),
     supabase.from('project_updates')
@@ -39,11 +39,15 @@ export default async function ProjectDetailPage({ params, searchParams }: {
     supabase.from('project_subscriptions')
       .select('user_id, user_profiles(first_name, username)')
       .eq('project_id', id),
+    loadTaskOptions(supabase),
+    fetchCircleDirectory(supabase),
+    // M14 events linked to this project (RLS hides members-only ones from visitors)
+    supabase.from('events').select(EVENT_SELECT).eq('project_id', id)
+      .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString()).order('starts_at', { ascending: true }),
   ])
 
   if (!projectRes.data) notFound()
   const project = projectRes.data
-  const { people, projectOptions, teams } = await loadTaskOptions(supabase)
   // A task can stay in this project even when it isn't open any more
   if (!projectOptions.some(p => p.id === project.id)) projectOptions.unshift({ id: project.id, title: project.title, circle: project.circle ?? null })
 
@@ -114,16 +118,6 @@ export default async function ProjectDetailPage({ params, searchParams }: {
     isProjectSubscribed = projectSubscribers.some(s => s.user_id === user.id)
     myProposal = myProposalRes.data ?? null
   }
-
-  const circleDirectory = await fetchCircleDirectory(supabase)
-
-  // M14 events linked to this project (RLS hides members-only ones from visitors)
-  const { data: eventRows } = await supabase
-    .from('events')
-    .select(EVENT_SELECT)
-    .eq('project_id', id)
-    .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
-    .order('starts_at', { ascending: true })
 
   return (
     <ProjectDetailClient

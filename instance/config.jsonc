@@ -18,7 +18,10 @@
     // Worker name: lowercase letters, numbers, dashes. Becomes <workerName>.<subdomain>.workers.dev
     "workerName": "myconet-protopia",
     // Your Cloudflare account ID (dashboard → Workers & Pages → right sidebar)
-    "accountId": "aba025e2b9cc6194fbdf064331b20bbf"
+    "accountId": "aba025e2b9cc6194fbdf064331b20bbf",
+    // The Worker runs beside the database (Supabase, AWS us-west-2, Oregon). Without it Cloudflare ran it wherever the
+    // reader entered (London, 23 Dec), and each of a page's 10 to 20 database trips crossed the ocean: 2 to 4.5 s a page
+    "placement": "aws:us-west-2"
   },
 
   "supabase": {

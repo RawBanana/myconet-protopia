@@ -15,6 +15,15 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-23 — Pages open at once and follow changes live (Claude, for Roux)
+- What: the Worker runs beside the database (`cloudflare.placement`), pages load their data together, an outline shows on
+  click, visited and menu pages are kept ready in the browser, and the Realtime channel `portal` tells open pages when a
+  table changed. Why, numbers and what to know: `instance/log/2026-12-23-instant-pages.md`.
+- Files: `instance/config.jsonc`, `instance/migrations/20270218900000_protopia_live_updates.sql`, `web/middleware.ts`,
+  `web/next.config.ts`, `web/scripts/instance.mjs`, `web/src/app/**/loading.tsx`, `web/src/app/layout.tsx`,
+  `web/src/core/components/{LiveRefresh,PageLoading}.tsx`, `web/src/core/lib/{supabase/server,use-server-state}.ts`, and the
+  pages named in the log.
+
 ## 2026-12-21 — Admin › WhatsApp becomes Admin › Inbox: WhatsApp, email and booking requests in one list (Claude, for Roux)
 - What: Roux (21 Dec): "upgrading the WhatsApp page to be the inbox ... things from the portal, things from the email,
   things from the WhatsApp all in one place, correctly differentiated". `/admin/inbox` (menu "Inbox"; `/admin/whatsapp`

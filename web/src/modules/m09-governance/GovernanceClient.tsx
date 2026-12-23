@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { Button, Chip, Count, Icon, InlineIcon, PageHeader, Result, Tag, type Tone } from '@/core/components/v4'
 import { ModalShell } from '@/core/components/ModalShell'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
@@ -99,10 +100,10 @@ export default function GovernanceClient({
 }: Props) {
   const supabase = createClient()
 
-  const [proposals, setProposals] = useState<Proposal[]>(initial)
+  const [proposals, setProposals] = useServerState<Proposal[]>(initial)
   // The v4 look starts on the proposal cards; the classic look opens the first proposal
   const [selectedId, setSelectedId] = useState<string | null>(openId ?? null)
-  const [myVotes, setMyVotes] = useState<MyVotes>(init)
+  const [myVotes, setMyVotes] = useServerState<MyVotes>(init)
   const [comments, setComments] = useState<Record<string, Comment[]>>({})
   const [loadingComments, setLoadingComments] = useState(false)
   const [voting, setVoting] = useState(false)

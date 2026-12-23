@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import Link from 'next/link'
@@ -49,7 +50,7 @@ interface Props {
 
 export default function AgreementsAdminClient({ agreements: initial }: Props) {
   const supabase = createClient()
-  const [agreements, setAgreements] = useState(initial)
+  const [agreements, setAgreements] = useServerState(initial)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>(

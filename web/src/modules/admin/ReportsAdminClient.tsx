@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Tag } from '@/core/components/v4'
@@ -26,7 +27,7 @@ export interface ReportRow {
 type Filter = 'new' | 'bug' | 'feature' | 'done'
 
 export default function ReportsAdminClient({ initial }: { initial: ReportRow[] }) {
-  const [rows, setRows] = useState(initial)
+  const [rows, setRows] = useServerState(initial)
   const [filter, setFilter] = useState<Filter>('new')
   const [error, setError] = useState('')
 

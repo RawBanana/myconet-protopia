@@ -173,9 +173,8 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   async function signOut() {
     const supabase = createClient()
     await supabase.auth.signOut()
-    setMenuOpen(false)
-    router.push('/')
-    router.refresh()
+    // A full load, so no page kept ready in this browser outlives the session
+    window.location.assign('/')
   }
 
   // Report a bug: close the menu, take the picture of the page as they see it, then open the dialog over it
