@@ -61,7 +61,7 @@ export default function ReportsAdminClient({ initial }: { initial: ReportRow[] }
 
       {shown.length === 0 ? (
         <EmptyState icon="flag" title={rows.length ? 'Nothing here' : 'No reports yet'}
-          text={rows.length ? 'No report matches.' : 'They appear here when someone uses Report a bug in the menu under their name.'} />
+          text={rows.length ? 'No report matches.' : 'Report a bug was replaced by Feedback on WhatsApp (23 Dec 2026). Reports sent before then stay here.'} />
       ) : (
         <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           {shown.map(r => (

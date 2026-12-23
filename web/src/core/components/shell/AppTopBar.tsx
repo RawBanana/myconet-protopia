@@ -13,9 +13,11 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { useBranding } from '@/core/components/BrandingProvider'
 import TopBarSearch from '@/core/components/shell/TopBarSearch'
 import BellPanel from '@/core/components/shell/BellPanel'
-import ReportDialog, { Capturing, captureScreen } from '@/core/components/shell/ReportDialog'
 import { profileDetailsOf } from '@/core/lib/public-profile'
 import { initials } from '@/core/lib/format'
+
+// Protopia's business WhatsApp (+506 8484 0605)
+const FEEDBACK_WHATSAPP = '50684840605'
 
 // Design review (#70): the pages visited in this tab, so ‹ Back goes to the last one. document.referrer can't tell:
 // it stays the page the tab first loaded from while the app moves between pages without reloading.
@@ -69,9 +71,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const [avatarUrl, setAvatarUrl] = useState<string | null>(me?.avatar ?? null)
   const [username, setUsername] = useState<string | null>(me?.username ?? null)
   const [menuOpen, setMenuOpen] = useState(false)
-  // Report a bug: the picture of the screen taken when it was clicked (undefined = the dialog is closed)
-  const [report, setReport] = useState<{ screenshot: string | null } | undefined>(undefined)
-  const [capturing, setCapturing] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -178,14 +177,12 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     router.refresh()
   }
 
-  // Report a bug: close the menu, take the picture of the page as they see it, then open the dialog over it
-  async function reportBug() {
+  // Feedback goes to the business WhatsApp, the one way in for bugs, ideas and requests (it replaced Report a bug).
+  // The hourly feedback run reads what comes in there and builds what makes sense.
+  function sendFeedback() {
     setMenuOpen(false)
-    setCapturing(true)
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-    const screenshot = await captureScreen()
-    setCapturing(false)
-    setReport({ screenshot })
+    const text = `Portal feedback (${window.location.pathname}): `
+    window.open(`https://wa.me/${FEEDBACK_WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
 
   function openMenu() {
@@ -209,7 +206,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     { label: 'Edit profile', href: '/profile/edit', icon: '' },
     { label: 'Change password', href: '/account/password', icon: '' },
     { label: 'Achievements', href: '/achievements', icon: '' },
-    { label: 'Report a bug', action: reportBug, icon: '' },
+    { label: 'Feedback on WhatsApp', action: sendFeedback, icon: '' },
     'divider',
     { label: 'Sign out', action: signOut, icon: '', danger: true },
   ].filter(Boolean) as (string | { label: string; href?: string; action?: () => void; icon: IconName | ''; danger?: boolean })[]
@@ -419,8 +416,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       </div>
       </div>
 
-      {report && <ReportDialog screenshot={report.screenshot} onClose={() => setReport(undefined)} />}
-      {capturing && <Capturing />}
 
       {/* Profile completion bar */}
       {showBar && (
