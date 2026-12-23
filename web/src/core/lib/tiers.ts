@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { MEMBER_TIERS } from './instance'
 import { fmtDate } from '@/core/lib/format'
 import type { Db } from '@/core/types/database'
@@ -40,14 +41,14 @@ export async function loadTierCounts(supabase: Db): Promise<TierCounts | null> {
   return { onSite: row.on_site, members: row.members }
 }
 
-/** Your own tier. Null when signed out or the tiers are off. */
-export async function loadMyTier(supabase: Db, userId: string | null): Promise<MyTier | null> {
+/** Your own tier, asked once per request. Null when signed out or the tiers are off. */
+export const loadMyTier = cache(async (supabase: Db, userId: string | null): Promise<MyTier | null> => {
   if (!MEMBER_TIERS || !userId) return null
   const { data, error } = await supabase.rpc('my_tier')
   const row = (Array.isArray(data) ? data[0] : data) as { tier: Tier; until: string | null; next_arrival: string | null } | null
   if (error || !row) return null
   return { tier: row.tier, until: row.until, nextArrival: row.next_arrival }
-}
+})
 
 /** Who is on site now, as far as you may know (nobody, for explorers, guests and visitors) */
 export async function loadOnSite(supabase: Db, userId: string | null): Promise<OnSitePerson[]> {

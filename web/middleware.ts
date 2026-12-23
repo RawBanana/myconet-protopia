@@ -21,7 +21,10 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // Checks the session's signature here (and refreshes it when it's about to end) instead of asking Supabase Auth on
+  // every request, prefetches included. Only decides a redirect; the database checks the session again on every read
+  const { data } = await supabase.auth.getClaims()
+  const user = data?.claims ?? null
 
   const path = request.nextUrl.pathname
   const isProtected = ['/profile', '/onboarding'].some(p => path.startsWith(p))

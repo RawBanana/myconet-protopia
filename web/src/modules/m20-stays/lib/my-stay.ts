@@ -3,6 +3,7 @@
  * should have a button to 'stay with us'"): the Dashboard and the menu show Your stay when there is one, else Stay
  * with us. Read with the person's own session: RLS (private.my_stay) lets them read only the stays they're on. Server only.
  */
+import { cache } from 'react'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { balanceDue } from './deal'
 import { dates, money, todayKey } from './show'
@@ -59,7 +60,8 @@ async function dueFor(stay: { id: string; total_amount: number | null }): Promis
   }
 }
 
-export async function loadMyStay(supabase: Db, userId: string): Promise<MyStay | null> {
+/** Asked once per request: the layout, the menu and the Dashboard all show it */
+export const loadMyStay = cache(async (supabase: Db, userId: string): Promise<MyStay | null> => {
   const [{ data: people }, { data: booked }] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, is_booker').eq('profile_id', userId).limit(30),
     supabase.from('stays').select('id').eq('booker_id', userId).limit(30),
@@ -88,7 +90,7 @@ export async function loadMyStay(supabase: Db, userId: string): Promise<MyStay |
     application: !!(next.answers as { apprentice?: unknown } | null)?.apprentice && !next.check_in,
     booker: isBooker,
   }
-}
+})
 
 /** A payment they said they made that the team hasn't checked yet (service client, after RLS let them read the stay) */
 async function claimed(stayId: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { Chip, InlineIcon } from '@/core/components/v4'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
@@ -71,7 +72,7 @@ interface Props {
 
 export default function JoinAdminClient({ applications: initial, questions, canDecide, standalone = false }: Props) {
   const supabase = createClient()
-  const [apps, setApps] = useState(initial)
+  const [apps, setApps] = useServerState(initial)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<{ id: string; message: string } | null>(null)

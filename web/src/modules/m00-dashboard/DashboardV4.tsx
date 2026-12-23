@@ -37,7 +37,16 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
 
-  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes] = await Promise.all([
+  // Asked now, with the rest, and used below: their stay (the first card is Stay with us, or Your stay once they have
+  // one; Sonia, 28 Nov), the menu's next step, and where they are (member tiers)
+  const myStayP = STAYS_ON && userId ? loadMyStay(supabase, userId) : Promise.resolve(null)
+  const reviewP = userId
+    ? Promise.all([myStayP.then(stay => loadMenuState(supabase, userId, role, stay)), !isJoining ? loadJoinPath(supabase, userId, role) : null])
+    : Promise.resolve(null)
+  const tiersP = MEMBER_TIERS
+    ? Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
+    : Promise.resolve([null, null, []] as [null, null, []])
+  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite]] = await Promise.all([
     userId
       ? supabase.from('deliverables').select('id, title, status, due_date, project_id, circle, projects(id, title)')
           .eq('assignee_id', userId).order('due_date', { ascending: true, nullsFirst: false }).limit(60)
@@ -50,6 +59,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
     supabase.from('projects').select('id, title, status, circle, sprint_name').in('status', [...ACTIVE_PROJECT_STATUSES]).limit(60),
     // Each voter's role, as Governance reads it (app/governance/page.tsx): the checks count circle leads and advisors
     supabase.rpc('open_proposal_voter_roles'),
+    myStayP, reviewP, tiersP,
   ])
 
   const tasks: DashTask[] = ((tasksRes.data ?? []) as any[]).map(t => ({
@@ -86,8 +96,6 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const nextEvent = events[0] ?? null
   // An event that has started is "Happening now", with when it ends (decision #149)
   const eventRunning = !!nextEvent && new Date(nextEvent.starts_at).getTime() <= Date.now()
-  // Stays (M20): the first card is Stay with us, or Your stay once they have one (Sonia, 28 Nov)
-  const myStay = STAYS_ON && userId ? await loadMyStay(supabase, userId) : null
 
   // The one next step, by role (the green box). Words: LEXICON.md
   let next: { title: string; text: string; href: string } | null = !userId
@@ -108,17 +116,11 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
 
   // Design review: the page is named as in the menu, the greeting says where you stand, and the next step is the
   // menu's own (core/lib/menu-server.ts), so the two never disagree. Explorers see their three join steps first.
-  const review = userId
-    ? await Promise.all([loadMenuState(supabase, userId, role, myStay), !isJoining ? loadJoinPath(supabase, userId, role) : null])
-    : null
   // No step from the menu ("nextStepMine": nothing waiting on them, nothing late or due): no green box either (decisions #134)
   // Their stay's step is the Your stay card at the top of the page, so no second green box says it (decision #154)
   if (review) next = review[0].next && !review[0].next.stay ? { title: review[0].next.title, text: review[0].next.line, href: review[0].next.href } : null
   const joinPath = review?.[1] ?? null
   // Member tiers: where you are says it (on site until…, extended community, your stay starts…), not the role
-  const [tierCounts, myTier, onSite] = MEMBER_TIERS
-    ? await Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
-    : [null, null, []]
   const standing = myTier ? standingLine(myTier, communityName)
     : !isJoining ? `You’re exploring ${communityName}.` : !isMember ? 'You’re a joining member.' : null
   // The newcomer path (design/decisions.md #80, #81): one checklist while exploring, a calm yellow card while the

@@ -22,63 +22,38 @@ export default async function EventsPage({ searchParams }: {
   const supabase = await createClient()
   const [{ data: { user } }, circles] = await Promise.all([supabase.auth.getUser(), loadCircles(supabase)])
 
-  let role = 'explorer'
-  let leadCircles: string[] = []
-  let me: { first_name: string | null; username: string | null } | null = null
-  if (user) {
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('role, lead_circles, first_name, username')
-      .eq('id', user.id)
-      .maybeSingle()
-    role = profile?.role ?? 'explorer'
-    leadCircles = profile?.lead_circles ?? []
-    me = { first_name: profile?.first_name ?? null, username: profile?.username ?? null }
-  }
-
   // RLS limits logged-out visitors and explorers to public events
   const since = new Date(Date.now() - 365 * 86400000).toISOString()
-  const { data: eventRows } = await supabase
-    .from('events')
-    .select(EVENT_SELECT)
-    .gte('starts_at', since)
-    .order('starts_at', { ascending: true })
+  // Together, not one after the other: each was its own trip to the database
+  const [profileRes, { data: eventRows }, { data: taskRows }, { data: canPhoto }] = await Promise.all([
+    user ? supabase.from('user_profiles').select('role, lead_circles, first_name, username').eq('id', user.id).maybeSingle() : { data: null },
+    supabase.from('events').select(EVENT_SELECT).gte('starts_at', since).order('starts_at', { ascending: true }),
+    // The Tasks layer: dated tasks from the task board (shown here, kept on the board)
+    supabase.from('deliverables').select(BOARD_TASK_SELECT)
+      .not('due_date', 'is', null).gte('due_date', since.slice(0, 10)).order('due_date', { ascending: true }),
+    // Admins and the circle that hosts the calendar can add events from a photo of the board
+    user ? supabase.rpc('can_add_events_from_photo') : { data: false },
+  ])
+  const profile = profileRes.data
+  const role = profile?.role ?? 'explorer'
+  const leadCircles: string[] = profile?.lead_circles ?? []
+  const me = user ? { first_name: profile?.first_name ?? null, username: profile?.username ?? null } : null
   const events = (eventRows ?? []).map(toEvent)
-
-  // The Tasks layer: dated tasks from the task board (shown here, kept on the board)
-  const { data: taskRows } = await supabase
-    .from('deliverables')
-    .select(BOARD_TASK_SELECT)
-    .not('due_date', 'is', null)
-    .gte('due_date', since.slice(0, 10))
-    .order('due_date', { ascending: true })
   const boardTasks = (taskRows ?? []).map(toBoardTask)
 
+  // What needs the events or the person's role: answers to the events, the event form's link pickers (only for people who
+  // can post) and, for admins, the linked calendars
   const eventIds = events.map(e => e.id)
-  const { data: rsvpRows } = user && eventIds.length
-    ? await supabase.from('event_rsvps').select(RSVP_SELECT).in('event_id', eventIds)
-    : { data: [] }
+  const posts = isJoiningOrAbove(role)
+  const [{ data: rsvpRows }, projRes, propRes, { data: feedRows }] = await Promise.all([
+    user && eventIds.length ? supabase.from('event_rsvps').select(RSVP_SELECT).in('event_id', eventIds) : { data: [] },
+    posts ? supabase.from('projects').select('id, title, circle').order('title') : { data: [] },
+    posts ? supabase.from('proposals').select('id, title').order('created_at', { ascending: false }).limit(50) : { data: [] },
+    role === 'admin' ? supabase.from('calendar_feeds').select(FEED_SELECT).order('created_at') : { data: null },
+  ])
   const rsvps = (rsvpRows ?? []).map(toRsvp)
-
-  // Link pickers for the event form — only needed by people who can post
-  let projects: LinkOption[] = []
-  let proposals: LinkOption[] = []
-  if (isJoiningOrAbove(role)) {
-    const [projRes, propRes] = await Promise.all([
-      supabase.from('projects').select('id, title, circle').order('title'),
-      supabase.from('proposals').select('id, title').order('created_at', { ascending: false }).limit(50),
-    ])
-    projects = (projRes.data ?? [])
-    proposals = (propRes.data ?? [])
-  }
-
-  // Admins and the circle that hosts the calendar can add events from a photo of the board
-  const { data: canPhoto } = user ? await supabase.rpc('can_add_events_from_photo') : { data: false }
-
-  // Admins manage linked calendars from this page
-  const { data: feedRows } = role === 'admin'
-    ? await supabase.from('calendar_feeds').select(FEED_SELECT).order('created_at')
-    : { data: null }
+  const projects: LinkOption[] = projRes.data ?? []
+  const proposals: LinkOption[] = propRes.data ?? []
   const feeds = (feedRows ?? []) as CalendarFeed[]
 
   const linked = sp.event ? events.find(e => e.id === sp.event) : undefined

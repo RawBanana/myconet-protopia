@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import type { Booking, BookingCategory, BookingItem, BookingsTab, PersonLite, AroundPlace } from './types'
@@ -37,10 +38,10 @@ export default function BookingsClient({
   around?: AroundPlace[]
 }) {
   const supabase = createClient()
-  const [items, setItems] = useState(initialItems)
+  const [items, setItems] = useServerState(initialItems)
   const scopeMeta = SCOPE_META[scope]
   const CATEGORIES = scopeMeta.categories
-  const [bookings, setBookings] = useState(initialBookings)
+  const [bookings, setBookings] = useServerState(initialBookings)
   const isManager = canAddItems(role)
   const [tab, setTab] = useState<BookingsTab>(admin ? 'manage' : initialTab === 'manage' && !isManager ? 'browse' : initialTab)
   const path = admin ? (scope === 'stays' ? '/admin/bookings/rooms' : scope === 'resources' ? '/admin/bookings/tools' : '/admin/bookings') : scopeMeta.path

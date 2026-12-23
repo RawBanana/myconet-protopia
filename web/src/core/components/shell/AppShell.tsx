@@ -9,6 +9,7 @@ import type { MenuState } from '@/core/lib/menu-server'
 import AppFooter from '@/core/components/shell/AppFooter'
 import { ProfileCompletionProvider } from '@/core/contexts/ProfileCompletion'
 import AssistantChat from '@/modules/assistant/AssistantChat'
+import LiveRefresh from '@/core/components/LiveRefresh'
 import FocusShell from '@/core/components/shell/FocusShell'
 import StaysShell from '@/modules/m20-stays/book/StaysShell'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
@@ -106,6 +107,7 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
         </main>
       </div>
 
+      {isLoggedIn && <LiveRefresh />}
       <AssistantChat isLoggedIn={isLoggedIn} />
 
       <TabBarV4 newcomer={menu.journey !== 2} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)}
