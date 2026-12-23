@@ -20,6 +20,11 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Files: `web/src/modules/shopping/`, `web/src/app/shopping/`, `web/src/app/api/shopping/`, `web/src/modules/m14-events/lib/deliveries.ts`,
   `web/src/modules/whatsapp/team/anything.ts`, `instance/migrations/20270304900000_protopia_supply.sql`.
 
+## 2026-12-23 — The living brain watches the core team and the year (Claude, for Roux)
+
+- Three measures and proposals on `/brain`: roles without enough backups, on-site roles nobody would cover, dates past their
+  decision day. Only `instance/migrations/20270305900000_protopia_brain_core_team.sql` (not applied yet).
+
 ## 2026-12-23 — Admin › Inbox: a fresh look (Claude, for Roux)
 
 - Nothing moves while the page loads: WhatsApp contacts, labels and the AI's open questions come with the page.
