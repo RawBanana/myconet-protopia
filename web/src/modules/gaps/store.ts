@@ -18,6 +18,9 @@ export interface GapSettings { whatsapp_on: boolean; ask_from: string; ask_until
 /** Someone on the team's WhatsApp list; `cannot`: why they can't be asked right now, in words */
 export interface GapPerson { user_id: string; name: string; cannot: string | null }
 
+/** One thing said on WhatsApp by someone who may say anything there (20270228900000): where it went, or still to sort */
+export interface Capture { id: string; said: string; label: string; place: string | null; link: string | null; status: 'saved' | 'confirm' | 'to_sort'; created_at: string }
+
 /** Still missing: nobody asked, a question out, or an answer someone must read */
 export const OPEN: GapStatus[] = ['open', 'asked', 'check']
 
@@ -85,6 +88,15 @@ export async function readGaps(db: SupabaseClient): Promise<Gap[]> {
   ])
   if (open.error || done.error) throw new Error((open.error ?? done.error)!.message)
   return [...open.data, ...done.data] as Gap[]
+}
+/** Everything still to sort, and what was saved in the last week. Nothing for anyone but admins, or before the table exists */
+export async function readCaptures(db: SupabaseClient): Promise<Capture[]> {
+  const cols = 'id, said, label, place, link, status, created_at'
+  const [sort, saved] = await Promise.all([
+    db.from('whatsapp_captures').select(cols).in('status', ['to_sort', 'confirm']).order('created_at', { ascending: false }).limit(200),
+    db.from('whatsapp_captures').select(cols).eq('status', 'saved').gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(50),
+  ])
+  return [...(sort.data ?? []), ...(saved.data ?? [])] as Capture[]
 }
 export async function readGapSettings(db: SupabaseClient): Promise<GapSettings | null> {
   const { data, error } = await db.from('data_gap_settings').select('whatsapp_on, ask_from, ask_until, ask_self, per_day, ask_people, ask_plans').maybeSingle()

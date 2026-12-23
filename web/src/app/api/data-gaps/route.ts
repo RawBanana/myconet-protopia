@@ -11,6 +11,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
  *   answer { id, text }                      fill a gap in; returns { status }: 'answered', or 'check' when it couldn't be read
  *   skip | reopen | undo { id }              we don't need it; put it back; take a saved answer out again
  *   ask { id, user_id? }                     send the question on WhatsApp now, to this person or whoever is most likely to know
+ *   capture { id, what }                     something said on WhatsApp: undo it, or mark it 'sorted' or 'drop' (admins)
  *   settings { settings }                    admins
  */
 export async function POST(req: NextRequest) {
@@ -31,6 +32,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true }, { headers: noStore })
   }
   if (!id) return fail('Which one?', 400)
+  if (b.action === 'capture') {
+    const { error } = await db.rpc('whatsapp_capture_act', { p_id: id, p_action: String(b.what ?? '') })
+    return error ? fail(error.message, error.code === '42501' ? 403 : 400) : NextResponse.json({ ok: true }, { headers: noStore })
+  }
   if (b.action === 'answer') {
     const { data, error } = await db.rpc('data_gap_answer', { p_id: id, p_text: String(b.text ?? '').slice(0, 1000) })
     return error ? fail(error.message, error.code === '42501' ? 403 : 400) : NextResponse.json({ status: data }, { headers: noStore })

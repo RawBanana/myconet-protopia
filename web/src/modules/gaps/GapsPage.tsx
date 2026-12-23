@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { useServerState } from '@/core/lib/use-server-state'
@@ -12,7 +12,7 @@ import './gaps.css'
  * Data gaps (Roux, 23 Dec 2026): everything missing, by person or event, to fill in here or to ask the team on WhatsApp
  * one question at a time. Answers land in the field itself; each can be undone. Writes go through /api/data-gaps.
  */
-export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string }) {
+export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string; /** What was said on WhatsApp, above the gaps */ children?: ReactNode }) {
   const router = useRouter()
   const [gaps, setGaps] = useServerState(props.gaps)
   const [settings, setSettings] = useServerState(props.settings)
@@ -45,6 +45,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
         subtitle={missing ? <><b>{plural(missing, 'thing')}</b> the portal doesn’t know yet{asked ? <>, {asked} being asked on WhatsApp</> : null}. Fill one in and it’s saved where it belongs.</> : 'What the portal doesn’t know yet.'} />
       {error && <p className="gap-error" role="alert">{error}</p>}
 
+      {props.children}
       {!groups.length && !error && <EmptyState icon="check" title="Nothing is missing" text="New gaps show here by themselves, for example when someone arrives without an email address." />}
       {groups.map(g => (
         <section key={g.key}>
@@ -94,7 +95,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
             </div>
             <Askers title="About people, ask" ids={settings.ask_people} people={people} admin={admin} onChange={ask_people => change({ ask_people })} />
             <Askers title="About steps, events and projects, ask" ids={settings.ask_plans} people={people} admin={admin} onChange={ask_plans => change({ ask_plans })} />
-            <p className="v4-hint">Roux gets the next question right after each answer, with no daily limit, and an open one waits. Others can be asked when they wrote to our number in the last 24 hours.</p>
+            <p className="v4-hint">Roux gets the next question right after each answer, with no daily limit, and can say anything on WhatsApp: tasks, ideas, feedback and corrections go where they belong. To try the booking assistant from that number, start with “guest test” and finish with “end test”. Others can be asked when they wrote to our number in the last 24 hours.</p>
             {people.length > 0 && <ul className="gap-people">{people.map(p => <li key={p.user_id}>{p.cannot ?? `${p.name} can be asked now.`}</li>)}</ul>}
           </div>
         </section>
