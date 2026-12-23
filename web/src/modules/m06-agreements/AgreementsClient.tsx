@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { Button, Icon, InlineIcon, PageHeader, StatusPill as V4Pill } from '@/core/components/v4'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
@@ -197,7 +198,7 @@ export default function AgreementsClient({
 }: Props) {
   const supabase = createClient()
 
-  const [myAgreements, setMyAgreements] = useState<Agreement[]>(initialAgreements)
+  const [myAgreements, setMyAgreements] = useServerState<Agreement[]>(initialAgreements)
   const [selectedId, setSelectedId] = useState<string | null>(projects[0]?.id ?? null)
   const [view, setView] = useState<'mine' | 'browse'>('mine')
   const [filter, setFilter] = useState<'open' | 'mine' | 'all'>('open')

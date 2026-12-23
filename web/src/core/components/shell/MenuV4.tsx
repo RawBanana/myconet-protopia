@@ -10,6 +10,7 @@ import { COMMUNITY_NAME, JOIN_AT_ONCE, NEXT_STEP_MINE } from '@/core/lib/instanc
 import { VERSION } from '@/core/lib/version'
 import type { MenuState } from '@/core/lib/menu-server'
 import { Icon } from '@/core/components/v4'
+import { useChatUnread } from '@/modules/chat/live'
 import { colorForId, initialForName } from '@/core/lib/format'
 // Design review: the join path's marks and the locked items' note (rules under html[data-review])
 import './menu-review.css'
@@ -21,7 +22,7 @@ import './menu-review.css'
  * slim rail of icons (names on hover) instead of disappearing.
  *
  * Arrows mean "go somewhere" only on the next-step card. The open/slim switch is a sidebar icon (top right
- * when open, at the foot of the rail), and the rail's next step is a green flag, so no two arrows sit side
+ * when open, under the mark in the rail, where it says "Open"), and the rail's next step is a green flag, so no two arrows sit side
  * by side (v4.99.0). The rail's names show in a quick label beside the icon, on hover and keyboard focus.
  */
 
@@ -159,6 +160,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 }) {
   const pathname = usePathname()
   const joined = isLoggedIn && isJoiningOrAbove(role)
+  const chatUnread = useChatUnread()
   // Explorers, joining members and visitors get a line under each group (O7)
   const newcomer = state.journey !== 2
   // A newcomer's next step moves as they sign values or fill their profile, but the layout loads it once.
@@ -199,24 +201,27 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
   const toggle = onToggleCollapse && (
     <button type="button" className="mv4-collapse" onClick={() => { setTip(null); onToggleCollapse() }}
-      aria-expanded={!collapsed} aria-label={collapsed ? 'Open the menu' : 'Make the menu slim'}
-      data-tip={rail ? 'Open the menu' : undefined} title={rail ? undefined : 'Make the menu slim'}>
+      aria-expanded={!collapsed} aria-label={collapsed ? 'Open the menu, with names' : 'Make the menu slim'}
+      data-tip={rail ? 'Open the menu, with names' : undefined} title={rail ? undefined : 'Make the menu slim'}>
       <Icon name="sidebar" size={17} />
+      {rail && <span aria-hidden="true">Open</span>}
     </button>
   )
 
   const countFor = (key: string): number | undefined => {
     if (key === 'dashboard') return joined ? state.counts.tasks : undefined
+    if (key === 'chat') return chatUnread || undefined
     if (key === 'applications') return state.counts.applications || undefined
     if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined
-    // Protopia core exception (behind "stays"): stay requests waiting for the team's review
+    // Protopia core exception (behind "stays"): stay requests waiting for the team's review (0 for everyone else)
     if (key === 'people') return state.counts.people || undefined
+    if (key === 'gaps') return state.counts.gaps || undefined
     return undefined
   }
 
   return (
     <nav ref={navRef} id="app-menu" aria-label="Menu" tabIndex={-1} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`app-shell-sidenav menu-v4${mobileOpen ? ' mobile-open' : ''}${rail ? ' mv4--rail' : ''}`}
-      onMouseOver={showTip} onFocus={showTip} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)} onScroll={() => setTip(null)}>
+      onMouseOver={showTip} onMouseMove={e => { if (rail && !tip) showTip(e) }} onFocus={showTip} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)} onScroll={() => setTip(null)}>
       <div className="mv4-handle" aria-hidden="true" />
       <div className="mv4-top">
         {/* One home per role (design review): About for a visitor, My dashboard once signed in */}
@@ -226,7 +231,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
             : <span className="mv4-mark" aria-hidden="true">{COMMUNITY_NAME.slice(0, 1).toUpperCase()}</span>}
           <span className="mv4-brand__txt"><b>{COMMUNITY_NAME}</b><small>Portal</small></span>
         </Link>
-        {!rail && toggle}
+        {toggle}
         <button ref={closeRef} type="button" className="mv4-close" onClick={onClose} aria-label="Close the menu"><Icon name="x" size={16} /></button>
       </div>
 
@@ -244,8 +249,8 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
           const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
             // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
             && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
-            // With Stays, People and Bookings open for admins and the hospitality lead only: no item that locks
-            && !(STAYS_MENU && (i.key === 'people' || i.key === 'bookings') && !isAdmin(role) && !state.counts.staysTeam))
+            // With Stays, Bookings opens for admins and the hospitality lead only: no item that locks
+            && !(STAYS_MENU && (i.key === 'bookings' || i.key === 'gaps') && !isAdmin(role) && !state.counts.staysTeam))
           if (!items.length) return null
           return (
             <div key={g.label} role="group" aria-label={g.label} className="mv4-group">
@@ -261,7 +266,6 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
       </div>
 
       <div className="mv4-foot">
-        {rail && toggle}
         {state.me ? (
           <Link href={state.me.username ? `/u/${state.me.username}` : '/profile/edit'} className="mv4-me" onClick={onClose}
             data-tip={rail ? state.me.name : undefined} aria-label={rail ? state.me.name : undefined}>

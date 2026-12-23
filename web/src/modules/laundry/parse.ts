@@ -4,12 +4,14 @@
  * Tests: parse.test.ts.
  */
 
-export type LaundryStatus = 'requested' | 'owed' | 'paid' | 'cancelled'
+export type LaundryStatus = 'requested' | 'out' | 'owed' | 'paid' | 'billed' | 'cancelled'
 
 export const STATUS_LABEL: Record<LaundryStatus, string> = {
-  requested: 'Waiting to be weighed',
+  requested: 'To collect',
+  out: 'At the laundry',
   owed: 'Owed',
   paid: 'Paid',
+  billed: 'On the stay bill',
   cancelled: 'Cancelled',
 }
 
@@ -213,6 +215,12 @@ export interface LaundryRequest {
   paid_at: string | null
   paid_note: string | null
   updated_at: string
+  stay_id?: string | null
+  booking_item_id?: string | null
+  bags?: number | null
+  collected_at?: string | null
+  returned_at?: string | null
+  charge_id?: string | null
 }
 
 /** Ledger totals: still to weigh, owed, paid */

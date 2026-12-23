@@ -78,7 +78,7 @@ export function sourceLabel(channel: string | null, note: string | null, byName?
   if (c === 'asked') return heardLabel(heardFrom) ?? 'They didn\'t say'
   const named: Record<string, string> = {
     website: 'The website', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google',
-    newsletter: 'The newsletter', 'website-form': 'The old website form', member: 'A member', portal: 'Stay with us, in the portal',
+    newsletter: 'The newsletter', 'website-form': 'The old website form', member: 'A member', badge: 'A badge someone shared', portal: 'Stay with us, in the portal',
     // Imported from the room bookings before Stays existed: not the Bookings page (QA, 29 Nov)
     bookings: 'Imported room booking',
   }

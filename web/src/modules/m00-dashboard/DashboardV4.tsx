@@ -12,6 +12,7 @@ import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { loadMyStay, myStayLine, stayCta } from '@/modules/m20-stays/lib/my-stay'
 import { StayButtons, StayCard } from '@/modules/m20-stays/StayButtons'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
+import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import YourTasks, { type DashTask } from './YourTasks'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadJoinPath, JOIN_REVIEWER } from '@/core/lib/join-path'
@@ -37,7 +38,16 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
 
-  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes] = await Promise.all([
+  // Asked now, with the rest, and used below: their stay (the first card is Stay with us, or Your stay once they have
+  // one; Sonia, 28 Nov), the menu's next step, and where they are (member tiers)
+  const myStayP = STAYS_ON && userId ? loadMyStay(supabase, userId) : Promise.resolve(null)
+  const reviewP = userId
+    ? Promise.all([myStayP.then(stay => loadMenuState(supabase, userId, role, stay)), !isJoining ? loadJoinPath(supabase, userId, role) : null])
+    : Promise.resolve(null)
+  const tiersP = MEMBER_TIERS
+    ? Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
+    : Promise.resolve([null, null, []] as [null, null, []])
+  const [tasksRes, proposalsRes, votesRes, unitsRes, circles, pendingAppsRes, projectsRes, voterRolesRes, myStay, review, [tierCounts, myTier, onSite], gaps] = await Promise.all([
     userId
       ? supabase.from('deliverables').select('id, title, status, due_date, project_id, circle, projects(id, title)')
           .eq('assignee_id', userId).order('due_date', { ascending: true, nullsFirst: false }).limit(60)
@@ -50,6 +60,9 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
     supabase.from('projects').select('id, title, status, circle, sprint_name').in('status', [...ACTIVE_PROJECT_STATUSES]).limit(60),
     // Each voter's role, as Governance reads it (app/governance/page.tsx): the checks count circle leads and advisors
     supabase.rpc('open_proposal_voter_roles'),
+    myStayP, reviewP, tiersP,
+    // What the portal doesn't know: all of it for the team, about themselves for everyone else
+    userId ? loadOpenGaps(supabase) : Promise.resolve([]),
   ])
 
   const tasks: DashTask[] = ((tasksRes.data ?? []) as any[]).map(t => ({
@@ -86,8 +99,6 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const nextEvent = events[0] ?? null
   // An event that has started is "Happening now", with when it ends (decision #149)
   const eventRunning = !!nextEvent && new Date(nextEvent.starts_at).getTime() <= Date.now()
-  // Stays (M20): the first card is Stay with us, or Your stay once they have one (Sonia, 28 Nov)
-  const myStay = STAYS_ON && userId ? await loadMyStay(supabase, userId) : null
 
   // The one next step, by role (the green box). Words: LEXICON.md
   let next: { title: string; text: string; href: string } | null = !userId
@@ -108,17 +119,11 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
 
   // Design review: the page is named as in the menu, the greeting says where you stand, and the next step is the
   // menu's own (core/lib/menu-server.ts), so the two never disagree. Explorers see their three join steps first.
-  const review = userId
-    ? await Promise.all([loadMenuState(supabase, userId, role, myStay), !isJoining ? loadJoinPath(supabase, userId, role) : null])
-    : null
   // No step from the menu ("nextStepMine": nothing waiting on them, nothing late or due): no green box either (decisions #134)
   // Their stay's step is the Your stay card at the top of the page, so no second green box says it (decision #154)
   if (review) next = review[0].next && !review[0].next.stay ? { title: review[0].next.title, text: review[0].next.line, href: review[0].next.href } : null
   const joinPath = review?.[1] ?? null
   // Member tiers: where you are says it (on site until…, extended community, your stay starts…), not the role
-  const [tierCounts, myTier, onSite] = MEMBER_TIERS
-    ? await Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
-    : [null, null, []]
   const standing = myTier ? standingLine(myTier, communityName)
     : !isJoining ? `You’re exploring ${communityName}.` : !isMember ? 'You’re a joining member.' : null
   // The newcomer path (design/decisions.md #80, #81): one checklist while exploring, a calm yellow card while the
@@ -149,6 +154,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
 
       <div className={onlyWayIn ? 'nc-only' : 'v4-split'}>
         <div>
+          {userId && gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!review?.[0]?.counts.staysTeam || role === 'admin'} />}
           {/* Join the portal / Stay with us / Your stay as buttons, first on the page (Sonia, 28 Nov) */}
           {/* With a stay: the Your stay card with its five steps (Sonia, 6 Dec, #154) */}
           {STAYS_ON && userId && (myStay
@@ -164,7 +170,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
               <h2 id="nc-check-h" className="nc-h">{communityName}’s portal</h2>
               <p className="nc-sub">One place where the people of {communityName} meet, plan and decide together.</p>
               <ul className="nc-here" aria-label="What you’ll find here">
-                <li><a href="/members"><IconTile name="users" tone="grey" /><b>Members</b><small>Who they are and what they offer</small></a></li>
+                <li><a href="/members"><IconTile name="users" tone="grey" /><b>People</b><small>Who they are and what they offer</small></a></li>
                 <li><a href="/calendar"><IconTile name="calendar" tone="grey" /><b>Calendar</b><small>Events, and who’s staying</small></a></li>
                 <li><a href="/amenities"><IconTile name="home" tone="grey" /><b>The space</b><small>Where people live and work</small></a></li>
                 <li className="off"><span><IconTile name="handshake" tone="grey" off /><b>Work together</b><small>Tasks and decisions, once you’ve joined</small></span></li>

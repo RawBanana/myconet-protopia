@@ -40,9 +40,10 @@ export function loadInstance() {
   if (!cfg.displayName) problems.push('displayName is required')
   if (!/^https:\/\/[^/]+$/.test(cfg.appUrl ?? '')) problems.push('appUrl: https://host, no trailing slash')
   if (!/^[a-z0-9-]+$/.test(cfg.cloudflare?.workerName ?? '')) problems.push('cloudflare.workerName: lowercase letters, numbers and dashes')
+  if (cfg.cloudflare?.placement && !/^(aws|gcp|azure):[a-z0-9-]+$/.test(cfg.cloudflare.placement)) problems.push('cloudflare.placement: "<aws|gcp|azure>:<region>", the database\'s region (e.g. "aws:us-west-2")')
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.supabase?.url ?? '')) problems.push('supabase.url: https://<ref>.supabase.co')
   if (!cfg.supabase?.anonKey) problems.push('supabase.anonKey is required')
-  const known = ['meetings', 'points', 'whatsapp', 'laundry']
+  const known = ['meetings', 'points', 'whatsapp', 'laundry', 'schedule', 'playbook', 'chat']
   for (const m of cfg.modules ?? []) if (!known.includes(m)) problems.push(`modules: unknown module "${m}" (known: ${known.join(', ')})`)
   if (cfg.timeZone) {
     try { new Intl.DateTimeFormat('en-US', { timeZone: cfg.timeZone }) } catch { problems.push(`timeZone: "${cfg.timeZone}" isn't a time zone (e.g. "America/Costa_Rica")`) }
@@ -89,6 +90,9 @@ function wranglerConfig(cfg) {
     name: cfg.cloudflare.workerName,
     ...(cfg.cloudflare.accountId ? { account_id: cfg.cloudflare.accountId } : {}),
     workers_dev: true,
+    // Where the Worker runs: next to the database ("cloudflare.placement", e.g. "aws:us-west-2"). A page asks the database
+    // several things, some only after others, so each trip counts; the reader's own trip happens once
+    ...(cfg.cloudflare.placement ? { placement: { region: cfg.cloudflare.placement } } : {}),
     compatibility_date: '2026-05-11',
     compatibility_flags: ['nodejs_compat', 'global_fetch_strictly_public'],
     vars: publicEnv(cfg),
@@ -195,6 +199,10 @@ function publicEnv(cfg) {
       INBOX_EMAIL: cfg.inbox.email.toLowerCase(), INBOX_SMTP_HOST: cfg.inbox.smtpHost ?? 'smtp.gmail.com', INBOX_SMTP_PORT: String(cfg.inbox.smtpPort ?? 465),
       INBOX_SMTP_USER: (cfg.inbox.smtpUser ?? cfg.inbox.email).toLowerCase(), INBOX_NAME: cfg.inbox.name ?? '',
     } : {}),
+    // Admin › Inbox's Instagram DMs (modules/inbox/instagram.ts): "inbox": { "instagram": { "leads": true } }. Meta calls
+    // /api/instagram/webhook (secrets INSTAGRAM_APP_SECRET, INSTAGRAM_VERIFY_TOKEN); replies use INSTAGRAM_ACCESS_TOKEN.
+    // "leads": someone new who writes becomes a lead (a stay at stage 'lead')
+    ...(cfg.inbox?.instagram ? { INSTAGRAM_ON: '1', INSTAGRAM_AUTO_LEAD: cfg.inbox.instagram.leads === false ? '' : '1' } : {}),
     // The commit this build came from: /api/version reports it, and the deploy check compares it
     NEXT_PUBLIC_GIT_SHA: gitSha(),
     // The community hosts people on site: Edit profile asks what brings you, daily work, experience, ideas, diet

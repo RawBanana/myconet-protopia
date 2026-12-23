@@ -14,6 +14,7 @@ import { StayCalendar } from '@/modules/m15-bookings/StayCalendar'
 import { fmtMoney } from '@/modules/m15-bookings/lib/pricing'
 import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hoursOff, hoursOffLine, lengthWords, longEnough, stayPrice, workTradeHours, workTradeLength, workTradeLine } from '../lib/work-trade'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
 import { cardOf, chosenLabel, freeFor, fullNights, groupKinds, kindInfos, oneIn, type KindInfo } from './kinds'
@@ -35,6 +36,8 @@ export interface BookValues {
   contribute: boolean | null; hoursPerWeek: number | null; skills: string[]; exchange: '' | 'yes' | 'no'; dailyWork: '' | 'no' | 'part_time' | 'full_time'
   /** With Yes to work exchange before: where and for how long (Sonia, 28 Nov: "if Yes, open a panel to explain it") */
   exchangeNote?: string
+  /** Camping: where they'd like their tent */
+  campSpot?: CampSpot
   /** "I don't have WhatsApp. This is my phone number" (Sonia, 28 Nov) */
   noWhatsapp?: boolean
   /** A photo of them (optional), squared and shrunk in the browser: a JPEG data URL, sent with a new request */
@@ -192,7 +195,10 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   const calendarStays = useMemo(() => (chosenKind ? fullNights(chosenKind.rooms) : []), [chosenKind])
   // Work-trade in words that fit the place: a dorm bed is paid by the hours; any other place costs the difference
   const isDorm = !!chosenKind?.tags.includes('dorm-bed')
-  const tradeLine = isDorm
+  const isCamp = !!chosenKind?.tags.includes('campsite')
+  const tradeLine = isCamp
+    ? `Work-trade: your hours pay for the campsite. Food is ${fmtMoney(foodPerDay())} a day.`
+    : isDorm
     ? `Work-trade: your hours pay for the dorm bed. Food is ${fmtMoney(foodPerDay())} a day.`
     : `Work-trade: your hours pay for a dorm bed's price, so ${chosenKind ? oneIn(chosenKind) : 'your place'} costs only the difference. Food is ${fmtMoney(foodPerDay())} a day on top.`
   const [more, setMore] = useState<KindInfo | null>(null)
@@ -215,6 +221,11 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     if (k === 'dates' && !v.nothingFree && !placeId) return `${chosenKind?.one ?? 'That place'} isn't free on all those nights: pick one that is, change the dates, or tell us what would work.`
     if (k === 'dates' && v.nothingFree && !v.wish.trim()) return 'Tell us in one line what you would like.'
     if (k === 'who') {
+      // A campsite holds so many people, and the campground too (rooms leave this to the team)
+      if (isCamp && chosenKind) {
+        const p = campProblem(data.camp ?? { first: '', noticeDays: 0, room: [] }, 1 + v.others.length, chosenKind.capacity, v.checkIn, v.checkOut)
+        if (p) return p
+      }
       for (const p of v.others) {
         if (!p.firstName.trim()) return p.isChild ? 'Each child needs a first name.' : 'Each person needs a first name.'
         if (p.isChild && !(Number(p.age) >= 0 && Number(p.age) <= 17 && p.age !== '')) return `How old is ${p.firstName}?`
@@ -274,7 +285,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
       phone: cleanPhone(v.phone), contribute: !!v.contribute, hoursPerWeek: v.contribute ? v.hoursPerWeek : null, skills: v.contribute ? v.skills : [],
       answers: {
         about: v.about, what_brings_you: v.whatBrings, daily_work: v.contribute ? v.dailyWork : '', exchange_experience: v.contribute ? experienceText(v.exchange, v.exchangeNote) : '',
-        heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp,
+        heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp, ...(isCamp && v.campSpot ? { camp_spot: v.campSpot } : {}),
         // A guest's profile isn't shown to members; on site, people see their name and photo
         ...(signedIn ? {} : mode === 'new' ? { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' } : { show_profile: v.showProfile }),
       },
@@ -436,6 +447,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                   const keep = o.itemId && chosenKind?.rooms.some(x => x.id === o.itemId) && freeFor(chosenKind.rooms.find(x => x.id === o.itemId)!, a, b)
                   return { ...o, checkIn: a, checkOut: b, itemId: keep ? o.itemId : (freeOf(chosenKind, a, b) || (b ? '' : o.itemId)) }
                 })} />
+              {isCamp && data.camp && data.camp.noticeDays > 0 && <p className="sb-note">Camping needs {data.camp.noticeDays === 1 ? 'a day' : `${data.camp.noticeDays} days`} of notice, so we can get your spot ready. The first night you can book is {fmtDate(data.camp.first)}.</p>}
               {v.checkIn && v.checkOut && chosenKind && (placeId ? (
                 <p className="pl-ok"><Icon name="check" size={16} /> <span>{chosenKind?.one ?? chosen} is available{estimate ? ` · about ${fmtMoney(Math.round(estimate.total))} in all${vatSay}` : ''}. Prices are an estimate.</span></p>
               ) : (
@@ -469,6 +481,12 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                 <button type="button" onClick={() => set('others', [...v.others, blankPerson(true)])}><Icon name="plus" size={16} /> A child</button>
               </div>
               {v.others.some(p => !p.isChild) && <p className="sb-note">They get their own invite once you've opened your private link.</p>}
+              {isCamp && <>
+                <p className="sb-label">Where would you like your {adults > 2 ? 'tents' : 'tent'}?</p>
+                <div className="sb-row">{(Object.keys(CAMP_SPOTS) as CampSpot[]).map(k => (
+                  <button key={k} type="button" className={`sb-chip${v.campSpot === k ? ' on' : ''}`} aria-pressed={v.campSpot === k} onClick={() => set('campSpot', v.campSpot === k ? undefined : k)}>{CAMP_SPOTS[k]}</button>
+                ))}</div>
+              </>}
             </div>
           )}
 
@@ -717,6 +735,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
               rows={[
                 { icon: 'calendar', label: 'Dates', value: `${showDates(v.checkIn, v.checkOut)}${nights ? ` · ${nights} ${nights === 1 ? 'night' : 'nights'}` : ''}`, onEdit: () => go('dates') },
                 { icon: 'users', label: 'Coming', value: ['You', ...v.others.map(p => (p.isChild ? `${p.firstName} (${p.age})` : p.firstName))].join(', '), onEdit: () => go('who') },
+                ...(isCamp && v.campSpot ? [{ icon: 'tree' as const, label: 'Your spot', value: CAMP_SPOTS[v.campSpot], onEdit: () => go('who') }] : []),
                 { icon: 'hand', label: 'Work-trade', value: v.contribute ? [`${v.hoursPerWeek} hours a week`, v.skills.join(', ')].filter(Boolean).join(': ') : 'Not this time', onEdit: () => go('time'), full: true },
                 ...youRows,
               ]}>
@@ -846,7 +865,7 @@ function loadTurnstile(): Promise<void> {
  * once per opening of Check and send, never twice into the same box ("already rendered"), and in the light theme, as
  * the card around it (the re-test, 29 Nov: a dark "Verify you are human" box in the light card)
  */
-function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: string) => void }) {
+export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: string) => void }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let id: string | null = null

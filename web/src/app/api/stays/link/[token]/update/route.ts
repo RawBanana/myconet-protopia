@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { inviteCompanions } from '@/modules/m20-stays/book/private-server'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { campProblem } from '@/modules/m20-stays/lib/camping'
+import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
+import { isCampsite } from '@/modules/m20-stays/lib/room-group'
 import { parseStayInput } from '@/modules/m20-stays/lib/input'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toTeam } from '@/modules/m20-stays/lib/messages'
@@ -30,8 +33,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const v = parsed.value
   if (v.itemId) {
-    const { data: item } = await service.from('booking_items').select('category, is_active').eq('id', v.itemId).maybeSingle()
+    const { data: item } = await service.from('booking_items').select('category, is_active, tags, capacity').eq('id', v.itemId).maybeSingle()
     if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })
+    if (isCampsite({ tags: item.tags as string[] | null })) {
+      const rules = await campRules(service, todayKey(), v.checkIn ?? undefined, v.checkOut ?? undefined)
+      // Someone already coming that day has given their notice
+      const sameDay = v.itemId === stay.item_id && v.checkIn === stay.check_in
+      const problem = rules && campProblem(sameDay ? { ...rules, first: '' } : rules, v.people.length, item.capacity as number | null, v.checkIn, v.checkOut)
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+    }
   }
 
   const what: string[] = []

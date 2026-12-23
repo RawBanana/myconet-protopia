@@ -9,6 +9,8 @@ import type { Project, Deliverable, SubscriberProfile } from './types'
 import { PriorityPicker } from './Priority'
 import { TagPills } from './TagPicker'
 import { fmtDate, initials } from '@/core/lib/format'
+import { Icon } from '@/core/components/v4'
+import './initiatives.css'
 
 // ─── v4 cards (Task board, v4.62.0) ──────────────────────────────────────────
 // On screen a project is a "task" and its deliverables are its "subtasks" (LEXICON, 20 Nov); a deliverable with no
@@ -26,6 +28,11 @@ function Avatars({ people, max = 3 }: { people: Person[]; max?: number }) {
   )
 }
 
+/** The project a card's task is in */
+function InProject({ title }: { title?: string | null }) {
+  return title ? <div className="ops4-initiative" title={`Project: ${title}`}><Icon name="grid" size={13} /><span>{title}</span></div> : null
+}
+
 function dragProps(id: string, canMove: boolean, onDragStart?: (id: string) => void, onDragEnd?: () => void, onBlockedDrag?: () => void) {
   return {
     draggable: canMove || !!onBlockedDrag,
@@ -40,7 +47,7 @@ function dragProps(id: string, canMove: boolean, onDragStart?: (id: string) => v
   }
 }
 
-export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, people, watchers, teamName, onOpen, onDragStart, onDragEnd, onBlockedDrag, isDragging }: {
+export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, people, watchers, teamName, initiativeTitle, onOpen, onDragStart, onDragEnd, onBlockedDrag, isDragging }: {
   project: Project; subtaskCount: number; doneCount: number; canMove: boolean
   /** Opens the task's window over the board; a ⌘/Ctrl-click or middle click still opens its full page */
   onOpen?: () => void
@@ -48,6 +55,7 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   people: Person[]
   watchers: SubscriberProfile[]
   teamName?: string | null
+  initiativeTitle?: string | null
   onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
 }) {
   const circles = useCircles()
@@ -59,10 +67,11 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   const isIdea = project.status === 'pending'
   const watchNames = watchers.map(s => s.first_name ?? s.username ?? 'Member')
   return (
-    <Link href={`/operations/${project.id}`} className="ops4-link"
+    <Link prefetch={false} href={`/operations/${project.id}`} className="ops4-link"
       onClick={e => { if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); onOpen() }}>
       <div className={`ops-card ops4-card${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} {...dragProps(project.id, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
         <b className="ops4-title">{project.title}</b>
+        <InProject title={initiativeTitle} />
         {(meta || teamName) && (
           <div className="ops4-circ">
             {meta && <CircleSeal slug={project.circle} size={16} />}
@@ -76,8 +85,8 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
         <div className="ops4-foot">
           <small>
             {subtaskCount === 0 ? (isIdea ? 'Task idea' : 'No subtasks yet') : `${doneCount}/${subtaskCount} subtasks`}
-            {deadline && <span className={late ? 'ops4-late' : undefined}> · {late ? 'late · ' : ''}{fmtDate(deadline, 'day')}</span>}
-            {watchNames.length > 0 && <span className="ops4-watch" title={`Watching: ${watchNames.join(', ')}`}> · {watchNames.length} watching</span>}
+            {deadline && <span className={late ? 'ops4-late' : undefined}>{late ? 'late · ' : ''}{fmtDate(deadline, 'day')}</span>}
+            {watchNames.length > 0 && <span className="ops4-watch" title={`Watching: ${watchNames.join(', ')}`}>{watchNames.length} watching</span>}
           </small>
           <Avatars people={people} />
         </div>
@@ -86,10 +95,11 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   )
 }
 
-export function V4TaskCard({ task, canMove, onOpen, projectTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined }: {
+export function V4TaskCard({ task, canMove, onOpen, projectTitle, initiativeTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined }: {
   task: Deliverable; canMove: boolean; onOpen: () => void
   /** In the Subtasks view: the task it belongs to */
   projectTitle?: string | null
+  initiativeTitle?: string | null
   onApproved?: () => void; onDeclined?: () => void
   onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
 }) {
@@ -105,12 +115,13 @@ export function V4TaskCard({ task, canMove, onOpen, projectTitle, onDragStart, o
         <b className="ops4-title">
           {task.needs_review && <DraftSwipe taskId={task.id} canDecide={canMove} onApproved={onApproved} onDeclined={onDeclined} />}{task.title}
         </b>
+        <InProject title={initiativeTitle} />
         {!!task.tags?.length && <div className="ops4-tags"><TagPills tags={task.tags} /></div>}
         <div className="ops4-foot">
           <small>
             <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
             {meta && !projectTitle ? <>{meta.label}</> : null}
-            {task.due_date && <span className={late ? 'ops4-late' : undefined}>{meta && !projectTitle ? ' · ' : ''}{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
+            {task.due_date && <span className={late ? 'ops4-late' : undefined}>{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
           </small>
           {who && <Avatars people={[{ id: task.assignee_id, name: who }]} />}
         </div>

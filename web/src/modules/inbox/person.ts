@@ -66,3 +66,4 @@ export function shortPlace(name: string | null | undefined): string | null {
   return `${letters}${num}` || null
 }
 
+

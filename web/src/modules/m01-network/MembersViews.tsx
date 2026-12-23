@@ -21,7 +21,7 @@ const VIEWS: View[] = [
   { href: '/members/profile', label: 'My profile', signedIn: true, where: 'more' },
 ]
 
-const isOn = (href: string, path: string) => href === '/members' ? path === '/members' : path.startsWith(href)
+const isOn = (href: string, path: string) => href === '/members' ? path === '/members' || path === '/people' : path.startsWith(href)
 
 export default function MembersViews({ signedIn, className }: { signedIn: boolean; className?: string }) {
   const path = usePathname() ?? '/members'

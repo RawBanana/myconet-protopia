@@ -300,7 +300,7 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
 One colour per status (`admin/status-ui.ts`, `status.css`) in pills, chips (the legend, grouped Asking · Booked · Here ·
 Done), the Pipeline and the Calendar. People: Applications to review as a strip; Contacts as a grid (`SheetTable`:
 widths, Group by, a filter bar; on a phone only Name is pinned) or Cards (a phone's default); a row, a card or a strip card
-opens the side panel (`PersonPanel`: **Open stay page** first, a room clash on top, then the stay page's sections, compact,
+opens the side panel (`PersonPanel`: **Open stay page** first, a room clash on top, then Status, Accommodation and the stay page's other sections, compact, each field changed where it stands (`StayFields`, `Inline`); its left edge drags to widen it, and in Bookings it docks beside the page (#158);
 read from `GET /api/stays/admin/<id>`, with the actions under Next step; then where they are, the last 10 log lines; #138). Bookings: the Calendar (`CalendarBoard`: month, room type, Show requests, legend; room groups with free
 beds); Rooms and Tools & spaces under Manage places. **Where they are** is member tiers' override (`public.presence`,
 `set_presence`): On site, Away, Test account, with a note; beside a name it reads **Marked on site / Marked away** as a

@@ -18,7 +18,10 @@
     // Worker name: lowercase letters, numbers, dashes. Becomes <workerName>.<subdomain>.workers.dev
     "workerName": "myconet-protopia",
     // Your Cloudflare account ID (dashboard → Workers & Pages → right sidebar)
-    "accountId": "aba025e2b9cc6194fbdf064331b20bbf"
+    "accountId": "aba025e2b9cc6194fbdf064331b20bbf",
+    // The Worker runs beside the database (Supabase, AWS us-west-2, Oregon). Without it Cloudflare ran it wherever the
+    // reader entered (London, 23 Dec), and each of a page's 10 to 20 database trips crossed the ocean: 2 to 4.5 s a page
+    "placement": "aws:us-west-2"
   },
 
   "supabase": {
@@ -30,7 +33,10 @@
   // Optional modules: "meetings" = Sonia's meeting notes via Fireflies (M18, core v4.19.0)
   // "whatsapp" = Admin › WhatsApp, incoming WhatsApp messages from whatsapp_messages, live (Roux, 2026-12-11)
   // "laundry" = the Laundry tab: laundry requests and what each room owes, with WhatsApp (Roux, 2026-12-11)
-  "modules": ["meetings", "whatsapp", "laundry"],
+  // "schedule" = the weekly schedule (the kitchen whiteboard), filled from who is on site (Roux, 2026-12-21)
+  // "playbook" = the Playbook, internal and external in one place (Roux, 2026-12-21)
+  // "chat" = the community chat at /chat, live, with topics and phone notifications (Roux, 2026-12-23)
+  "modules": ["meetings", "whatsapp", "laundry", "schedule", "playbook", "chat"],
 
   // The look: "v4" = Sonia's redesign (DESIGN-SYSTEM.md › v4). Turned on 2026-11-19 (Oscar).
   "design": "v4",
@@ -165,7 +171,8 @@
   // address; Resend calls /api/email/inbound. Replies go out through Google's SMTP as info@ (secret INBOX_SMTP_PASSWORD,
   // an app password of the account in smtpUser), so they sit in Gmail's Sent folder too. Secrets: RESEND_API_KEY,
   // RESEND_WEBHOOK_SECRET, INBOX_SMTP_PASSWORD. Database: instance/migrations/20270212900000_protopia_inbox_email.sql
-  "inbox": { "email": "info@protopia.community", "name": "Protopia", "smtpHost": "smtp.gmail.com", "smtpPort": 465, "smtpUser": "info@protopia.community" },
+  "inbox": { "email": "info@protopia.community", "name": "Protopia", "smtpHost": "smtp.gmail.com", "smtpPort": 465, "smtpUser": "info@protopia.community",
+    "instagram": { "leads": true } },
 
   // The small square mark in the menu, beside "Protopia on MyCoNet" (core v4.70.1): the spiral cut from the
   // logo, stored in the branding bucket (Sonia, 2026-11-20)

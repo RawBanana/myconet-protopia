@@ -1,0 +1,16 @@
+.crt-cards { display: grid; gap: 14px; }
+@media (min-width: 760px) { .crt-cards { grid-template-columns: 1fr 1fr; } }
+.crt-card { display: flex; flex-direction: column; gap: 10px; }
+.crt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.crt-head h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.crt-tags { margin: 0; }
+.crt-what { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.crt-people { margin: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.crt-people > div { display: grid; grid-template-columns: 62px 1fr; gap: 8px; }
+.crt-people dt { color: var(--ink-3, #6b7180); }
+.crt-people dd { margin: 0; }
+.crt-foot { margin-top: 14px; }
+.crt-edit { display: grid; gap: 8px; justify-items: start; font-size: 13px; }
+.crt-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.crt-line select:first-child { flex: 0 0 104px; width: 104px; }
+.crt-line select:nth-child(2), .crt-line input { flex: 1 1 150px; width: auto; }

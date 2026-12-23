@@ -17,6 +17,8 @@ import { PrioritySlider, PRIORITIES, type Priority } from './Priority'
 import type { Deliverable, SubscriberProfile } from './types'
 import { PersonPicker, PersonAvatar, PeoplePicker, PeopleRead } from './PersonPicker'
 import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
+import { InitiativePicker } from './InitiativePicker'
+import { initiativeHref, type InitiativeOption } from './lib/initiatives'
 import { fmtDate } from '@/core/lib/format'
 
 // ─── A task changed in a window: the page hears it at once ──────────────────
@@ -79,7 +81,7 @@ const STATUS_LABEL: Record<string, string> = { later: 'Later', pending: 'Idea', 
  * edit everything; the person it's assigned to changes its status and notes (update_my_task()); everyone else
  * reads it. The parent decides who leads (canManage) and what to do after a save or a delete.
  */
-export function TaskModal({ task, canManage, userId, people, projects: projectsIn, teams, onClose, onSaved, onDeleted, onSubscribersChange, tagSuggestions = STARTER_TAGS, fullPageLink = true }: {
+export function TaskModal({ task, canManage, userId, people, projects: projectsIn, teams, onClose, onSaved, onDeleted, onSubscribersChange, tagSuggestions = STARTER_TAGS, fullPageLink = true, initiatives }: {
   task: Deliverable
   canManage: boolean
   userId: string | null
@@ -94,6 +96,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   tagSuggestions?: string[]
   /** A subtask's window offers its task's full page (off on that page itself) */
   fullPageLink?: boolean
+  /** The projects it can go in. Only from a page that loaded the task's own (initiative_id), or saving would clear it */
+  initiatives?: InitiativeOption[]
 }) {
   const circles = useCircles()
   const supabase = createClient()
@@ -113,6 +117,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   const [adding, setAdding] = useState(false)
   const [subError, setSubError] = useState('')
   const [teamId, setTeamId] = useState(task.team_id ?? '')
+  const [initiativeId, setInitiativeId] = useState(task.initiative_id ?? '')
   const [status, setStatus] = useState(task.status ?? 'backlog')
   const [assignee, setAssignee] = useState(task.assignee_id ?? (task.assignee_name ? NAME_TAG : ''))
   const [assigneeName, setAssigneeName] = useState(task.assignee_name ?? '')
@@ -212,6 +217,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       ...(task.tags != null || tags.length ? { tags } : {}),
       // Same for the people on it
       ...(task.people != null || others.length ? { people: others.filter(x => x !== assignee) } : {}),
+      // A subtask is in its task's project, never in one of its own
+      ...(initiatives ? { initiative_id: projectId ? null : initiativeId || null } : {}),
       // Saving a draft (e.g. from a meeting) confirms it
       needs_review: false,
     }
@@ -249,13 +256,14 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
         title: (title.trim() || task.title).slice(0, 300), description: notes.trim() || null,
         circle: circle || null, team_id: teamId || null, deadline: due, status: 'backlog',
         created_by: userId, lead_user_id: assignee && assignee !== NAME_TAG ? assignee : userId,
+        ...(initiatives ? { initiative_id: initiativeId || null } : {}),
       }).select('id, title, circle, team_id').single()
       if (e || !proj) { setAdding(false); setSubError(e?.message ?? 'The bigger task wasn’t made.'); return }
       const { data: moved, error: e2 } = await supabase.from('deliverables').update({ project_id: proj.id }).eq('id', task.id).select('id')
       if (e2 || !moved?.length) { setAdding(false); setSubError(e2?.message ?? 'This task couldn’t be filed under its new bigger task.'); return }
       const m = proj as TaskProjectOption
       setMade(m); setProjectId(m.id)
-      emitTaskChange({ kind: 'saved', task: { ...task, project_id: m.id } })
+      emitTaskChange({ kind: 'saved', task: { ...task, project_id: m.id, initiative_id: null } })
       parent = m.id; parentCircle = m.circle; parentTeam = m.team_id ?? null
     }
     const { data: sub, error: e3 } = await supabase.from('deliverables').insert({
@@ -401,7 +409,21 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             )}
           </div>
 
-          {/* Where it belongs: project, circle, team */}
+          {/* Its project (the layer above tasks); a subtask follows its task */}
+          {initiatives && !projectId && (
+            <div style={{ marginBottom: 16 }}>
+              <label style={labelStyle} htmlFor="task-initiative">Project</label>
+              {canManage ? (
+                <InitiativePicker id="task-initiative" value={initiativeId} onChange={setInitiativeId} initiatives={initiatives} />
+              ) : task.initiative_id ? (
+                <Link href={initiativeHref(task.initiative_id)} style={{ fontSize: 13, color: 'var(--m7)', fontWeight: 600, textDecoration: 'none' }}>{initiatives.find(i => i.id === task.initiative_id)?.title ?? 'Its project'} →</Link>
+              ) : (
+                <div style={{ fontSize: 13, color: 'var(--ink-4)' }}>No project</div>
+              )}
+            </div>
+          )}
+
+          {/* Where it belongs: the task it's part of, circle, team */}
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle} htmlFor="task-project">Part of task</label>
             {canManage ? (

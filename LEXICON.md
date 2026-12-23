@@ -4,7 +4,7 @@ One word per idea, on every screen, in emails, in agent prompts and in the secon
 and agents read the community's knowledge outside the portal too, so the words have to hold up there.
 If a word isn't here, use the plainest one a newcomer would understand.
 Approved 2026-11-18 (Sonia). Change this file first, then the screens.
-Changed 2026-11-20 (Sonia): **teams are subcircles**, and **projects are parked**: work is **tasks** with **subtasks**.
+Changed 2026-11-20 (Sonia): **teams are subcircles**, and work is **tasks** with **subtasks**. Changed 2026-12-21 (Roux): **projects are back**, as a layer above tasks.
 Changed 2026-12-04 (Sonia): a circle's notes are **roles**, their **responsibilities** with **steps**, and **guides**
 (see "Roles and guides"); "manual" and "SOP" are gone from screens.
 
@@ -46,11 +46,14 @@ Where its names differ from the table above, these win, and each has its own add
 | **Dashboard** (with the design review; "My dashboard" without it) | `/dashboard` | My dashboard |
 | **About {community}** | `/about` | Blueprint as the page's name. "The Blueprint" is the document it's built from ("Edit Blueprint") |
 | **Amenities & tools** | `/amenities` | Accommodation and Resources (one page now), Our place |
+| **The year** | `/calendar/year`: the team's plan for a year, in three layers: **Open space** (what always runs) · **Flagship programs** (ours) · **Outside organisers** (hosted by others). A program is an **Idea**, **Held** (dates kept, not public), **Confirmed** (on the public calendar) or **Dropped** | Master calendar, planner, Roadmap |
+| **Coming up** | `/coming-up`: public: confirmed programs, and ideas people can say **I'm interested** in | Upcoming events, Waitlist (that's a stay's status) |
+| **Core team** | `/circles/core-team`: the roles that keep the place running: **Lead** · **Backup** (can stand in) · **Helps**. **To agree** until the core team said yes | Org chart, positions |
 | **The space** | menu item (`/amenities`, `/map`) | the one menu item for Amenities & tools and the Map (v4.102.0); each page keeps its own name. Under the design review both pages are headed **The space**, with the views **Places · Map · My bookings** (decision #23). There is no Manage view (decision #43): whoever can manage a thing has an **Edit** button on its photo, and the requests and the inventory are in Admin › **Bookings** |
 | **People** | `/admin/people` | with Stays on, the CRM (the team's CRM sheet; Sonia, 28 Nov): **Applications to review** on top (only when some wait), then **Contacts**; tabs **Contacts · Pipeline · Payments · Log · Months · Roles**. Without Stays, everyone's role and circles. `/admin/stays` opens here | Stays (as the admin page), CRM, Permissions, Users |
 | **Roles** | `/admin/people/roles` | roles, the circles each person leads and is in, and the **Join questions**. `/admin/permissions` and `/admin/users` open here | Permissions, Users (admin) |
 | **Bookings** | `/admin/bookings` | with Stays on, the team's Availability and Occupancy sheet: **Calendar** (a month by bed) · **Arriving & leaving** · **Work-trade** · **Rooms** · **Tools & spaces**. Without Stays, booking requests and the inventory. `/admin/places` opens here | Places, Manage, inventory (on screen) |
-| **Status** (of a stay) | People | one list, from the Miro board's CRM sketch, in this order: **Lead** · **Applied** · **In review** · **Call booked** · **Approved** · **Waitlist** · **Declined** · **Deposit paid** · **Fully paid** · **Cancelled** · **Ready to arrive** · **On site** · **Departed**. **On site** is the same word as the member tier and Where they are (it was Staying until 28 Nov). Grouped on screen as **Asking** (Lead, Applied, In review, Call booked, Waitlist) · **Booked** (Approved, Deposit paid, Fully paid, Ready to arrive) · **On site** · **Done** (Departed, Cancelled, Declined). **Booked before** is how Fully paid shows for a stay booked before the portal kept stays (`stays.booked_before`): it holds its bed like Fully paid, but the money is in the team's sheet, so every money figure says **Money in <the sheet's name>** instead (in the Booked group). **Missing items** is a flag on Ready to arrive, not a status. **Arrived?** is On site that the team hasn't confirmed: the daily job moves a booked stay to On site on its arrival day, in a pale dashed violet, until someone taps **Confirm arrival** (design #157). Guests keep their own words on their private page (Request sent, Confirmed, You're coming…), and see where their stay is as five steps, **Request · Confirmed · Booked · Paid · Here** (Your stay, the next step, My dashboard, the private page; design #154): Booked is signed with the deposit in, Paid is nothing left to pay | Stage, New, Talking, Confirmed, Waiting list, Not coming, Arriving, Staying, Here, Left (on screen) |
+| **Status** (of a stay) | People | one list, from the Miro board's CRM sketch, in this order: **Lead** · **Applied** · **In review** · **Call booked** · **Approved** · **Waitlist** · **Declined** · **Deposit paid** · **Fully paid** · **Cancelled** · **Ready to arrive** · **On site** · **Departed**. **On site** is the same word as the member tier and Where they are (it was Staying until 28 Nov). Grouped on screen as **Asking** (Lead, Applied, In review, Call booked, Waitlist) · **Booked** (Approved, Deposit paid, Fully paid, Ready to arrive) · **On site** · **Done** (Departed, Cancelled, Declined). **Booked before the portal** is how Fully paid shows for a stay booked before the portal kept stays (`stays.booked_before`): it holds its bed like Fully paid, but the money is in the team's sheet, so every money figure says **Money in <the sheet's name>** instead (in the Booked group). **Missing items** is a flag on Ready to arrive, not a status. **Arrived?** is On site that the team hasn't confirmed: the daily job moves a booked stay to On site on its arrival day, in a pale dashed violet, until someone taps **Confirm arrival** (design #157). Guests keep their own words on their private page (Request sent, Confirmed, You're coming…), and see where their stay is as five steps, **Request · Confirmed · Booked · Paid · Here** (Your stay, the next step, My dashboard, the private page; design #154): Booked is signed with the deposit in, Paid is nothing left to pay | Stage, New, Talking, Confirmed, Waiting list, Not coming, Arriving, Staying, Here, Left (on screen) |
 | **Lead** | People | someone the team added by hand from a DM or a chat, with no request yet | Prospect, contact (as a status) |
 | **Applications to review** | top of People | stay requests and join applications waiting for someone, each with its status and one next action | Today, Inbox |
 | **Grid** / **Cards** | People › Contacts | Grid: one row per person, Name and Status pinned (on a phone only Name; **Cards** is a phone's default). **Team view** (default: status, next action, arrival, departure, type, **Hours a week**, **To be paid**, **Food**, then the rest) · **the team's sheet** (the team's CRM sheet's columns in its order, with hours and food after) · **Columns** · **All columns** · **Download as CSV** · **Copy for Google Sheets**. The next action shows only when there is one (filled = due now, outlined = can wait); otherwise the row says **Arrives in 5 days** / **Leaves tomorrow** / **Left 28 Nov**. A value nobody recorded says **not recorded**, never 0. Clicking a row opens the side panel with every field. Cards: every action in the row | Table, Spreadsheet, list view, Sheet view |
@@ -79,7 +82,8 @@ profiles). My tasks isn't a menu item: your open tasks are counted beside My das
 
 | Say | Means | Not |
 |---|---|---|
-| **task** | A piece of work on the Operations board, with a lead; it can have subtasks | project, deliverable, to-do, action item* |
+| **project** | A bundle of tasks from any circle, with one lead, a start and a target date, and its own page. Project → tasks → subtasks (Roux, 2026-12-21; it was parked from 2026-11-20). Statuses: **Planned · Active · Paused · Done** | initiative (only in the code), programme |
+| **task** | A piece of work on the Operations board, with a lead; it can have subtasks and be in one project | project, deliverable, to-do, action item* |
 | **subtask** | One step inside a task, assigned to someone | sub-task, deliverable |
 | **task idea** | A task someone suggested; it waits in Ideas. Button: "+ Suggest a task" | project idea, project proposal |
 | **board** | The Operations board | Kanban |
@@ -95,7 +99,8 @@ profiles). My tasks isn't a menu item: your open tasks are counted beside My das
 
 **How it maps to the data (for code and agents):** the `projects` table holds tasks (the ones that can have
 subtasks); `deliverables` holds their subtasks, and a deliverable with no project is a task of its own on the
-board. Table and column names stay as they are; only the words change.
+board. Table and column names stay as they are; only the words change. A **project** on screen is a row of `initiatives`;
+`projects.initiative_id` and `deliverables.initiative_id` say which one a task is in (a subtask follows its task).
 
 \* "Action items" is only the meeting tool's own word, before they become tasks.
 
@@ -187,7 +192,7 @@ Not "Seeks", not "Needs". A skill you tap **share** becomes an offer (#90).
 
 | Say | Means | Not |
 |---|---|---|
-| **badge** | Something you earn, shown on Achievements | award |
+| **badge** | Something you earn or the team gives you, shown on Achievements. Private until you **share** it; **Stop sharing** closes its public page. Admins **give** and **take back** | award, medal |
 | **points** | Logged in `points_log`; shown only where the community turns on the `points` switch | |
 | — | Reputation isn't stored or shown | reputation |
 | **contribute** | A plain verb ("what you'll contribute", "contribute time") | Contributions (as a module, or for work-trade) |
@@ -245,6 +250,5 @@ Words parked until the community needs the extra layer (Sonia, 2026-11-20: "for 
 
 | Word | Why it's parked | Until then |
 |---|---|---|
-| **project** | A bundle of tasks with its own page, lead and team was more structure than the community uses | a **task** with **subtasks** |
 | **Agreements** (the module) | No agreements yet; parked from the menu in the design review (Sonia, 2026-11-22). The word **agreement** keeps its meaning | /agreements still works by its address |
 

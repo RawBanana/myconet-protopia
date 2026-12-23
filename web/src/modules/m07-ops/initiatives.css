@@ -1,0 +1,63 @@
+/* Projects, the layer above tasks (M07): the Projects tab and a project's page */
+.in-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
+.in-intro p { margin: 0; font-size: 13px; color: var(--ink-3, #6b7180); }
+.in-none { background: var(--surface, #fff); border-radius: 16px; padding: 32px 20px; text-align: center; font-size: 13px; color: var(--ink-3, #6b7180); }
+.in-group { margin: 0 0 24px; }
+.in-group h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--ink, #111317); }
+.in-group h2 > span { font-size: 13px; font-weight: 500; color: var(--ink-4, #9aa0ad); }
+.in-list { list-style: none; margin: 0; padding: 0; background: var(--surface, #fff); border-radius: 16px; overflow: hidden; }
+.in-list > li + li { border-top: 1px solid var(--rule, rgba(17,19,23,.08)); }
+
+/* One project: name, lead, target date, progress, late */
+.in-row { display: grid; grid-template-columns: minmax(180px, 1.6fr) minmax(120px, 1fr) 110px minmax(150px, 1.2fr) 70px; align-items: center; gap: 16px; padding: 14px 18px; text-decoration: none; color: var(--ink-2, #3a3f4a); font-size: 13px; }
+.in-row:hover { background: var(--bg-2, #f2f3f5); }
+.in-name { min-width: 0; }
+.in-name b { display: block; font-size: 15px; font-weight: 600; color: var(--ink, #111317); overflow-wrap: anywhere; }
+.in-circles { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 4px; font-size: 12px; color: var(--ink-3, #6b7180); }
+.in-circles > span { display: inline-flex; }
+.in-lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.in-row em, .in-facts em { font-style: normal; color: var(--ink-4, #9aa0ad); }
+.in-bar { display: block; min-width: 0; }
+.in-bar .ops4-prog { display: block; margin: 0 0 5px; }
+.in-bar small { font-size: 12px; color: var(--ink-3, #6b7180); }
+.in-late .ops4-late { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* A project's page */
+.in-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; background: var(--surface, #fff); border-radius: 16px; padding: 16px 18px; margin: 0 0 24px; font-size: 14px; color: var(--ink, #111317); }
+.in-facts > div { min-width: 0; }
+.in-facts .in-lead { flex-wrap: wrap; gap: 6px; }
+.in-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3, #6b7180); }
+.in-about { max-width: 70ch; margin: 0 0 20px; font-size: 15px; line-height: 1.55; color: var(--ink-2, #3a3f4a); white-space: pre-wrap; overflow-wrap: anywhere; }
+.in-bartop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.in-bartop h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink, #111317); }
+.in-bartop > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.in-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ink, #111317); }
+.in-group h3 small { font-weight: 500; color: var(--ink-4, #9aa0ad); }
+.in-task { display: flex; align-items: center; gap: 12px; padding: 4px 12px 4px 6px; }
+.in-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; font: inherit; text-align: left; cursor: pointer; }
+.in-open:hover { background: var(--bg-2, #f2f3f5); }
+.in-open b { display: block; font-size: 14px; font-weight: 500; color: var(--ink, #111317); overflow-wrap: anywhere; }
+.in-open small { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--ink-3, #6b7180); }
+.in-task.is-done .in-open b { color: var(--ink-4, #9aa0ad); text-decoration: line-through; }
+.in-out { flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-4, #9aa0ad); display: grid; place-items: center; cursor: pointer; }
+.in-out:hover { background: var(--ctl, #e3e8f4); color: var(--ink, #111317); }
+.in-sure { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3, #6b7180); }
+
+/* Add tasks that are already on the board */
+.in-pick { list-style: none; margin: 10px 0 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+.in-pick label { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--rule, rgba(17,19,23,.08)); font-size: 14px; color: var(--ink, #111317); cursor: pointer; }
+.in-pick label > span { min-width: 0; overflow-wrap: anywhere; }
+.in-pick small { display: block; font-size: 12px; color: var(--ink-3, #6b7180); }
+
+/* The project on a board card */
+.ops4-initiative { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--ink-2, #3a3f4a); }
+.ops4-initiative span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A long project name doesn't stretch the board's filter or the Select bar */
+.ops5-bulk .v4-select { max-width: 210px; }
+
+@media (max-width: 860px) {
+  .in-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .in-name, .in-row .in-bar { grid-column: 1 / -1; }
+  .in-late:empty { display: none; }
+}

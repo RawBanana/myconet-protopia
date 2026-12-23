@@ -51,7 +51,14 @@ export function onSiteByDates(rows: ContactRow[], today: string) {
   const counted = (r: ContactRow) => r.presence?.kind === 'on_site'
     || (r.presence?.kind !== 'away' && r.presence?.kind !== 'test' && !!r.stay && BOOKED.includes(r.stay.stage) && covers(r))
   const here = rows.filter(counted)
-  const total = here.reduce((n, r) => n + (covers(r) ? Math.max(1, r.stay?.people ?? 1) : 1), 0)
+  // A stay's companions have rows of their own, so its party counts once, not once per row
+  const parties = new Set<string>()
+  const total = here.reduce((n, r) => {
+    if (!r.stay || !covers(r)) return n + 1
+    if (parties.has(r.stay.id)) return n
+    parties.add(r.stay.id)
+    return n + Math.max(1, r.stay.people ?? 1)
+  }, 0)
   // Arrived? (moved by the daily job, not confirmed) is On site here too: its own pill says it isn't confirmed
   const onSiteStatus = (r: ContactRow) => rowStatus(r) === 'on_site' || rowStatus(r) === 'arrived_unconfirmed'
   const extra = here.filter(r => !onSiteStatus(r)).map(r => ({

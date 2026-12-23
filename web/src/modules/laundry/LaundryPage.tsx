@@ -1,5 +1,6 @@
 'use client'
 
+import { useServerState } from '@/core/lib/use-server-state'
 import { useMemo, useState } from 'react'
 import { Button, Card, Chip, ChipRow, EmptyState, List, ListRow, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
@@ -14,7 +15,7 @@ import { fmtKg, fmtMoney, STATUS_LABEL, totals, type LaundryRequest, type Laundr
 
 type View = 'requested' | 'owed' | 'paid' | 'all'
 
-const TONE: Record<LaundryStatus, 'attention' | 'bad' | 'good' | 'neutral'> = { requested: 'attention', owed: 'bad', paid: 'good', cancelled: 'neutral' }
+const TONE: Record<LaundryStatus, 'attention' | 'bad' | 'good' | 'neutral'> = { requested: 'attention', out: 'neutral', owed: 'bad', paid: 'good', billed: 'good', cancelled: 'neutral' }
 const SOURCE: Record<LaundryRequest['source'], string> = { portal: 'on the portal', whatsapp: 'on WhatsApp', staff: 'by the laundry', admin: 'by the team' }
 
 async function call(url: string, method: string, body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
@@ -26,9 +27,9 @@ async function call(url: string, method: string, body: unknown): Promise<{ ok: b
 export default function LaundryPage({ admin, me, initial, settings: initialSettings, rooms, room: myRoom, phone: myPhone, initialError }: {
   admin: boolean; me: string; initial: LaundryRequest[]; settings: LaundrySettings; rooms: string[]; room: string; phone: string; initialError: string
 }) {
-  const [rows, setRows] = useState(initial)
-  const [settings, setSettings] = useState(initialSettings)
-  const [error, setError] = useState(initialError)
+  const [rows, setRows] = useServerState(initial)
+  const [settings, setSettings] = useServerState(initialSettings)
+  const [error, setError] = useServerState(initialError)
   const [view, setView] = useState<View>('requested')
   const put = (r: LaundryRequest) => setRows(xs => [r, ...xs.filter(x => x.id !== r.id)].sort((a, b) => b.requested_at.localeCompare(a.requested_at)))
 
@@ -189,7 +190,7 @@ function LedgerRow({ r, settings, onDone, onError }: {
   )
 }
 
-function Settings({ settings, onSaved }: { settings: LaundrySettings; onSaved: (s: LaundrySettings) => void }) {
+export function Settings({ settings, onSaved }: { settings: LaundrySettings; onSaved: (s: LaundrySettings) => void }) {
   const [s, setS] = useState({ ...settings, phones: settings.staff_phones.join(', ') })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')

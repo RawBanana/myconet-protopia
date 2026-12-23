@@ -9,6 +9,9 @@ import type { MenuState } from '@/core/lib/menu-server'
 import AppFooter from '@/core/components/shell/AppFooter'
 import { ProfileCompletionProvider } from '@/core/contexts/ProfileCompletion'
 import AssistantChat from '@/modules/assistant/AssistantChat'
+import LiveRefresh from '@/core/components/LiveRefresh'
+import { ChatLive } from '@/modules/chat/live'
+import { moduleOn } from '@/core/lib/modules'
 import FocusShell from '@/core/components/shell/FocusShell'
 import StaysShell from '@/modules/m20-stays/book/StaysShell'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
@@ -56,6 +59,9 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
   if (pathname.startsWith('/auth/')) {
     return <>{children}</>
   }
+
+  // A badge someone shared: its own page, for people who don't know the portal (M08)
+  if (pathname.startsWith('/badge/')) return <>{children}</>
 
   // Joining at once (decision #107): each screen is the whole phone screen, with its own top bar
   if (JOIN_AT_ONCE && pathname === '/join') return <>{children}</>
@@ -106,6 +112,8 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
         </main>
       </div>
 
+      {isLoggedIn && <LiveRefresh />}
+      {isLoggedIn && moduleOn('chat') && <ChatLive />}
       <AssistantChat isLoggedIn={isLoggedIn} />
 
       <TabBarV4 newcomer={menu.journey !== 2} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)}

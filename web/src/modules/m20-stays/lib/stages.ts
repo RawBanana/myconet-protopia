@@ -42,7 +42,7 @@ export const STATUSES: Status[] = [
   'lead', 'new', 'talking', 'call_booked', 'confirmed', 'waiting_list', 'declined', 'deposit_paid', 'fully_paid',
   'booked_before', 'not_coming', 'arriving', 'arrived_unconfirmed', 'on_site', 'left',
 ]
-export const STATUS_LABEL: Record<Status, string> = { ...STAGE_LABEL, declined: 'Declined', booked_before: 'Booked before', arrived_unconfirmed: 'Arrived?' }
+export const STATUS_LABEL: Record<Status, string> = { ...STAGE_LABEL, declined: 'Declined', booked_before: 'Booked before the portal', arrived_unconfirmed: 'Arrived?' }
 export const statusOf = (stage: Stage, closedAs?: string | null, bookedBefore?: boolean | null, arrivedAt?: string | null): Status =>
   stage === 'not_coming' && closedAs === 'declined' ? 'declined'
     : stage === 'fully_paid' && bookedBefore ? 'booked_before'
@@ -71,4 +71,23 @@ export function canMoveStage(from: Stage, to: Stage, who: { admin: boolean; host
   if (from === to) return false
   if (who.admin) return true
   return who.host && EARLY.includes(from) && EARLY.includes(to)
+}
+
+/**
+ * The status changes the team is offered from each status (Sonia's QA pass: someone on site was offered all 12).
+ * Approve, Deposit paid and Fully paid aren't here: Approve books the room, and checking a payment moves the money
+ * statuses. Cancelled asks first. The database still decides who may (stays_guard).
+ */
+export const NEXT_STAGES: Partial<Record<Stage, Stage[]>> = {
+  lead: ['new', 'talking', 'call_booked', 'waiting_list', 'not_coming'],
+  new: ['talking', 'call_booked', 'waiting_list', 'not_coming'],
+  talking: ['call_booked', 'waiting_list', 'not_coming'],
+  call_booked: ['talking', 'waiting_list', 'not_coming'],
+  waiting_list: ['talking', 'call_booked', 'not_coming'],
+  confirmed: ['talking', 'not_coming'],
+  deposit_paid: ['arriving', 'on_site', 'not_coming'],
+  fully_paid: ['arriving', 'on_site', 'not_coming'],
+  arriving: ['on_site', 'not_coming'],
+  on_site: ['left'],
+  not_coming: ['talking'],
 }

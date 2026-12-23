@@ -5,6 +5,9 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { createStay } from '@/modules/m20-stays/lib/create'
 import { clientIp, publicBookingOpen, turnstileOk, withinLimits } from '@/modules/m20-stays/lib/guard'
+import { campProblem } from '@/modules/m20-stays/lib/camping'
+import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
+import { isCampsite } from '@/modules/m20-stays/lib/room-group'
 import { parseStayInput, parseVia } from '@/modules/m20-stays/lib/input'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toGuest, toTeam } from '@/modules/m20-stays/lib/messages'
@@ -71,6 +74,11 @@ export async function POST(req: NextRequest) {
   if (input.itemId) {
     const { data: item } = await service.from('booking_items').select('name, category, is_active, tags, capacity').eq('id', input.itemId).maybeSingle()
     if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })
+    if (isCampsite({ tags: item.tags as string[] | null })) {
+      const rules = await campRules(service, todayKey(), input.checkIn ?? undefined, input.checkOut ?? undefined)
+      const problem = rules && campProblem(rules, input.people.length, item.capacity as number | null, input.checkIn, input.checkOut)
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+    }
     const { data: all } = await service.from('booking_items').select('name, tags').eq('category', 'accommodation').eq('is_active', true)
     roomName = chosenLabel({ name: item.name, tags: (item.tags as string[] | null) ?? [], capacity: item.capacity as number | null },
       (all ?? []).map(x => ({ name: x.name as string, tags: (x.tags as string[] | null) ?? [] })))

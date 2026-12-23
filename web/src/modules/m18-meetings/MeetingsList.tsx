@@ -167,7 +167,7 @@ function V4Rows({ shown, taskCounts, canConfirm }: { shown: MeetingListItem[]; t
               ].filter(Boolean).join(' · ')
               const point = m.summary ? firstPoint(m.summary) : ''
               return (
-                <Link key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click mt4-row" style={{ ['--c' as string]: meta?.color ?? 'var(--ink-4)' }}
+                <Link prefetch={false} key={m.id} href={`/meetings/${m.id}`} className="v4-row v4-row--click mt4-row" style={{ ['--c' as string]: meta?.color ?? 'var(--ink-4)' }}
                   title={m.attendees.length ? m.attendees.join(', ') : undefined}>
                   <span className="v4-row__lead">
                     <span className="mt4-date" aria-label={fmtDay(m.meeting_date ?? m.created_at)}>

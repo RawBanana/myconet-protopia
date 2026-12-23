@@ -8,6 +8,8 @@ import { HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { loadHostingFacts } from '@/core/lib/hosting-questions'
 import { loadStayedLine } from '@/core/lib/tiers'
 import { Button, Icon } from '@/core/components/v4'
+import { loadProfileBadges } from '@/modules/m08-contributions/badges'
+import { GapBadges, loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import '@/modules/m01-network/profile-review.css'
 
 export default async function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
@@ -65,13 +67,15 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   // The rest of the profile is for people who have signed up (with the eyes: whatever the database returns)
   const none = Promise.resolve({ data: null })
-  const [bioRes, offersRes, requestsRes, growthRes] = await Promise.all([
+  const [bioRes, offersRes, requestsRes, growthRes, gaps] = await Promise.all([
     sections ? Promise.resolve({ data: sectionBio }) : user ? supabase.from('user_bio').select('*').eq('user_id', profile.id).maybeSingle() : none,
     // What people offer is public (decision #71)
     supabase.from('user_offers').select('*').eq('user_id', profile.id).eq('is_active', true),
     user || sections ? supabase.from('user_requests').select('*').eq('user_id', profile.id).eq('is_active', true) : none,
     // Returned only to the people this person chose (the database checks)
     supabase.from('user_growth').select('fears, traumas, visibility').eq('user_id', profile.id).maybeSingle(),
+    // What the portal doesn't know about them: the team sees it, and each person their own (modules/gaps)
+    user ? loadOpenGaps(supabase) : Promise.resolve([]),
   ])
 
   // Compute match score between viewer and profile being viewed.
@@ -107,14 +111,17 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const hosting = isOwn && HOSTING_QUESTIONS ? await loadHostingFacts(supabase, profile.id) : null
   // "Stayed at <community>: Mar–May 2026" (member tiers; the database says who may see it)
   const stayed = user ? await loadStayedLine(supabase, profile.id) : null
+  // The badges they chose to share (M08)
+  const badges = user ? await loadProfileBadges(supabase, profile.id) : []
   // Your own profile says who sees each tab
   const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data)?.visibility) : null
 
-  return (
+  return (<>
+    {gaps.some(g => g.profile_id === profile.id) && <div className="gap-profile"><GapBadges gaps={gaps} profileId={profile.id} own={isOwn} /></div>}
     <UserProfileClient
       profile={profile as any} bio={(bioRes.data ?? null) as BioData | null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
       isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
-      shown={shown} visibility={visibility} stayed={stayed}
+      shown={shown} visibility={visibility} stayed={stayed} badges={badges}
     />
-  )
+  </>)
 }

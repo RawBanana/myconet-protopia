@@ -1,6 +1,9 @@
 import { toStayPrices, type StayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { createServiceClient } from '@/core/lib/supabase/service'
+import { campClosed, type CampRules } from '../lib/camping'
+import { campRules } from '../lib/camping-rules-server'
 import { parseVia } from '../lib/input'
+import { isCampsite } from '../lib/room-group'
 import { addDays, todayKey } from '../lib/show'
 import type { Db } from '@/core/types/database'
 
@@ -44,6 +47,8 @@ export interface BookData {
   prefill: { room: string | null; checkIn: string | null; checkOut: string | null }
   /** The site map's picture, for "where it is" in a place's pop-up */
   siteMapUrl: string | null
+  /** Camping's notice and room on the nights ahead (a new request only; null without campsites) */
+  camp: CampRules | null
 }
 
 /**
@@ -51,7 +56,7 @@ export interface BookData {
  * nights leave the server, never who booked them.
  */
 export async function loadBook(supabase: Db, userId: string | null, email: string | null,
-  q: { via?: string; room?: string; from?: string; to?: string }): Promise<BookData> {
+  q: { via?: string; room?: string; from?: string; to?: string }, forNew = true): Promise<BookData> {
   const today = todayKey()
   const service = createServiceClient()
   const [{ data: items }, { data: circles }, { data: settings }] = await Promise.all([
@@ -66,15 +71,18 @@ export async function loadBook(supabase: Db, userId: string | null, email: strin
   const { data: extra, error: extraError } = await supabase.from('booking_items').select('id, photos, tags, map_x, map_y').eq('category', 'accommodation').eq('is_active', true)
   const more = new Map(((extraError ? [] : extra) ?? []).map(e => [e.id as string, e as { photos: string[] | null; tags: string[] | null; map_x: number | null; map_y: number | null }]))
   const ids = (items ?? []).map(i => i.id as string)
-  const { data: bookings } = ids.length
-    ? await service.from('bookings').select('item_id, starts_at, ends_at').in('item_id', ids).in('status', ['pending', 'confirmed']).gte('ends_at', `${today}T00:00:00`)
-    : { data: [] }
+  const hasCamp = forNew && [...more.values()].some(isCampsite)
+  const [{ data: bookings }, camp] = await Promise.all([ids.length
+    ? service.from('bookings').select('item_id, starts_at, ends_at').in('item_id', ids).in('status', ['pending', 'confirmed']).gte('ends_at', `${today}T00:00:00`)
+    : { data: [] }, hasCamp ? campRules(service, today) : null])
+  // Too soon to get the ground ready, or the campground full: held on every campsite, so the calendars show it
+  const closed = camp ? campClosed(camp, today) : []
   const rooms: BookRoom[] = (items ?? []).map(i => ({
     id: i.id, name: i.name, description: i.description ?? null, photo: i.photo_url ?? null, capacity: i.capacity ?? null,
     photos: more.get(i.id)?.photos ?? [], tags: more.get(i.id)?.tags ?? [],
     pin: more.get(i.id)?.map_x != null && more.get(i.id)?.map_y != null ? { x: more.get(i.id)!.map_x!, y: more.get(i.id)!.map_y! } : null,
     prices: toStayPrices(i.stay_prices),
-    taken: (bookings ?? []).filter(b => b.item_id === i.id).map(b => ({ starts_at: b.starts_at, ends_at: b.ends_at })),
+    taken: [...(bookings ?? []).filter(b => b.item_id === i.id).map(b => ({ starts_at: b.starts_at, ends_at: b.ends_at })), ...(isCampsite({ tags: more.get(i.id)?.tags }) ? closed : [])],
   }))
 
   let known: Known | null = null
@@ -101,6 +109,7 @@ export async function loadBook(supabase: Db, userId: string | null, email: strin
     via: parseVia(q.via),
     known,
     prefill: { room: q.room && ids.includes(q.room) ? q.room : null, checkIn, checkOut },
+    camp,
     siteMapUrl: (settings as { site_map_url: string | null } | null)?.site_map_url ?? null,
   }
 }

@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   },
   // Also set here so `next dev` shows the right name without a generated env file
   env: { NEXT_PUBLIC_COMMUNITY_NAME: instance.displayName },
+  experimental: {
+    // Pages you've opened (or whose link you pointed at) stay ready in the browser for five minutes, so going back to
+    // one shows it at once. LiveRefresh (core/components/LiveRefresh.tsx) throws them away the moment anything changes
+    staleTimes: { dynamic: 300, static: 300 },
+  },
   images: {
     remotePatterns: [
       // Avatars and other uploads come from this community's Supabase storage

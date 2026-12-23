@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { deleteEvent, googleCalendarId, googlePushOn } from '@/modules/m14-events/lib/google-calendar'
+import { runInvites } from '@/modules/m14-events/lib/invites'
 import { pushEventToGoogle, type Google } from '@/modules/m14-events/lib/google-push'
 
 // Event changes that also go to the linked Google calendar (see lib/google-calendar.ts, lib/google-push.ts):
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest) {
     return f ? googleCalendarId(f.url) : null
   }
   const done = (google: Google, googleError?: string) => NextResponse.json({ ok: true, google, ...(googleError ? { googleError } : {}) })
+
+  // Calendar invites hear of it straight away, after the answer (the hourly run sends whatever doesn't fit)
+  after(() => runInvites({ max: 25 }))
 
   if (action === 'delete') {
     const { data: row } = await supabase.from('events').select('google_event_id').eq('id', eventId).maybeSingle()

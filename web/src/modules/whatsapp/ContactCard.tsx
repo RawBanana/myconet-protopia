@@ -29,11 +29,13 @@ export function LabelChips({ labels }: { labels: string[] }) {
   )
 }
 
-export default function ContactCard({ phone, contact, labels, onSaved }: {
+export default function ContactCard({ phone, contact, labels, onSaved, inPanel = false }: {
   phone: string
   contact: Contact | null
   labels: ContactLabel[]
   onSaved: (got: { contacts: Contact[]; labels: ContactLabel[] }) => void
+  /** In the Inbox's person panel: no frame, and the stays are already listed there */
+  inPanel?: boolean
 }) {
   const [name, setName] = useState(contact?.name ?? '')
   const [note, setNote] = useState(contact?.note ?? '')
@@ -67,7 +69,7 @@ export default function ContactCard({ phone, contact, labels, onSaved }: {
   }
 
   return (
-    <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--rule)', fontSize: 13, display: 'grid', gap: 8 }}>
+    <div style={{ padding: inPanel ? '10px 0 4px' : '10px 16px', borderBottom: inPanel ? 0 : '1px solid var(--rule)', fontSize: 13, display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <label style={{ color: 'var(--ink-3)' }} htmlFor="wa-contact-name">Name</label>
         <input id="wa-contact-name" value={name} onChange={e => setName(e.target.value)} disabled={busy}
@@ -89,7 +91,7 @@ export default function ContactCard({ phone, contact, labels, onSaved }: {
           style={{ width: 110, padding: '2px 8px', borderRadius: 999, border: '1px dashed var(--rule)', background: 'transparent', color: 'var(--ink)', fontSize: 12 }} />
       </div>
 
-      {contact?.stays.length ? (
+      {!inPanel && contact?.stays.length ? (
         <div>
           <span style={{ color: 'var(--ink-3)' }}>Applied on the portal: </span>
           {contact.stays.map((s, i) => (

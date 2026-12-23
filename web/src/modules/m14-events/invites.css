@@ -1,0 +1,23 @@
+.inv { display: flex; flex-direction: column; gap: 20px; font-size: 14px; color: var(--ink-2); }
+.inv p { margin: 0; line-height: 1.5; }
+.inv h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.inv small { display: block; font-size: 12px; color: var(--ink-3); }
+.inv-top { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.inv-top .v4-hint { margin-top: 8px; }
+.inv-error { color: #b91c1c; }
+.inv-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--bg-2); }
+.inv-confirm p { flex: 1 1 240px; }
+.inv-kinds { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 8px; }
+.inv-kinds label, .inv-event label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.inv-days select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); }
+.inv-missing { padding: 10px 14px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, #d97706 12%, var(--surface)); color: var(--ink); }
+.inv-missing a { color: inherit; font-weight: 600; }
+.inv-next { list-style: none; margin: 0; padding: 0; }
+.inv-next li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+.inv-next li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.inv-next strong { color: var(--ink); font-weight: 600; }
+.inv-n { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.inv-next button { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.inv-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 14px; }
+.inv-event { font-size: 13px; color: var(--ink-2); }
+.inv-event small { display: block; font-size: 12px; color: var(--ink-3); }

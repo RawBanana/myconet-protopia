@@ -1,4 +1,5 @@
 'use client'
+import { useServerState } from '@/core/lib/use-server-state'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -64,12 +65,12 @@ export default function UsersAdminClient({ initialUsers, openQuestions = 0, circ
 }) {
   const circles = useCircles()
   const supabase = createClient()
-  const [users, setUsers] = useState<AdminUserRow[]>(initialUsers)
+  const [users, setUsers] = useServerState<AdminUserRow[]>(initialUsers)
   const [filter, setFilter] = useState('')
   const [savingId, setSavingId] = useState<string | null>(null)
   const [savedId, setSavedId] = useState<string | null>(null)
   const [errorId, setErrorId] = useState<{ id: string; msg: string } | null>(null)
-  const [memberOf, setMemberOf] = useState(initialMemberOf)
+  const [memberOf, setMemberOf] = useServerState(initialMemberOf)
 
   // Member of a circle: saved straight away (it isn't part of the role's Save)
   async function toggleMember(id: string, circle: CircleSlug) {

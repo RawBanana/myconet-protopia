@@ -13,7 +13,8 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 /** Names from the shared v4 icon set (core/components/v4/icons.ts) */
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
-  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop'
+  | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help'
 
 export interface MenuItem {
   key: string
@@ -38,27 +39,29 @@ export interface MenuGroup {
  * (module 'whatsapp'; email shows when the server has "inbox.email"; the page lets in admins only)
  */
 const WHATSAPP_ITEM: MenuItem[] = moduleOn('whatsapp')
-  ? [{ key: 'inbox', name: 'Inbox', href: '/admin/inbox', icon: 'chat', admin: true }]
+  ? [{ key: 'inbox', name: 'Inbox', href: '/admin/inbox', icon: 'inbox', admin: true }]
   : []
 
+/** Each item has its own icon: in the slim menu the icon is all you see */
 export function menuGroups(communityName: string): MenuGroup[] {
   return [
     // Admin, organised around what the team does (Sonia, 28 Nov): the stays CRM first, then the places, the people, and
     // applications only while one waits (MenuV4 hides it with joining at once). The old addresses redirect
-    // Admin is People and Bookings (Sonia, 28 Nov: "a people list with contacts as a regular CRM, and bookings with a
+    // Admin was People and Bookings until 23 Dec 2026 (Sonia, 28 Nov: "a people list with contacts as a regular CRM, and bookings with a
     // calendar as we have now"). People is the CRM (applications to review on top, contacts, roles); Bookings the
     // calendar, rooms, tools and spaces. Without Stays: Applications, Bookings and People (roles) as before
     // Roux (21 Dec 2026): Admin first in the menu, the Inbox at its top ("one of the most important things, especially if
     // you're an admin"). Members without admin items don't see the group at all (MenuV4 drops an empty group)
     { label: 'Admin', items: STAYS_ON ? [
-      // The Inbox, then Bookings, then People (Sonia: "call it bookings and then people"), then Applications only while one is
-      // pending (MenuV4). The pages let in admins and the hospitality lead, and circle leads for rooms, tools and spaces
+      // The Inbox, then Bookings, then Applications only while one is pending (MenuV4). People moved to Community: one item
+      // for everyone, with the team's views inside it (Roux, 23 Dec 2026: People and Members as two tabs was confusing). The pages let in admins and the hospitality lead, and circle leads for rooms, tools and spaces
       ...WHATSAPP_ITEM,
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'bed' as const, admin: true },
-      { key: 'people', name: 'People', href: '/admin/people', icon: 'users' as const, admin: true },
-      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
+      // What the portal doesn't know yet (modules/gaps; Roux, 23 Dec 2026), for admins and the hospitality lead
+      { key: 'gaps', name: 'Data gaps', href: '/data-gaps', icon: 'help' as const, admin: true },
+      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'sprout' as const, admin: true },
     ] : [
-      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'inbox' as const, admin: true },
+      { key: 'applications', name: 'Applications', href: '/admin/applications', icon: 'sprout' as const, admin: true },
       { key: 'bookings', name: 'Bookings', href: '/admin/bookings', icon: 'box' as const, admin: true },
       // Circle leads may look; only admins change it (the page decides)
       { key: 'permissions', name: 'Permissions', href: '/admin/permissions', icon: 'shield' as const, admin: true },
@@ -67,12 +70,19 @@ export function menuGroups(communityName: string): MenuGroup[] {
     { label: 'You', items: [
       // Design review (decision #83): "Dashboard", without "My"
       { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
+      // The community chat (module 'chat', Roux and Alban 22 Dec); the page says how to get in when someone isn't yet
+      ...(moduleOn('chat') ? [{ key: 'chat', name: 'Chat', href: '/chat', icon: 'chat' as const }] : []),
       // Laundry (module 'laundry'): ask for laundry and see what you owe; admins see every room's ledger
       ...(moduleOn('laundry') ? [{ key: 'laundry', name: 'Laundry', href: '/laundry', icon: 'drop' as const }] : []),
+      // Schedule (module 'schedule'): who cooks, cleans and holds which role each day, this week and the weeks ahead
+      ...(moduleOn('schedule') ? [{ key: 'schedule', name: 'Schedule', href: '/schedule', icon: 'clock' as const }] : []),
     ] },
     { label: 'Community', line: 'Who we are and what’s here', items: [
       { key: 'about', name: `About ${communityName}`, href: '/about', icon: 'book' },
-      { key: 'members', name: 'Members', href: '/members', icon: 'users' },
+      // The Playbook (module 'playbook'): each person sees the pages meant for them, visitors the public ones
+      ...(moduleOn('playbook') ? [{ key: 'playbook', name: 'Playbook', href: '/playbook', icon: 'list' as const }] : []),
+      // One place for people: the community for everyone, and for the team the working view, requests and roles as tabs
+      { key: 'people', name: 'People', href: '/people', icon: 'users' },
       { key: 'calendar', name: 'Calendar', href: '/calendar', icon: 'calendar' },
       { key: 'circles', name: 'Circles', href: '/circles', icon: 'circles' },
       // The space (v4.102.0): Amenities & tools and the Map behind one item; both pages switch between the two.
@@ -80,10 +90,12 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'space', name: 'The space', href: '/amenities', icon: 'pin' },
     ] },
     { label: 'Working together', line: 'How we plan, agree and decide', items: [
+      // The living brain (Roux, 22 Dec 2026): the order of events, what the portal noticed and what it learned. Team only
+      { key: 'brain', name: 'Living brain', href: '/brain', icon: 'brain', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       // Parked in the design review (Sonia, 2026-11-22): no agreements yet; /agreements still works
       ...([]),
-      ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'chat' as const, joiningUp: true }] : []),
+      ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'mic' as const, joiningUp: true }] : []),
       { key: 'governance', name: 'Governance', href: '/governance', icon: 'scale' },
     ] },
   ]
@@ -91,17 +103,16 @@ export function menuGroups(communityName: string): MenuGroup[] {
 
 /** The phone tab bar: four pages and Menu. Explorers and joining members get About instead of Operations (O8). */
 export function tabKeys(newcomer: boolean): string[] {
-  return ['dashboard', newcomer ? 'about' : 'operations', 'calendar', 'members']
+  return ['dashboard', newcomer ? 'about' : 'operations', 'calendar', 'people']
 }
 
 /** Older addresses that open the same page, so the menu item stays highlighted there. */
 const ALSO: Record<string, string[]> = {
-  '/members': ['/u/'],
   '/about': ['/blueprint'],
   '/amenities': ['/accommodation', '/resources', '/map'],
   ...(STAYS_ON
-    ? { '/admin/people': ['/admin/permissions', '/admin/users', '/admin/questions', '/admin/reports', '/admin/stays'], '/admin/bookings': ['/admin/places'] }
-    : { '/admin/permissions': ['/admin/users', '/admin/questions', '/admin/reports'] }),
+    ? { '/people': ['/members', '/u/', '/admin/people', '/admin/permissions', '/admin/users', '/admin/questions', '/admin/reports', '/admin/stays'], '/admin/bookings': ['/admin/places'] }
+    : { '/people': ['/members', '/u/'], '/admin/permissions': ['/admin/users', '/admin/questions', '/admin/reports'] }),
 }
 
 export function isMenuActive(href: string, pathname: string): boolean {

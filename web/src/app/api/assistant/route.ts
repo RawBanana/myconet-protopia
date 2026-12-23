@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { NOT_COVERED, assistantPrompt, blueprintText, sourcesText, type LibraryDoc } from '@/modules/assistant/lib/context'
+import { listPages } from '@/modules/playbook/store'
+import { moduleOn } from '@/core/lib/modules'
 import { brainSources, brainViewer } from '@/modules/assistant/lib/brain'
 
 // Portal assistant: answers from the community's Blueprint and documents (MiniMax, streamed).
@@ -52,14 +55,20 @@ export async function POST(req: NextRequest) {
   const remaining = user ? null : Math.max(0, FREE_QUESTIONS - (count as number))
 
   // RLS returns only what this person may see: leads also get sensitive documents
-  const [{ data: bp }, { data: docs }] = await Promise.all([
+  const [{ data: bp }, { data: docs }, playbook] = await Promise.all([
     supabase.from('blueprints').select('answers').eq('is_community', true).maybeSingle(),
     supabase.from('community_documents').select('title, visibility, content').order('created_at'),
+    // The Playbook's pages, also only the ones this person may read; the assistant answers without them if they can't be read
+    moduleOn('playbook') ? listPages(supabase as unknown as SupabaseClient).catch(() => []) : [],
   ])
+  const library: LibraryDoc[] = [
+    ...playbook.map(p => ({ title: `Playbook · ${p.title}`, visibility: p.audience === 'team' ? 'leads' as const : 'everyone' as const, content: p.body })),
+    ...(docs ?? []) as LibraryDoc[],
+  ]
   const conversation = messages.map(m => m.content).join('\n')
   // The second brain (v4.74.0), only what this person may read; the documents get the room that's left
   const brain = user ? await brainSources(conversation, await brainViewer(supabase, user.id), { budget: 90_000, maxFetch: 10, perNote: 15_000 }) : ''
-  const sources = [sourcesText(blueprintText((bp?.answers ?? null) as Record<string, unknown> | null), (docs ?? []) as LibraryDoc[], conversation, 300_000 - brain.length), brain].filter(Boolean).join('\n\n')
+  const sources = [sourcesText(blueprintText((bp?.answers ?? null) as Record<string, unknown> | null), library, conversation, 300_000 - brain.length), brain].filter(Boolean).join('\n\n')
 
   const upstream = await fetch('https://api.minimax.io/v1/chat/completions', {
     method: 'POST',

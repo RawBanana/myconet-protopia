@@ -2,15 +2,15 @@ import { Icon } from '@/core/components/v4'
 
 /**
  * Where a conversation came from, as a small round mark in Admin › Inbox: WhatsApp (green chat bubble), email (blue
- * envelope) or a booking request made in the portal (purple bed, like Admin › Bookings). Hovering shows the word at once
+ * envelope), Instagram DMs (pink camera) or a booking request made in the portal (purple bed, like Admin › Bookings). Hovering shows the word at once
  * (Roux, 21 Dec 2026: "I can hover on the icons so I can see what the home means").
  */
-export type Source = 'whatsapp' | 'email' | 'portal'
+export type Source = 'whatsapp' | 'email' | 'instagram' | 'portal'
 
-export const SOURCE_LABEL: Record<Source, string> = { whatsapp: 'WhatsApp', email: 'Email', portal: 'Booking request (portal)' }
-export const SOURCE_SHORT: Record<Source, string> = { whatsapp: 'WhatsApp', email: 'Email', portal: 'Bookings' }
-export const SOURCE_COLOR: Record<Source, string> = { whatsapp: '#16a34a', email: '#2563eb', portal: '#7c3aed' }
-const ICON = { whatsapp: 'chat', email: 'mail', portal: 'bed' } as const
+export const SOURCE_LABEL: Record<Source, string> = { whatsapp: 'WhatsApp', email: 'Email', instagram: 'Instagram DM', portal: 'Booking request (portal)' }
+export const SOURCE_SHORT: Record<Source, string> = { whatsapp: 'WhatsApp', email: 'Email', instagram: 'Instagram', portal: 'Bookings' }
+export const SOURCE_COLOR: Record<Source, string> = { whatsapp: '#16a34a', email: '#2563eb', instagram: '#db2777', portal: '#7c3aed' }
+const ICON = { whatsapp: 'chat', email: 'mail', instagram: 'camera', portal: 'bed' } as const
 
 export default function SourceIcon({ source, size = 20, tip = true }: { source: Source; size?: number; tip?: boolean }) {
   const color = SOURCE_COLOR[source]

@@ -15,6 +15,77 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-23 — Admin › Inbox: a fresh look (Claude, for Roux)
+
+- Nothing moves while the page loads: WhatsApp contacts, labels and the AI's open questions come with the page.
+- "Waiting on us" filter (they wrote last, or a booking request nobody answered); the newest one opens on a wide screen.
+- Who someone is comes from People (`modules/inbox/people.ts` reads `loadBoard` with the admin's session; `people-line.ts`
+  writes it with People's `whenWords`): Team shows as Team, and an old cancelled stay no longer says "Not coming".
+- The WhatsApp name, labels and team note moved from the top of the chat into the person panel (ContactCard `inPanel`).
+- Template sends read as their text or a readable name ("Team alert (template)"), not `protopia_team_alert`.
+- The AI's team alerts say "Admin › Inbox" (engine.ts; the Lovable copy still needs the same line), and the AI and Team
+  pages' eyebrow too.
+
+## 2026-12-23 — Badges people can share (Claude, for Roux)
+- What: badges given by admins or earned by staying and joining, each with a public page and picture its person can share.
+  How and why: `web/src/modules/m08-contributions/README.md`, `instance/log/2026-12-23-badges.md`.
+- Files: `instance/migrations/20270219900000_protopia_badges.sql`, `web/src/modules/m08-contributions/`, `web/src/app/badge/`,
+  `AppShell.tsx`, `bell.ts`, `ProfileReview.tsx`, `app/u/[username]/`, `m20-stays/lib/{input,show}.ts`.
+
+## 2026-12-23 — Camping as a place to stay, closed to guests (Claude, for Roux)
+- What: campsites are places to stay like beds (Campsite 1…, code C1…), run together from Admin › Bookings › Manage places ›
+  Camping: how many, one price a person, the words, the rain and path checks, and the switch that opens camping. Closed
+  until an admin opens it. $30 a night is a provisional price. More: `instance/log/2026-12-23-camping.md`.
+- Files: `instance/migrations/20270220900000_protopia_camping.sql`, `web/src/app/admin/bookings/camping/`,
+  `web/src/modules/m20-stays/{admin/Camping.tsx,admin/camping-server.tsx,camping.css}`, small edits in `m20-stays` (booking
+  form, room groups, bookings calendar) and `m15-bookings/lib/inventory.ts`.
+
+## 2026-12-23 — Camping as a place to stay (Claude, for Roux)
+- What: campsites for 2, 4 and up to 10 people are places to stay like beds, run together from Admin › Bookings › Manage places ›
+  Camping: how many of each, one price a person, the most campers a night, days of notice, the words, the rain and path checks,
+  the switch that opens it, what it brings, and the websites it is listed on. More: `instance/log/2026-12-23-camping.md`.
+- Files: `instance/migrations/20270220900000_protopia_camping.sql`, `20270225900000_protopia_camping_range.sql`,
+  `20270225900100_protopia_camping_results.sql`, `web/src/app/admin/bookings/camping/`, `web/src/modules/m20-stays/` (`camping.css`,
+  `admin/Camping*.tsx`, `admin/camping-server.tsx`, `lib/camping*.ts`, small edits in the booking form, room groups, stay page and
+  request API), `m15-bookings` (`lib/pricing.ts`: `each`, the price a person; `ItemModal`, `ItemFormModal`, `lib/inventory.ts`).
+
+## 2026-12-23 — Community chat (Claude, for Roux)
+- What: `/chat` (module `chat`): topics, live messages, mentions, unread counts, phone notifications, the portal as an
+  installable app, and the portal reading the topics it may read to file ideas in Admin › Reports. How it works and who
+  reads what: `web/src/modules/chat/README.md`. Log: `instance/log/2026-12-23-community-chat.md`.
+- Files: `instance/config.jsonc`, `instance/migrations/20270221900000_protopia_chat.sql`, `web/src/modules/chat/`,
+  `web/src/app/chat/`, `web/src/app/api/chat/`, `web/src/app/manifest.ts`, `web/src/app/layout.tsx`, `web/public/sw.js`,
+  `web/public/app/`, `web/scripts/instance.mjs`, `web/src/app/api/stays/daily/route.ts`,
+  `web/src/core/components/LiveRefresh.tsx`, `web/src/core/components/shell/{AppShell,MenuV4,TabBarV4}.tsx`,
+  `web/src/core/lib/{bell,modules,nav}.ts`.
+
+## 2026-12-23 — Data gaps (Roux)
+- What: `/data-gaps`, one list of missing facts, filled in there or asked on WhatsApp one question at a time; a notice and a quick question on the Dashboard; badges on profiles; a menu item under Admin.
+- Files: `web/src/modules/gaps/`, `web/src/app/data-gaps/`, `web/src/app/api/data-gaps/`, `web/src/core/lib/nav.ts`, `web/src/core/lib/menu-server.ts`, `web/src/core/components/shell/MenuV4.tsx`, `web/src/modules/m00-dashboard/DashboardV4.tsx`, `web/src/app/u/[username]/page.tsx`, `instance/migrations/20270227900000_protopia_data_gaps.sql`, `instance/migrations/20270228900000_protopia_whatsapp_anything.sql`, `web/src/modules/whatsapp/team/anything.ts`
+- Core later? No.
+
+## 2026-12-23 — Pages open at once and follow changes live (Claude, for Roux)
+- What: the Worker runs beside the database (`cloudflare.placement`), pages load their data together, an outline shows on
+  click, visited and menu pages are kept ready in the browser, and the Realtime channel `portal` tells open pages when a
+  table changed. Why, numbers and what to know: `instance/log/2026-12-23-instant-pages.md`.
+- Files: `instance/config.jsonc`, `instance/migrations/20270218900000_protopia_live_updates.sql`, `web/middleware.ts`,
+  `web/next.config.ts`, `web/scripts/instance.mjs`, `web/src/app/**/loading.tsx`, `web/src/app/layout.tsx`,
+  `web/src/core/components/{LiveRefresh,PageLoading}.tsx`, `web/src/core/lib/{supabase/server,use-server-state}.ts`, and the
+  pages named in the log.
+
+## 2026-12-21 — Admin › Inbox: Instagram DMs as a fourth source (Claude, for Roux)
+
+- Roux: "check the Instagram messages and put them into the system as leads", through Meta directly (Postiz has no DMs).
+- `modules/inbox/instagram-parse.ts` (signature check, webhook payload → events, tested), `instagram.ts` (save, profile
+  lookup, someone new becomes a lead: a stay at stage 'lead', source 'instagram'; replies inside the 24-hour window),
+  `InstagramThread.tsx` (bubbles, reply box). Routes: `/api/instagram/webhook` (GET verify, POST signed),
+  `/api/admin/inbox/instagram` (send). Pink camera icon and an "Instagram" filter in the toolbar; until Meta is connected
+  the filter shows "Instagram DMs aren't connected yet". Leads aren't listed as booking requests (the chat is).
+- Config `"inbox": { "instagram": { "leads": true } }` → INSTAGRAM_ON, INSTAGRAM_AUTO_LEAD. Secrets still to add:
+  INSTAGRAM_ACCESS_TOKEN, INSTAGRAM_APP_SECRET, INSTAGRAM_VERIFY_TOKEN.
+- Migration `instance/migrations/20270215900000_protopia_inbox_instagram.sql` (instagram_contacts, instagram_messages).
+  NOT applied: Roux applies it. Without it the Inbox shows Instagram as not connected yet.
+
 ## 2026-12-21 — Admin › WhatsApp becomes Admin › Inbox: WhatsApp, email and booking requests in one list (Claude, for Roux)
 - What: Roux (21 Dec): "upgrading the WhatsApp page to be the inbox ... things from the portal, things from the email,
   things from the WhatsApp all in one place, correctly differentiated". `/admin/inbox` (menu "Inbox"; `/admin/whatsapp`
@@ -33,6 +104,23 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
   `web/src/app/admin/whatsapp/page.tsx`, `web/src/app/api/email/inbound/route.ts`, `web/src/app/api/admin/inbox/**`,
   `web/src/core/lib/nav.ts`, `web/src/modules/m18-meetings/lib/smtp.ts` (optional threading headers),
   `web/scripts/instance.mjs` and `instance/config.jsonc` ("inbox").
+
+## 2026-12-21 — Projects: a layer above tasks (Claude, for Roux)
+- What: a project has a page, one lead, start and target dates and progress, and holds tasks from any circle. Projects tab,
+  project on each card, board filter, Select → Put in project. The table is `initiatives` (`projects` holds the tasks).
+- Data: `instance/migrations/20270214900000_protopia_projects_layer.sql`, then
+  `20270214900100_protopia_starter_projects.sql` (10 projects, 39 tasks). Not applied yet: Roux runs them by hand.
+- Files: `web/src/modules/m07-ops/{Initiative*.tsx,initiatives.css,lib/initiatives*.ts,OpsClient.tsx,TaskModal.tsx,ProjectModal.tsx,BoardCards.tsx}`,
+  `web/src/app/operations/{page.tsx,projects/}`, `web/src/core/types/supabase.ts`, `LEXICON.md`.
+
+## 2026-12-21 — The year, the core team, the volunteer limit and "I'm interested" (Claude, for Roux)
+- What: `/calendar/year`, `/circles/core-team`, `/coming-up` and a volunteer-limit warning at Approve. Details, and who
+  reads what: `instance/log/2026-12-21-year-and-core-team.md`. Migration
+  `instance/migrations/20270216900000_protopia_year_and_core_team.sql` (not applied yet).
+- Files: `web/src/modules/{year,core-team}/`, `web/src/app/{calendar/year,circles/core-team,coming-up,api/coming-up}/`,
+  `web/src/modules/m20-stays/admin/{VolunteerNote,StayPage}.tsx`, `web/src/modules/m20-stays/stays-admin.css`,
+  `web/src/modules/m20-stays/book/BookFlow.tsx` (Turnstile exported), and a link each in
+  `web/src/modules/m14-events/EventsClient.tsx` and `web/src/modules/m17-org/CirclesV4.tsx`.
 
 ## 2026-12-15 — Task board: search, Hide done, Select, change the lead, more people on a task (Claude, for Roux) · **core exception**
 - What: from Roux and Alban's board review. Search box, Hide done, Select to move several cards (and on touch screens),

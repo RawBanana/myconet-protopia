@@ -20,7 +20,7 @@ export const CATEGORY_META: Record<BookingCategory, {
   unit: 'night' | 'time'
   suggestedTags: string[]
 }> = {
-  accommodation: { label: 'Accommodation', icon: 'bed', color: '#b45309', unit: 'night', suggestedTags: ['guest room', 'tent site', 'cabin', 'bunk', 'family', 'desk', 'private-bathroom'] },
+  accommodation: { label: 'Accommodation', icon: 'bed', color: '#b45309', unit: 'night', suggestedTags: ['guest room', 'campsite', 'cabin', 'bunk', 'family', 'desk', 'private-bathroom'] },
   tools:         { label: 'Tools',         icon: 'wrench', color: '#0369a1', unit: 'time',  suggestedTags: ['power tools', 'garden', 'kitchen', 'vehicle', 'workshop'] },
   spaces:        { label: 'Spaces',        icon: 'building', color: '#7c3aed', unit: 'time',  suggestedTags: ['meeting room', 'kitchen', 'outdoor', 'studio', 'workshop'] },
 }

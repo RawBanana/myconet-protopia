@@ -30,11 +30,11 @@ type Props = { d: StayDetail; busy: string; run: Run; error: ActionError | null 
 const fail = (message: string) => ({ error: { message } })
 const shown = (v: unknown) => (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? 'nothing' : Array.isArray(v) ? v.join(', ') : String(v))
 /** "Hours a week: nothing → 20; Role: … → …", or '' when nothing changed */
-const diff = (rows: [string, unknown, unknown][]) => rows
+export const diff = (rows: [string, unknown, unknown][]) => rows
   .filter(([, a, b]) => shown(a) !== shown(b))
   .map(([label, a, b]) => `${label}: ${shown(a)} → ${shown(b)}`).join('; ')
 
-async function logChange(stayId: string, body: string) {
+export async function logChange(stayId: string, body: string) {
   return await createClient().from('stay_events').insert({ stay_id: stayId, kind: 'changed', body: body.slice(0, 2000) })
 }
 
@@ -124,8 +124,8 @@ export function AboutEditor({ d, busy, run, error }: Props) {
 }
 
 type PersonDraft = { id: string | null; first: string; last: string; email: string; phone: string; child: boolean; age: string; booker: boolean; remove: boolean }
-const PHONE = /^\+[1-9][0-9]{6,14}$/
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const PHONE = /^\+[1-9][0-9]{6,14}$/
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /* Who's coming: everyone's name, email and phone; children and their age; a companion added or taken off */
 export function PeopleEditor({ d, busy, run, error }: Props) {

@@ -1,3 +1,5 @@
+import { cache } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { isAdmin, isCircleAdmin, isFullMember, isJoiningOrAbove } from './roles'
 import { fmtTaskWhen } from './tasks'
 import { BOOKING_REQUESTS } from './nav'
@@ -40,7 +42,7 @@ export interface MenuState {
   /** Design review: the join path's three steps, shown as marks on the next step instead of the role journey */
   progress?: { label: string; done: boolean }[]
   /** people: stay requests waiting for the team's review (m20-stays › review-count), for admins and the hospitality lead */
-  counts: { tasks: number; applications: number; bookings: number; people: number; staysTeam?: boolean }
+  counts: { tasks: number; applications: number; bookings: number; people: number; staysTeam?: boolean; gaps?: number }
   /** Stays: which of Join the portal / Stay with us / Your stay to show (set in layout.tsx; m20-stays › stayCta) */
   cta?: import('@/modules/m20-stays/lib/my-stay').StayCta | null
   /** Who's signed in, for the foot of the menu (set in layout.tsx) */
@@ -59,8 +61,8 @@ function stayStep(stay: MyStay | null | undefined): NextStep | null {
   return { title: b.action, line: `Your stay · step ${b.pos.at + 1} of ${STAY_STEPS.length}`, href: '/stay/me', stay: b.pos }
 }
 
-/** `stay`: their current or next stay (m20-stays › loadMyStay), when the community has Stays */
-export async function loadMenuState(supabase: Db, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> {
+/** `stay`: their current or next stay (m20-stays › loadMyStay), when the community has Stays. Asked once per request (the Dashboard shows the same next step) */
+export const loadMenuState = cache(async (supabase: Db, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> => {
   const counts = { tasks: 0, applications: 0, bookings: 0, people: 0 }
 
   if (!userId) {
@@ -72,7 +74,7 @@ export async function loadMenuState(supabase: Db, userId: string | null, role: s
   }
 
   return reviewMenuState(supabase, userId, role, stayStep(stay))
-}
+})
 
 /* ─── The design review's next step (instance/design/ux-review-2026-11-22.html › Onboarding & orientation) ───
  * One most useful action per person, the same one My dashboard shows (DashboardV4 reads this too):
@@ -132,17 +134,19 @@ async function reviewMenuState(supabase: Db, userId: string, role: string, stayN
   const lead = isCircleAdmin(role)
   const admin = isAdmin(role)
   const member = isFullMember(role)
-  const [tasksRes, appsRes, bookingsRes, stays] = await Promise.all([
+  const [tasksRes, appsRes, bookingsRes, stays, gapsRes] = await Promise.all([
     supabase.from('deliverables').select('id', { count: 'exact', head: true }).eq('assignee_id', userId).neq('status', 'done'),
     lead ? supabase.from('applications').select(`created_at, user_profiles!applications_user_id_fkey(${PERSON})`, { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as Waiting[], count: 0 }),
     admin ? supabase.from('bookings').select(`created_at, item:booking_items(category), user_profiles!bookings_user_id_fkey(${PERSON})`, { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as Waiting[], count: 0 }),
     loadStaysToReview(supabase, userId, role),
+    // Data gaps (modules/gaps): the table isn't in the generated types yet, and a missing one counts as none
+    lead ? (supabase as unknown as SupabaseClient).from('data_gaps').select('id', { count: 'exact', head: true }).in('status', ['open', 'asked', 'check']) : Promise.resolve({ count: 0 }),
   ])
   // staysTeam: People and Bookings open only for admins and the hospitality lead (the review of 9 Dec: other circle
   // leads saw both in the menu and were locked out of both)
-  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0, people: stays.count, staysTeam: stays.team }
+  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0, people: stays.count, staysTeam: stays.team, gaps: gapsRes.count ?? 0 }
 
   // A guest who hasn't joined, or hasn't become a member yet: their stay before the way in (nobody waits on them)
   if (stayNext && !member) return { next: stayNext, journey: isJoiningOrAbove(role) ? 1 : 0, counts }

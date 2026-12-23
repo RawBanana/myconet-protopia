@@ -19,12 +19,14 @@ type Activity = { id: string; who: string; act: string; href: string; ts: number
  * page, with your profile and members' activity beside them; then everyone as uniform
  * cards (with your match % on each) you can search and filter by circle.
  */
-export default async function MembersV4({ supabase, userId, memberCount, activity, matchScores }: {
+export default async function MembersV4({ supabase, userId, memberCount, activity, matchScores, tabs }: {
   supabase: Db
   userId: string | null
   memberCount: number
   activity: Activity[]
   matchScores: Record<string, number>
+  /** People's tabs, under the title (the team only) */
+  tabs?: React.ReactNode
 }) {
   // Read separately and forgivingly: visitors may not see circles, offers or requests
   const [peopleRes, unitsRes, offersRes, requestsRes, circles, biosRes] = await Promise.all([
@@ -73,7 +75,7 @@ export default async function MembersV4({ supabase, userId, memberCount, activit
     const [counts, me, onSite] = await Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
     if (counts && !seesPeople(me?.tier)) return (
       <div className="v4-page">
-        <PageHeader eyebrow="Community" title="Members" subtitle={<>Who lives here, and who is part of {COMMUNITY_NAME} from afar.</>} />
+        <PageHeader eyebrow="Community" title="People" subtitle={<>Who lives here, and who is part of {COMMUNITY_NAME} from afar.</>} />
         <TierNumbers counts={counts} action={!userId
           ? <><p>Join to meet the people behind the numbers.</p><Link href="/join" className="v4-btn v4-btn--primary">Join</Link><Link href="/auth/login" className="v4-btn v4-btn--secondary">Sign in</Link></>
           : me?.tier === 'guest'
@@ -88,9 +90,10 @@ export default async function MembersV4({ supabase, userId, memberCount, activit
         <div className="v4-page">
           <PageHeader
             eyebrow="Community"
-            title="Members"
+            title="People"
             subtitle={<><b>{counts.onSite} on site now</b> · {counts.members} members. See what they offer and what they’re looking for.</>}
           />
+          {tabs}
           <OnSiteNow id="on-site" list={onSite} total={counts.onSite} />
           <h2 className="tr-h2">Everyone who shows themselves <span>{people.length}</span></h2>
           <MembersEveryone people={marked} circles={[...circleBySlug.values()]} signedIn={!!userId} />
@@ -104,9 +107,10 @@ export default async function MembersV4({ supabase, userId, memberCount, activit
     <div className="v4-page">
       <PageHeader
         eyebrow="Community"
-        title="Members"
+        title="People"
         subtitle={<><b>{memberCount} people</b> live and work here. See what they offer and what they’re looking for.</>}
       />
+      {tabs}
       <MembersEveryone people={people} circles={[...circleBySlug.values()]} signedIn={!!userId} />
       <NewThisWeek activity={activity} />
     </div>

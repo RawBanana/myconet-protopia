@@ -789,7 +789,7 @@ export function handoffNote(conv: Conversation, team: HandoffTeam, reason: strin
     reason ? `Why: ${cleanGuestText(reason, 200)}` : '',
     conv.summary ? `So far: ${cleanGuestText(conv.summary, 300)}` : '',
     `They wrote: “${quote}”`,
-    `Reply in the portal (Admin › WhatsApp) or https://wa.me/${conv.contact_phone}`,
+    `Reply in the portal (Admin › Inbox) or https://wa.me/${conv.contact_phone}`,
   ].filter(Boolean).join('\n')
 }
 

@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { inboxAdmin } from '@/modules/inbox/gate'
 import { inboxAddress, readEmails } from '@/modules/inbox/email'
 import { readBookings } from '@/modules/inbox/bookings'
+import { instagramOn, readInstagram } from '@/modules/inbox/instagram'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 
 /**
- * GET /api/admin/inbox?since=<ISO time>: emails and booking requests added or changed since then (admins only).
+ * GET /api/admin/inbox?since=<ISO time>: emails, Instagram DMs and booking requests added or changed since then (admins only).
  * Admin › Inbox asks every few seconds while it's open; WhatsApp comes from /api/admin/whatsapp as before.
  * A part that isn't set up (no migration yet) gives its error in words and the rest still comes.
  */
@@ -14,9 +15,13 @@ export async function GET(req: NextRequest) {
   if (gate instanceof NextResponse) return gate
   const raw = req.nextUrl.searchParams.get('since')
   const since = raw && !Number.isNaN(Date.parse(raw)) ? new Date(raw).toISOString() : undefined
-  const [emails, bookings] = await Promise.all([
+  const [emails, instagram, bookings] = await Promise.all([
     inboxAddress() ? readEmails(gate.db, since).then(rows => ({ rows, error: '' }), (e: Error) => ({ rows: [], error: e.message })) : { rows: [], error: '' },
+    instagramOn() ? readInstagram(gate.db, since).then(r => ({ ...r, error: '' }), (e: Error) => ({ messages: [], contacts: [], error: e.message })) : { messages: [], contacts: [], error: '' },
     STAYS_ON ? readBookings(gate.db, since) : [],
   ])
-  return NextResponse.json({ emails: emails.rows, emailError: emails.error, bookings }, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json({
+    emails: emails.rows, emailError: emails.error,
+    instagram: instagram.messages, instagramContacts: instagram.contacts, instagramError: instagram.error, bookings,
+  }, { headers: { 'Cache-Control': 'no-store' } })
 }

@@ -1,9 +1,5 @@
 /* Task board (M07 Operations) in the v4 look, v4.62.0. Only used when "design": "v4". */
 
-.ops4-filters { gap: 8px; }
-.ops4-filters .v4-select { min-width: 150px; }
-.ops4-spacer { flex: 1 1 auto; }
-.ops4-latechip { color: var(--red-ink, #b42318); }
 
 .ops4-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 10px; align-items: start; }
 /* Computers (v4.127.0): every column on one row, Done last on the far right. Five columns show at a time and the rest
@@ -30,12 +26,12 @@
 .ops4-card--task { box-shadow: inset 3px 0 0 var(--c, transparent), 0 1px 0 rgba(17,19,23,.04) !important; }
 .ops4-title { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--ink, #111317); margin-bottom: 4px; }
 .ops4-kind { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-4, #9aa0ab); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ops4-circ { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3, #6b7180); margin-bottom: 6px; }
+.ops4-circ { display: flex; align-items: center; gap: 0; font-size: 12px; color: var(--ink-3, #6b7180); margin-bottom: 6px; }
 .ops4-circ .v4-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .ops4-prog { height: 5px; border-radius: 99px; background: var(--bg-2, #eef0f3); overflow: hidden; margin: 4px 0 8px; }
 .ops4-prog i { display: block; height: 100%; border-radius: 99px; background: var(--green, #3aa660); }
 .ops4-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ops4-foot small { font-size: 11.5px; color: var(--ink-3, #6b7180); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.ops4-foot small { font-size: 11.5px; color: var(--ink-3, #6b7180); display: inline-flex; align-items: center; gap: 2px 10px; flex-wrap: wrap; min-width: 0; }
 .ops4-late { color: var(--red-ink, #b42318); font-weight: 600; }
 .ops4-watch { color: var(--ink-4, #9aa0ab); }
 .ops4-tags { margin: 2px 0 6px; }
@@ -52,51 +48,43 @@
   .ops4-board > .ops-col { flex: 0 0 82%; scroll-snap-align: start; }
 }
 
-/* Design review (html[data-review], "designReview": true): one toolbar row, quieter notes */
-.ops5-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
-.ops5-toolbar .v4-seg { box-shadow: none; }
-.ops5-toolbar .v4-seg button .v4-icon { flex-shrink: 0; }
-.ops5-need { height: 38px; padding: 0 6px 0 14px; border: 0; border-radius: 999px; background: var(--surface, #fff); box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.14)); font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2, #3a3f4a); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.ops5-need.on { background: var(--ink, #111317); color: #fff; box-shadow: none; }
-.ops5-need.on .v4-count { background: #fff; color: var(--ink, #111317); }
-.ops5-cards { box-shadow: none; }
+/* One row of controls (decision #159): the views, search, Filter and Display menus (OpsMenu.tsx), New task */
+.ops6-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+.ops6-bar .v4-seg button .v4-icon { flex-shrink: 0; }
+.ops6-spacer { flex: 1 1 auto; }
+.ops6-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ops6-search { display: flex; align-items: center; gap: 8px; height: 38px; width: 220px; min-width: 0; padding: 0 14px; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-3, #6b7180); cursor: text; }
+.ops6-search:focus-within { background: var(--surface, #fff); box-shadow: inset 0 0 0 2px var(--ink, #111317); }
+html[data-review] .ops6-search input.v4-input, html[data-review] .ops6-search input.v4-input:focus { flex: 1; min-width: 0; width: auto; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; font-size: 13px; color: var(--ink, #111317); }
+.ops6-new { height: 38px; flex-shrink: 0; margin-left: 4px; }
+
+/* The numbers in one quiet line; late and drafts are the two you can click */
+.ops6-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 30px; margin: 0 0 12px 4px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.ops6-sum b { font-weight: 600; color: var(--ink, #111317); font-variant-numeric: tabular-nums; }
+.ops6-note { height: 30px; padding: 0 10px; margin: 0 -6px; border: 0; border-radius: 8px; background: none; font: inherit; font-weight: 500; color: var(--ink-2, #3a3f4a); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ops6-note:hover, .ops6-note.on { background: var(--ctl, #e3e8f4); }
+.ops6-note--late { color: var(--red-ink, #b42318); }
+.ops6-note--late.on { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+@media (max-width: 960px) {
+  /* The tools take a row of their own under the views and New task */
+  .ops6-bar { flex-wrap: wrap; }
+  .ops6-tools { order: 2; flex: 1 0 100%; }
+  .ops6-search { flex: 1; width: auto; }
+}
+@media (max-width: 640px) {
+  /* The views you're not on are icons, so the row fits; their names stay for screen readers */
+  .ops6-bar .v4-seg button { padding: 0 10px; }
+  .ops6-bar > .v4-seg button:not(.on) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ops6-search { height: 44px; }
+  .ops6-extra { display: none; }
+  .ops6-new { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .ops6-new > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .ops5-hint { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--ink-4, #9aa0ad); cursor: help; }
-html[data-review] .ops4-latechip { display: inline-flex; align-items: center; gap: 5px; border-radius: 8px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); box-shadow: none; font-weight: 600; }
-html[data-review] .ops4-latechip.v4-chip--on { background: var(--yellow-ink, #7a5b00); color: #fff; }
 html[data-review] .ops4-kind { font-size: 11px; font-weight: 500; }
 html[data-review] .ops4-title { font-size: 15px; }
 html[data-review] .ops4-foot small { font-size: 13px; }
 html[data-review] .ops4-av { font-size: 11px; }
-@media (max-width: 640px) {
-  /* Views as icons only on phones, so the row fits one line; the names stay for screen readers */
-  .ops5-toolbar .v4-seg button { padding: 0 10px; }
-  .ops5-toolbar > .v4-seg button:not(.on) { font-size: 0; gap: 0; }
-  .ops5-toolbar > .v4-seg button:not(.on) .v4-icon { font-size: 13px; }
-  .ops5-toolbar .ops4-spacer { display: none; }
-}
-
-/* Design review, phones (decision #38): one row (views + Filter); the board's filters, Drafts and Ideas for later
-   sit in a bottom sheet. On computers the sheet is the ordinary filter row and the Filter button is hidden. */
-.ops5-filterbtn { display: none; }
-.ops5-sheet__head, .ops5-sheet__lists { display: none; }
-@media (max-width: 640px) {
-  html[data-review] .ops5-toolbar > .ops5-need { display: none; }
-  html[data-review] .ops5-filterbtn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; margin-left: auto; }
-  html[data-review] .ops5-sheet { display: none; }
-  html[data-review] .ops5-sheet.ops5-sheet--open {
-    display: flex; flex-direction: column; align-items: stretch; gap: 14px;
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 210; max-height: 82vh; overflow-y: auto;
-    background: var(--surface, #fff); border-radius: 20px 20px 0 0;
-    padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  }
-  html[data-review] .ops5-sheet--open .ops4-spacer { display: none; }
-  html[data-review] .ops5-sheet--open > :not(.ops5-sheet__head):not(.ops5-sheet__lists) { align-self: flex-start; }
-  html[data-review] .ops5-sheet--open .ops5-sheet__head { display: flex; align-items: center; justify-content: space-between; }
-  html[data-review] .ops5-sheet--open .ops5-sheet__head b { font-size: 18px; color: var(--ink, #111317); }
-  html[data-review] .ops5-sheet--open .ops5-sheet__lists { display: flex; flex-wrap: wrap; gap: 8px; }
-  html[data-review] .ops5-sheet--open .v4-seg { align-self: flex-start; max-width: 100%; overflow-x: auto; }
-  html[data-review] .ops5-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(17, 19, 23, .18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-}
 
 /* ─── Design review: one task's page (/operations/[id]) and its pop-up, decisions #55–#58 ─────────────────────
    Same information, flows and permissions; only the look. Classes are set only with the switch on
@@ -244,20 +232,22 @@ tr:has(.prio-high) > td { background: color-mix(in srgb, var(--yellow, #fff0b3) 
 .prio-pick__select--none { background-color: transparent; color: var(--ink-4, #9aa0ab); box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.14)); }
 .prio-pick__select--low, .prio-pick__select--medium { background-color: transparent; color: var(--ink-2, #3a3f4a); box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.14)); }
 .prio-pick__select--high { background-color: var(--yellow-ink, #7a5b00); color: #fff; }
+/* Above the review look's fill for every select, which left High as white words on a pale pill */
+html[data-review] body .prio-pick__select--high:not(#_) { background-color: var(--yellow-ink, #7a5b00) !important; color: #fff; }
 .prio-pick__select:disabled { opacity: .6; cursor: wait; }
 .prio-pick__err { color: var(--red-ink, #ae3a35); font-weight: 700; font-size: 12px; }
-
-/* Focus mode switch (the review toolbar) */
-.ops5-focus { padding: 0 14px; }
-.ops5-focus.on .v4-icon:last-child { margin-left: -2px; }
-
-/* Search the board (Protopia's board review, 15 Dec) */
-.ops5-search { height: 38px; width: 200px; border-radius: 999px; padding: 0 14px; font-size: 13px; }
-@media (max-width: 640px) { .ops5-search { width: auto; flex: 1 1 120px; min-width: 0; } }
 
 /* Select cards and move them together (board review, 15 Dec); also how a touch screen moves a card */
 .ops5-pick { border-radius: 12px; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; margin-bottom: 8px; }
 .ops5-pick > * { pointer-events: none; }
 .ops5-pick.on { outline-color: var(--ink, #111317); }
 .ops5-bulk { position: sticky; top: 8px; z-index: 20; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 2px 12px rgba(17,19,23,.12); font-size: 13px; }
-@media (max-width: 640px) { html[data-review] .ops5-toolbar > .ops5-need.ops5-select { display: inline-flex; } }
+
+/* "No priority" was a button on every card without one. It shows in the card's corner when the card is pointed at or
+   reached by keyboard; a set priority always shows. Touch screens set it in the task's window. */
+.ops4-card--task { position: relative; }
+.ops4-card .prio-pick:has(.prio-pick__select--none) { display: none; }
+@media (hover: hover) {
+  .ops4-card .prio-pick:has(.prio-pick__select--none) { display: inline-flex; position: absolute; top: 8px; right: 8px; margin: 0; border-radius: 6px; background: var(--surface, #fff); opacity: 0; }
+  :is(.ops4-card:hover, .ops4-link:focus-within) .prio-pick:has(.prio-pick__select--none) { opacity: 1; }
+}

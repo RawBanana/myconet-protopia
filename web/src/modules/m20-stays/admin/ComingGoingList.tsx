@@ -17,6 +17,7 @@ import type { ContactRow } from './contacts-server'
 import type { Ctx } from './ContactsTable'
 import type { DayRow, dayRows } from './ComingGoing'
 import type { Stage } from '../lib/stages'
+import { Fold } from './Fold'
 import { PersonPanel } from './PersonPanel'
 import { fmtDate } from '@/core/lib/format'
 
@@ -38,7 +39,7 @@ function Row({ r, leaver, today, canOpen, canMove, onOpen, onArrived, busy, me }
       <span className="cg-main">
         {canOpen
           ? <button type="button" className="cg-open no-min-height" onClick={onOpen}>{r.name}</button>
-          : <Link className="cg-open no-min-height" href={`/admin/stays/${r.stayId}`}>{r.name}</Link>}
+          : <Link prefetch={false} className="cg-open no-min-height" href={`/admin/stays/${r.stayId}`}>{r.name}</Link>}
         <small className="cg-meta">
           {r.late && <><b>Not marked arrived yet</b> · </>}
           {r.time && <><b>Arrives {r.time}</b> · </>}
@@ -81,7 +82,7 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
   rows: ReturnType<typeof dayRows>; ready: boolean; today: string; people: ContactRow[]; ctx: Ctx
 }) {
   const router = useRouter()
-  const [open, setOpen] = useState<{ key: string; stayId: string } | null>(null)
+  const [open, setOpen] = useState<{ key: string; stayId: string; row: ContactRow } | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -90,7 +91,8 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const byKey = new Map(people.map(p => [p.key, p]))
-  const panelRow = open ? byKey.get(open.key) ?? null : null
+  // A new email can change the row's key: found again by the stay, else as it was when opened
+  const panelRow = open ? byKey.get(open.key) ?? people.find(p => p.stay?.id === open.stayId) ?? open.row : null
 
   async function arrived(r: DayRow) {
     setBusy(r.stayId); setError(''); setDone('')
@@ -124,16 +126,15 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
   }
 
   const block = (title: string, list: DayRow[], n: number, leaver: boolean) => (
-    <section className="sty-group">
-      <h2 className="sty-h2">{title} <span className="sty-n">{n}</span></h2>
+    <Fold id={leaver ? 'leaving' : 'arriving'} title={title} count={n}>
       {list.length === 0 ? <p className="sty-quiet">Nobody this week.</p> : (
         <ul className="cg-list">{list.map(r => (
           <Row key={`${title}-${r.stayId}`} r={r} leaver={leaver} today={today} busy={busy === r.stayId} canMove={ctx.access.admin} me={ctx.access.me}
-            canOpen={!!r.rowKey && byKey.has(r.rowKey)} onOpen={() => r.rowKey && setOpen({ key: r.rowKey, stayId: r.stayId })}
+            canOpen={!!r.rowKey && byKey.has(r.rowKey)} onOpen={() => { const row = r.rowKey ? byKey.get(r.rowKey) : null; if (row) setOpen({ key: row.key, stayId: r.stayId, row }) }}
             onArrived={() => void arrived(r)} />
         ))}</ul>
       )}
-    </section>
+    </Fold>
   )
   return (
     <div className="sty-today">
@@ -151,7 +152,7 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
           <button type="button" className="cg-undo__btn no-min-height" onClick={() => void undoArrived()}>Undo</button>
         </div>
       )}
-      {panelRow && <PersonPanel r={panelRow} ctx={ctx} stayId={open?.stayId} onClose={() => setOpen(null)} />}
+      {panelRow && <PersonPanel key={open?.stayId} docked r={panelRow} ctx={ctx} stayId={open?.stayId} onClose={() => setOpen(null)} />}
     </div>
   )
 }

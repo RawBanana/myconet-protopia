@@ -13,7 +13,7 @@ import { stayStatus } from './person'
  * stay"). From their stay (matched by phone or email), their portal account, and their WhatsApp contact. WhatsApp's
  * 24-hour window sits at the top for a chat.
  */
-export default function PersonPanel({ name, stay, others, contact, window: w, today }: {
+export default function PersonPanel({ name, stay, others, contact, window: w, today, who, children }: {
   name: string
   stay: InboxBooking | null
   /** Their other stays, newest first */
@@ -21,6 +21,10 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
   contact: Contact | null
   window: Window | null
   today: string
+  /** Who they are in a few words, as People says it ("Volunteer · D1-3 · Leaves 28 Dec") */
+  who?: string
+  /** Their WhatsApp name, labels and team note, under the name */
+  children?: React.ReactNode
 }) {
   const row = (label: string, value: React.ReactNode) => value ? (
     <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 8, padding: '4px 0', fontSize: 13 }}>
@@ -38,9 +42,12 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
         </p>
       )}
       <div style={{ fontSize: 16, fontWeight: 700 }}>{name}</div>
+      {(who || (stay && stay.stage !== 'not_coming')) && (
+        <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 2 }}>{who || [stay!.guest_type, stayStatus(stay!, today)].join(' · ')}</div>
+      )}
+      {children}
       {stay ? (
         <>
-          <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 2 }}>{[stay.guest_type, stayStatus(stay, today)].join(' · ')}</div>
           <div style={head}>Stay</div>
           {row('Stage', stageLabel(stay.stage))}
           {row('Dates', stay.check_in && stay.check_out ? `${fmtDateRange(stay.check_in, stay.check_out)}${stay.nights ? ` · ${stay.nights} nights` : ''}` : stay.check_in ? `From ${fmtDate(stay.check_in, 'year')}` : 'Not chosen yet')}
@@ -58,6 +65,7 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
           {row('Diet', profile?.diet)}
           {row('Allergies', profile?.allergies)}
           <a href={`/admin/stays/${stay.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Open booking {stay.ref}</a>
+          {profile && <a href={`/people/${profile.id}`} style={{ display: 'block', marginTop: 6, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Everything about {name}</a>}
           {others.length > 0 && (
             <>
               <div style={head}>Other stays</div>
@@ -74,7 +82,7 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
           No booking matches this {contact ? 'number' : 'person'} yet. When they book in the portal with the same WhatsApp number or email, their stay shows here.
         </p>
       )}
-      {contact?.note && (<><div style={head}>Team note</div><p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-wrap' }}>{contact.note}</p></>)}
+      {contact?.note && !children && (<><div style={head}>Team note</div><p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-wrap' }}>{contact.note}</p></>)}
     </div>
   )
 }

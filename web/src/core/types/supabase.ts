@@ -291,6 +291,7 @@ export type Database = {
           admins_approve: boolean
           capacity: number | null
           category: string
+          code: string | null
           circle: string | null
           created_at: string
           created_by: string | null
@@ -314,6 +315,7 @@ export type Database = {
           admins_approve?: boolean
           capacity?: number | null
           category: string
+          code?: string | null
           circle?: string | null
           created_at?: string
           created_by?: string | null
@@ -336,6 +338,7 @@ export type Database = {
           admins_approve?: boolean
           capacity?: number | null
           category?: string
+          code?: string | null
           circle?: string | null
           created_at?: string
           created_by?: string | null
@@ -538,6 +541,113 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      camping_listings: {
+        Row: {
+          kind: string
+          links_ok: boolean
+          listing_url: string | null
+          live_on: string | null
+          name: string
+          needs: string | null
+          site_url: string
+          sort: number
+          status: string
+          task_id: string | null
+          updated_at: string
+          updated_by: string | null
+          via: string
+          words: string
+        }
+        ComputedFields: never
+        Insert: {
+          kind?: string
+          links_ok?: boolean
+          listing_url?: string | null
+          live_on?: string | null
+          name: string
+          needs?: string | null
+          site_url: string
+          sort?: number
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          via: string
+          words?: string
+        }
+        Update: {
+          kind?: string
+          links_ok?: boolean
+          listing_url?: string | null
+          live_on?: string | null
+          name?: string
+          needs?: string | null
+          site_url?: string
+          sort?: number
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          via?: string
+          words?: string
+        }
+        Relationships: []
+      }
+      camping_settings: {
+        Row: {
+          id: boolean
+          is_open: boolean
+          large: number
+          max_people: number
+          medium: number
+          notice_days: number
+          path_note: string | null
+          path_ok: boolean
+          rain_note: string | null
+          rain_ok: boolean
+          ready_by: string | null
+          sites: number
+          small: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          is_open?: boolean
+          large?: number
+          max_people?: number
+          medium?: number
+          notice_days?: number
+          path_note?: string | null
+          path_ok?: boolean
+          rain_note?: string | null
+          rain_ok?: boolean
+          ready_by?: string | null
+          sites?: number
+          small?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          is_open?: boolean
+          large?: number
+          max_people?: number
+          medium?: number
+          notice_days?: number
+          path_note?: string | null
+          path_ok?: boolean
+          rain_note?: string | null
+          rain_ok?: boolean
+          ready_by?: string | null
+          sites?: number
+          small?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       circle_join_requests: {
         Row: {
@@ -942,6 +1052,7 @@ export type Database = {
           due_time: string | null
           from_agreement_id: string | null
           id: string
+          initiative_id: string | null
           later_at: string | null
           needs_review: boolean
           notes: string | null
@@ -970,6 +1081,7 @@ export type Database = {
           due_time?: string | null
           from_agreement_id?: string | null
           id?: string
+          initiative_id?: string | null
           later_at?: string | null
           needs_review?: boolean
           notes?: string | null
@@ -997,6 +1109,7 @@ export type Database = {
           due_time?: string | null
           from_agreement_id?: string | null
           id?: string
+          initiative_id?: string | null
           later_at?: string | null
           needs_review?: boolean
           notes?: string | null
@@ -1014,6 +1127,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "deliverables_initiative_id_fkey"
+            columns: ["initiative_id"]
+            isOneToOne: false
+            referencedRelation: "initiatives"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "deliverables_assignee_id_fkey"
             columns: ["assignee_id"]
@@ -1267,6 +1387,64 @@ export type Database = {
           {
             foreignKeyName: "events_times_set_by_fkey"
             columns: ["times_set_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      initiatives: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          lead_user_id: string | null
+          start_date: string | null
+          status: string
+          target_date: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          lead_user_id?: string | null
+          start_date?: string | null
+          status?: string
+          target_date?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          lead_user_id?: string | null
+          start_date?: string | null
+          status?: string
+          target_date?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "initiatives_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiatives_lead_user_id_fkey"
+            columns: ["lead_user_id"]
             isOneToOne: false
             referencedRelation: "user_profiles"
             referencedColumns: ["id"]
@@ -1898,6 +2076,7 @@ export type Database = {
           deadline: string | null
           description: string | null
           id: string
+          initiative_id: string | null
           is_chores: boolean
           lead_user_id: string | null
           needs: string[] | null
@@ -1919,6 +2098,7 @@ export type Database = {
           deadline?: string | null
           description?: string | null
           id?: string
+          initiative_id?: string | null
           is_chores?: boolean
           lead_user_id?: string | null
           needs?: string[] | null
@@ -1939,6 +2119,7 @@ export type Database = {
           deadline?: string | null
           description?: string | null
           id?: string
+          initiative_id?: string | null
           is_chores?: boolean
           lead_user_id?: string | null
           needs?: string[] | null
@@ -1952,6 +2133,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "projects_initiative_id_fkey"
+            columns: ["initiative_id"]
+            isOneToOne: false
+            referencedRelation: "initiatives"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "projects_circle_fkey"
             columns: ["circle"]
@@ -3379,6 +3567,54 @@ export type Database = {
         }
         Returns: undefined
       }
+      camping_open: {
+        Args: { p_open: boolean | null }
+        Returns: {
+          id: boolean
+          is_open: boolean
+          large: number
+          max_people: number
+          medium: number
+          notice_days: number
+          path_note: string | null
+          path_ok: boolean
+          rain_note: string | null
+          rain_ok: boolean
+          ready_by: string | null
+          sites: number
+          small: number
+          updated_at: string
+          updated_by: string | null
+        }
+      }
+      camping_results: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      camping_room: {
+        Args: { p_from: string | null; p_to: string | null }
+        Returns: { night: string; room: number }[]
+      }
+      camping_save: {
+        Args: { p: Json | null }
+        Returns: {
+          id: boolean
+          is_open: boolean
+          large: number
+          max_people: number
+          medium: number
+          notice_days: number
+          path_note: string | null
+          path_ok: boolean
+          rain_note: string | null
+          rain_ok: boolean
+          ready_by: string | null
+          sites: number
+          small: number
+          updated_at: string
+          updated_by: string | null
+        }
+      }
       can_add_events_from_photo: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -3506,6 +3742,108 @@ export type Database = {
       }
       stay_arrived: {
         Args: { p_stay: string | null }
+        Returns: {
+          agreed_at: string | null
+          agreements_version: string | null
+          answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          balance_link: string | null
+          booked_before: boolean
+          booker_id: string | null
+          booking_id: string | null
+          check_in: string | null
+          check_out: string | null
+          closed_as: string | null
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          deal_note: string | null
+          decided_at: string | null
+          decided_by: string | null
+          deposit_amount: number | null
+          entered_via: string
+          hold_until: string | null
+          hours_per_week: number | null
+          id: string
+          item_id: string | null
+          nothing_free: boolean
+          pay_link: string | null
+          purge_after: string | null
+          ref: string
+          signature_path: string | null
+          signed_name: string | null
+          skills: string[]
+          source_by: string | null
+          source_channel: string | null
+          source_note: string | null
+          stage: string
+          stage_changed_at: string
+          total_amount: number | null
+          updated_at: string
+          wish: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "stays"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      stay_assign_bed: {
+        Args: { p_stay: string; p_item?: string | null }
+        Returns: {
+          agreed_at: string | null
+          agreements_version: string | null
+          answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          balance_link: string | null
+          booked_before: boolean
+          booker_id: string | null
+          booking_id: string | null
+          check_in: string | null
+          check_out: string | null
+          closed_as: string | null
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          deal_note: string | null
+          decided_at: string | null
+          decided_by: string | null
+          deposit_amount: number | null
+          entered_via: string
+          hold_until: string | null
+          hours_per_week: number | null
+          id: string
+          item_id: string | null
+          nothing_free: boolean
+          pay_link: string | null
+          purge_after: string | null
+          ref: string
+          signature_path: string | null
+          signed_name: string | null
+          skills: string[]
+          source_by: string | null
+          source_channel: string | null
+          source_note: string | null
+          stage: string
+          stage_changed_at: string
+          total_amount: number | null
+          updated_at: string
+          wish: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "stays"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      stay_skip_payment: {
+        Args: { p_stay: string }
         Returns: {
           agreed_at: string | null
           agreements_version: string | null
