@@ -100,6 +100,9 @@
 .brn-parts { display: grid; gap: 14px; }
 @media (min-width: 700px) { .brn-step--now .brn-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; align-items: start; } .brn-step--now .brn-part--work { grid-column: 1 / -1; } }
 
+/* On a narrow screen what's beside the steps comes after now and next, not after the whole order */
+@media (min-width: 980px) { .brn-order { grid-template-rows: auto 1fr; } .brn-order .brn-beside { grid-column: 2; grid-row: 1 / span 2; } }
+
 /* The whole order in one line, above the steps */
 .brn-rail { margin: 0 0 24px; overflow-x: auto; }
 .brn-rail ol { list-style: none; margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 1fr); }

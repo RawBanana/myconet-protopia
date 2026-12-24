@@ -70,25 +70,10 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
         </nav>
       )}
 
-      <div className="brn-cols">
-        <div>
-          {front.length > 0 && <section><ol className="brn-path">{front.map(s => card(s, order))}</ol></section>}
-          {rest.length > 0 && (
-            <section>
-              <div className="brn-head"><h2>The rest of the order</h2></div>
-              <ol className="brn-path">{rest.map(s => card(s, order))}</ol>
-            </section>
-          )}
-          {base.length > 0 && (
-            <section>
-              <div className="brn-head"><h2>Underneath, every day</h2></div>
-              <p className="v4-hint">These carry everything above. They’re never finished, so they’re watched all the time.</p>
-              <ol className="brn-path">{base.map(s => card(s, base))}</ol>
-            </section>
-          )}
-        </div>
+      <div className="brn-cols brn-order">
+        <div>{front.length > 0 && <section><ol className="brn-path">{front.map(s => card(s, order))}</ol></section>}</div>
 
-        <div>
+        <div className="brn-beside">
           {signal && (
             <section>
               <div className="brn-head"><h2>Waiting for one answer</h2>{waiting > 1 && <Link className="brn-link" href="/brain">All {waiting}</Link>}</div>
@@ -122,6 +107,22 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
             <div className="brn-head"><h2>What feeds it</h2></div>
             <p className="v4-hint">The <Link href="/brain">living brain</Link> counts the numbers every hour, and suggests what to do when one of them needs it. Tell it something and it sorts the rest.</p>
           </section>
+        </div>
+
+        <div>
+          {rest.length > 0 && (
+            <section>
+              <div className="brn-head"><h2>The rest of the order</h2></div>
+              <ol className="brn-path">{rest.map(s => card(s, order))}</ol>
+            </section>
+          )}
+          {base.length > 0 && (
+            <section>
+              <div className="brn-head"><h2>Underneath, every day</h2></div>
+              <p className="v4-hint">These carry everything above. They’re never finished, so they’re watched all the time.</p>
+              <ol className="brn-path">{base.map(s => card(s, base))}</ol>
+            </section>
+          )}
         </div>
       </div>
       {edit && <StepModal step={edit === 'new' ? null : edit} last={Math.max(0, ...steps.map(s => s.sort))} measures={measures} people={people} projects={projects} onClose={() => setEdit(null)} />}
