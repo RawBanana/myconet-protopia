@@ -308,6 +308,25 @@ export async function unbill(db: SupabaseClient, r: LaundryRequest, by: string):
 export interface LaundryEvent { id: string; request_id: string; kind: string; from_status: string | null; to_status: string | null; weight_kg: number | null; amount: number | null; note: string | null; by_user: string | null; at: string }
 
 /** The newest events (stage changes, weights, bills), empty before the operations migration */
+/** Laundry WhatsApp messages WhatsApp refused in the last `days` days (only the team reads these) */
+export async function listFailedLaundry(db: SupabaseClient, days = 30): Promise<import('./ops').FailedMsg[]> {
+  const { data, error } = await db.from('whatsapp_messages')
+    .select('client_ref, contact_phone, created_at, failed_at, template_name, error')
+    .eq('source', 'laundry').eq('status', 'failed')
+    .gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString())
+    .order('created_at', { ascending: false }).limit(200)
+  if (error) return []
+  return (data ?? []) as import('./ops').FailedMsg[]
+}
+
+/** client_ref of the website's "new laundry" alert for each request and laundry-person number, to the request id */
+export async function staffAlertRefs(rows: LaundryRequest[], staffPhones: string[], days = 30): Promise<Map<string, string>> {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString()
+  const pairs = rows.filter(r => r.requested_at >= since).flatMap(r => staffPhones.map(p => [r.id, phoneDigits(p)] as const))
+  const refs = await Promise.all(pairs.map(async ([id, p]) => [await refUuid(`laundry-new-${id}-${p}`), id] as const))
+  return new Map(refs)
+}
+
 export async function listEvents(db: SupabaseClient, limit = 400): Promise<LaundryEvent[]> {
   const { data, error } = await db.from('laundry_events').select('id, request_id, kind, from_status, to_status, weight_kg, amount, note, by_user, at')
     .order('at', { ascending: false }).limit(limit)
