@@ -1,4 +1,4 @@
-/* The living brain (/brain). Tokens: DESIGN-SYSTEM.md › v4 */
+/* The order of events (/order) and the living brain (/brain). Tokens: DESIGN-SYSTEM.md › v4 */
 .brn section { margin-bottom: 26px; }
 .brn p { margin: 0; line-height: 1.5; }
 .brn .v4-ph p { margin-top: 8px; }
@@ -89,13 +89,40 @@
 .brn-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--st-done-ink, #14603a); }
 .brn-checks li > span:last-child, .brn-checks a { flex: 1; min-width: 0; }
 .brn-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-.brn-tasks li { display: flex; justify-content: space-between; gap: 12px; }
+.brn-tasks li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .brn-tasks small { flex: none; font-size: 12.5px; color: var(--ink-3, #6b7180); }
 .brn-step__card details summary { cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 4px 0; }
 .brn-step__card details[open] { display: grid; gap: 12px; }
 .brn-dates > * { align-items: flex-start; }
 
-/* ── A session (/brain/session): one screen for the room ─────────────────────── */
+.brn-tasks a { color: inherit; }
+.brn-step { scroll-margin-top: 80px; }
+.brn-parts { display: grid; gap: 14px; }
+@media (min-width: 700px) { .brn-step--now .brn-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; align-items: start; } .brn-step--now .brn-part--work { grid-column: 1 / -1; } }
+
+/* The whole order in one line, above the steps */
+.brn-rail { margin: 0 0 24px; overflow-x: auto; }
+.brn-rail ol { list-style: none; margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 1fr); }
+.brn-rail li { position: relative; }
+.brn-rail li:not(:last-child)::after { content: ''; position: absolute; left: 34px; right: 6px; top: 13px; height: 2px; background: var(--rule-soft, rgba(17,19,23,.14)); }
+.brn-rail a { display: grid; gap: 3px; justify-items: start; padding-right: 14px; color: inherit; text-decoration: none; }
+.brn-rail a:hover b { text-decoration: underline; }
+.brn-rail span { width: 28px; height: 28px; margin-bottom: 4px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; border: 1.5px solid var(--ink-3, #6b7180); background: var(--surface, #fff); }
+.brn-rail b { font-size: 13.5px; font-weight: 500; line-height: 1.3; }
+.brn-rail small { font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.brn-rail .brn-rail__now b { font-weight: 600; }
+.brn-rail .brn-rail__now span, .brn-rail .brn-rail__done span, .brn-rail .brn-rail__running span { background: var(--ink, #111317); border-color: var(--ink, #111317); color: var(--surface, #fff); }
+
+/* The same on the dashboard: what we do now, then what */
+.brn-now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 36px; margin-bottom: 20px; color: inherit; text-decoration: none; }
+.brn-now span { display: grid; gap: 2px; min-width: 0; }
+.brn-now small { font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.brn-now b { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.brn-now .brn-now__next b { font-size: 15px; font-weight: 500; line-height: 1.6; }
+.brn-now i { display: flex; gap: 4px; align-items: center; margin-left: auto; font-style: normal; font-size: 13px; font-weight: 600; }
+a.brn-now:hover i { text-decoration: underline; }
+
+/* ── A session (/order/session): one screen for the room ─────────────────────── */
 .brs h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
 .brs .brn-head h2 { font-size: 18px; }
 .brs-start, .brs-card, .brs-step { display: grid; gap: 16px; padding: 22px; justify-items: start; }

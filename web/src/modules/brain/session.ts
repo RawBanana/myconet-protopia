@@ -1,5 +1,5 @@
 /**
- * A session (/brain/session): the team goes through what isn't in the order of events yet and gives each thing a place.
+ * A session (/order/session): the team goes through what isn't in the order of events yet and gives each thing a place.
  * Pure functions, no database. Tables: brain_sessions, brain_views, brain_choices
  * (instance/migrations/20270303900000_protopia_brain_sessions.sql).
  */

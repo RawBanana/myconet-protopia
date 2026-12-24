@@ -45,7 +45,7 @@ export default function SessionClient({ me, people, last, front, list, views, ch
 
   return (
     <div className="v4-page brn brs">
-      <PageHeader back={{ href: '/brain', label: 'Living brain' }} title="Decide together"
+      <PageHeader back={{ href: '/order', label: 'Order of events' }} title="Decide together"
         subtitle="Start with the step we’re in, then give everything else a place: now, next, later or dropped." />
       {error && <p className="brn-error" role="alert">{error}</p>}
       {!open && <Start me={me} people={people} last={last} count={list.length} busy={busy} run={run} />}
@@ -199,7 +199,7 @@ function Opportunities({ session, me, front, list, views, names, name, busy, run
   const n = found >= 0 ? found : Math.min(at?.n ?? 0, list.length - 1)
   const o = list[n]
   const go = (to: number) => { const x = list[to]; if (x) setAt({ id: x.id, n: to }) }
-  if (!o) return <EmptyState icon="check" title="Everything has a place" text="Look at what you decided, then end the session." action={{ href: '/brain', label: 'See the order' }} />
+  if (!o) return <EmptyState icon="check" title="Everything has a place" text="Look at what you decided, then end the session." action={{ href: '/order', label: 'See the order' }} />
   return (
     <section className="brs-cols">
       <div>
