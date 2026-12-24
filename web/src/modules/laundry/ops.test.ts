@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aging, alerts, balances, kpis, placeKeys, stayFor, toCsv, weekly, matches, type StayLite } from './ops.ts'
+import { aging, alerts, balances, failReason, kpis, matchFailures, placeKeys, stayFor, toCsv, weekly, matches, type FailedMsg, type StayLite } from './ops.ts'
 import type { LaundryRequest } from './parse.ts'
 
 const NOW = Date.parse('2026-12-23T18:00:00Z')
@@ -101,4 +101,23 @@ test('search and CSV', () => {
   const csv = toCsv([req({ note: 'two bags, "delicate"' })], s)
   assert.match(csv.split('\n')[1], /,R4,Ava,/)
   assert.match(csv, /"two bags, ""delicate"""/)
+})
+
+test('failed WhatsApp: staff alert by its reference, guest message by number, reasons in plain words', () => {
+  const metaErr = { body: JSON.stringify({ error: { message: '(#132001) Template name does not exist in the translation', code: 132001, error_data: { details: 'template name (protopia_laundry_new) does not exist in es' } } }), http_status: 404 }
+  assert.equal(failReason(metaErr, 'protopia_laundry_new'), 'The WhatsApp template “protopia_laundry_new” isn\'t approved in “es” at Meta')
+  assert.equal(failReason('boom', null), 'boom')
+  const a = req({ id: 'a', status: 'requested', requested_at: '2026-12-24T16:50:00Z', contact_phone: '4915700000001', room: 'Private Room 4' })
+  const b = req({ id: 'b', status: 'owed', requested_at: '2026-12-20T10:00:00Z', weighed_at: '2026-12-20T20:00:00Z', weight_kg: 2, amount: 10, contact_phone: '+50600000002', room: 'R6' })
+  const msgs: FailedMsg[] = [
+    { client_ref: 'ref-a', contact_phone: '50600001022', created_at: '2026-12-24T16:50:16Z', failed_at: '2026-12-24T16:50:17Z', template_name: 'protopia_laundry_new', error: metaErr },
+    { client_ref: 'other', contact_phone: '50600000002', created_at: '2026-12-21T09:00:00Z', failed_at: null, template_name: null, error: 'boom' },
+    { client_ref: 'x', contact_phone: '1111', created_at: '2026-12-21T09:00:00Z', failed_at: null, template_name: null, error: 'boom' },
+  ]
+  const f = matchFailures([a, b], msgs, new Map([['ref-a', 'a']]))
+  assert.deepEqual(f.map(x => [x.request_id, x.to]), [['a', 'laundry person'], ['b', 'guest']])
+  const al = alerts([a, b], [], n => `$${n}`, Date.parse('2026-12-24T19:00:00Z'), f)
+  assert.ok(al[0].text.startsWith("The laundry person wasn't told about 1 bag on WhatsApp (Private Room 4)."))
+  assert.equal(al[0].tone, 'bad')
+  assert.ok(al.some(x => x.text.startsWith("1 guest didn't get our WhatsApp")))
 })
