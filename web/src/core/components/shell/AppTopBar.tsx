@@ -78,10 +78,14 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(({ data }) => {
+    let gone = false
+    supabase.auth.getUser().then(async ({ data }) => {
       setUser(data.user)
       setAuthKnown(true)
       if (data.user) {
+        // How complete the profile is: after the page itself, which the name and photo came with
+        await new Promise(r => setTimeout(r, 1500))
+        if (gone) return
         Promise.all([
           supabase.from('user_profiles')
             .select('first_name, last_name, avatar_url, headline, username')
@@ -118,7 +122,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       setAuthKnown(true)
       if (!session?.user) { setDisplayName(''); setAvatarUrl(null); setUsername(null); setProfilePct(null) }
     })
-    return () => subscription.unsubscribe()
+    return () => { gone = true; subscription.unsubscribe() }
   }, [])
 
   // The bar grows on small screens (logo, completion bar); the mobile drawer and its
@@ -171,7 +175,8 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
 
   async function signOut() {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // This device only: signing out on a laptop shouldn't sign out the phone
+    await supabase.auth.signOut({ scope: 'local' })
     // A full load, so no page kept ready in this browser outlives the session
     window.location.assign('/')
   }

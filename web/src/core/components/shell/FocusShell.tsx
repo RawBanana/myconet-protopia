@@ -7,7 +7,7 @@ const BRAND_MARK = process.env.NEXT_PUBLIC_BRAND_MARK || ''
 
 /**
  * A page with nothing around it but the community's mark and a way out (design review: Start joining).
- * Signed in, "Continue later" goes to the Dashboard (everything is saved step by step; "Back to Dashboard" once
+ * Signed in, "Continue later" goes to the Dashboard (everything is saved step by step; "Back to the portal" once
  * the application is sent or the person has joined); signed out, × goes to the Welcome.
  */
 export default function FocusShell({ children, isLoggedIn, joined = false }: { children: React.ReactNode; isLoggedIn: boolean; joined?: boolean }) {
@@ -19,7 +19,7 @@ export default function FocusShell({ children, isLoggedIn, joined = false }: { c
           <b>{COMMUNITY_NAME}</b>
         </Link>
         {isLoggedIn
-          ? <Link href="/dashboard" className="fx-exit">{joined ? 'Back to Dashboard' : 'Continue later'}</Link>
+          ? <Link href="/dashboard" className="fx-exit">{joined ? 'Back to the portal' : 'Continue later'}</Link>
           : <Link href="/" className="fx-exit fx-exit--x" aria-label="Close"><Icon name="x" size={18} /></Link>}
       </header>
       <main className="fx-main">{children}</main>

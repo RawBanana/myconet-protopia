@@ -28,25 +28,22 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   let status: Week['status'] | null = null
   let error = ''
   try {
-    settings = await readSettings(who.db)
-    const last = addDays(thisWeek, 7 * settings.weeks_ahead)
-    const [d, r, w, here, ws, off] = await Promise.all([
-      readDuties(who.db), readRegulars(who.db), readWeek(who.db, week),
-      readOnSite(who.db, week, weekDays(week)[6]), readWeeks(who.db, addDays(thisWeek, -7), last),
-      readDaysOff(who.db, who.team && who.today < week ? who.today : week, who.team ? addDays(last, 6) : weekDays(week)[6]),
-    ])
-    if (who.team) {
-      const day = week > who.today ? week : who.today
-      ;[rules, people] = await Promise.all([readTypeRules(who.db), readPeopleOn(who.db, day)]).catch(() => [[], []] as [TypeRule[], PersonOn[]])
+    // Together, not one after the other: each step was its own trip to the database. Only what needs the number of weeks
+    // ahead waits for the settings
+    const set = readSettings(who.db)
+    const lastOf = set.then(s => addDays(thisWeek, 7 * s.weeks_ahead))
+    const day = week > who.today ? week : who.today
+    let d: Duty[], r: Regular[], w: Awaited<ReturnType<typeof readWeek>>, here: Here[], ws: Week[], off: DayOff[]
+    ;[settings, d, r, w, here, ws, off, [rules, people], plan, review, sizes, heads, food, myAway] = await Promise.all([
+      set, readDuties(who.db), readRegulars(who.db), readWeek(who.db, week),
+      readOnSite(who.db, week, weekDays(week)[6]), lastOf.then(last => readWeeks(who.db, addDays(thisWeek, -7), last)),
+      lastOf.then(last => readDaysOff(who.db, who.team && who.today < week ? who.today : week, who.team ? addDays(last, 6) : weekDays(week)[6])),
+      who.team ? Promise.all([readTypeRules(who.db), readPeopleOn(who.db, day)]).catch((): [TypeRule[], PersonOn[]] => [[], []]) : ([[], []] as [TypeRule[], PersonOn[]]),
       // Where the week's hands go, and where last week's went
-      ;[plan, review] = await Promise.all([
-        readWeekPlan(who.db, week).catch(() => null),
-        readWeekReview(who.db, addDays(week, -7)).catch(() => null),
-      ])
-    }
-    sizes = await readCrewSizes(who.db, week).catch(() => ({}))
-    // How many eat each day, and who needs what today (only the kitchen, the team and today's cooks get names)
-    ;[heads, food, myAway] = await Promise.all([
+      who.team ? readWeekPlan(who.db, week).catch(() => null) : null,
+      who.team ? readWeekReview(who.db, addDays(week, -7)).catch(() => null) : null,
+      readCrewSizes(who.db, week).catch(() => ({})),
+      // How many eat each day, and who needs what today (only the kitchen, the team and today's cooks get names)
       readHeadcount(who.db, week, weekDays(week)[6]).catch(() => [] as Headcount[]),
       readFood(who.db, who.today).catch(() => [] as FoodNeed[]),
       readDaysOff(who.db, who.today, addDays(who.today, 400)).then(xs => xs.filter(x => x.profile_id === who.id && x.kind === 'away')).catch(() => [] as DayOff[]),

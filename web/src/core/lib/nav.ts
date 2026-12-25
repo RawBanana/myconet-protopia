@@ -1,4 +1,5 @@
 import { moduleOn } from './modules'
+import { isAdmin, isCircleAdmin, isJoiningOrAbove } from './roles'
 
 /** The Stays module is on (modules/m20-stays/lib/config.ts reads the same setting) */
 const STAYS_ON = !!process.env.NEXT_PUBLIC_STAY_REQUESTS
@@ -68,8 +69,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       ...WHATSAPP_ITEM,
     ] },
     { label: 'You', items: [
-      // Design review (decision #83): "Dashboard", without "My"
-      { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
+      // Each person's own day: their turns, tasks and circles' tasks (Roux, 25 Dec 2026; "Dashboard" until then, decision #83)
+      { key: 'dashboard', name: 'Today', href: '/dashboard', icon: 'home' },
       // The order of events (Roux, 24 Dec 2026: "make it a primary page on the platform"): what we do now, next, and what it unlocks. Team only
       { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
       // The community chat (module 'chat', Roux and Alban 22 Dec); the page says how to get in when someone isn't yet
@@ -105,9 +106,18 @@ export function menuGroups(communityName: string): MenuGroup[] {
   ]
 }
 
-/** The phone tab bar: four pages and Menu. Explorers and joining members get About instead of Operations (O8). */
-export function tabKeys(newcomer: boolean): string[] {
-  return ['dashboard', newcomer ? 'about' : 'operations', 'calendar', 'people']
+/**
+ * The phone tab bar: four pages and Menu, by what someone does here (Roux, 25 Dec 2026). People living at the place get
+ * their day, the schedule, the chat and the calendar; leads the board instead of the calendar; admins the Inbox instead
+ * of the schedule. Before joining: About and People, as before (O8). A module that's off leaves its place to the next page.
+ */
+export function tabKeys(role: string, signedIn = true): string[] {
+  const order = !signedIn || !isJoiningOrAbove(role) ? ['dashboard', 'about', 'calendar', 'people']
+    : isAdmin(role) ? ['dashboard', 'inbox', 'operations', 'chat']
+    : isCircleAdmin(role) || role === 'project_lead' ? ['dashboard', 'operations', 'schedule', 'chat']
+    : ['dashboard', 'schedule', 'chat', 'calendar']
+  const on: Record<string, boolean> = { inbox: moduleOn('whatsapp'), chat: moduleOn('chat'), schedule: moduleOn('schedule') }
+  return [...new Set([...order, 'operations', 'calendar', 'people'])].filter(k => on[k] !== false).slice(0, 4)
 }
 
 /** Older addresses that open the same page, so the menu item stays highlighted there. */

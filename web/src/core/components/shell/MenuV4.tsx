@@ -2,7 +2,7 @@
 import { StayButtons } from '@/modules/m20-stays/StayButtons'
 import { StayTrack } from '@/modules/m20-stays/StayTrack'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { isAdmin, isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
 import { isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
@@ -163,14 +163,8 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   const chatUnread = useChatUnread()
   // Explorers, joining members and visitors get a line under each group (O7)
   const newcomer = state.journey !== 2
-  // A newcomer's next step moves as they sign values or fill their profile, but the layout loads it once.
-  // Reload it on each new page for newcomers only (members' next step changes rarely).
-  const router = useRouter()
-  const firstPage = useRef(true)
-  useEffect(() => {
-    if (firstPage.current) { firstPage.current = false; return }
-    if (isLoggedIn && newcomer) router.refresh()
-  }, [pathname, isLoggedIn, newcomer, router])
+  // Their next step moves as they sign values or fill their profile: every save reads the page and this menu again
+  // (LiveRefresh). It used to be read again on each new page, which loaded every page twice and forgot the ones already open
   // On a phone the menu opens full, whatever the desktop setting
   const rail = collapsed && !mobileOpen
 
@@ -190,7 +184,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
     pull.current = null
   }
   // Pages that are tabs in the phone tab bar (TabBarV4)
-  const tabs = new Set(tabKeys(newcomer))
+  const tabs = new Set(tabKeys(role, isLoggedIn))
   const showTip = (e: React.SyntheticEvent) => {
     if (!rail) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')
@@ -209,7 +203,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   )
 
   const countFor = (key: string): number | undefined => {
-    if (key === 'dashboard') return joined ? state.counts.tasks : undefined
+    if (key === 'dashboard') return (joined && state.counts.tasks) || undefined
     if (key === 'chat') return chatUnread || undefined
     if (key === 'applications') return state.counts.applications || undefined
     if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined
@@ -235,7 +229,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
         <button ref={closeRef} type="button" className="mv4-close" onClick={onClose} aria-label="Close the menu"><Icon name="x" size={16} /></button>
       </div>
 
-      {/* My dashboard shows its own next step (DashboardV4), so the menu doesn't repeat it there (O3) */}
+      {/* Today shows its own next step (TodayV4), so the menu doesn't repeat it there (O3) */}
       {pathname !== '/dashboard' && <NextStepCard state={state} onClose={onClose} collapsed={rail} />}
       {/* Join the portal / Stay with us / Your stay, as buttons (Sonia, 28 Nov); the Dashboard has its own */}
       {state.cta && pathname !== '/dashboard' && (rail

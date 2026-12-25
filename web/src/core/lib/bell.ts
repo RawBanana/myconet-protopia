@@ -10,6 +10,7 @@ import { badgeName } from '@/modules/m08-contributions/badge-art'
 import type { Db } from '@/core/types/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChatHome } from '@/modules/chat/lib'
+import { homeNow } from '@/modules/chat/live'
 
 /**
  * What the bell in the top bar shows (AppTopBar › BellPanel). Nothing is stored for it:
@@ -66,7 +67,9 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
   const reportsP = isAdmin(role) ? supabase.from('bug_reports').select('id', { count: 'exact', head: true }).eq('status', 'new') : null
 
   const chat = supabase as unknown as SupabaseClient
-  const chatP = moduleOn('chat') ? chat.rpc('chat_home') : null
+  // The menu keeps the chat's topics live (modules/chat/live.ts): theirs when they're there, else asked for
+  const home = moduleOn('chat') ? homeNow() : null
+  const chatP = home ? { data: home } : moduleOn('chat') ? chat.rpc('chat_home') : null
   const chatReportsP = moduleOn('chat') && isAdmin(role) ? chat.rpc('chat_reported') : null
 
   const [proposalsRes, tasksRes, myProjectsRes, appsRes, bookingsRes, myAgreementsRes, rsvpRes, profileRes, teamsRes, badgesRes] = await Promise.all([

@@ -33,7 +33,7 @@ export default function NetworkSidebar({ user }: Props) {
   const initial = (user?.first_name ?? user?.username ?? '?')[0].toUpperCase()
 
   async function signOut() {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     router.push('/')
     router.refresh()
   }

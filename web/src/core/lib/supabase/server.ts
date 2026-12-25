@@ -3,6 +3,7 @@ import type { Database } from '@/core/types/supabase'
 import type { User } from '@supabase/supabase-js'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
+import { serverAuth } from './keep-session'
 
 /**
  * The signed-in person's client. One per page render (React's cache), so the layout and the page share it, and with it
@@ -16,13 +17,16 @@ import { cookies } from 'next/headers'
  */
 export const createClient = cache(async () => {
   const cookieStore = await cookies()
+  const auth = serverAuth()
   const client = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: auth.fetch },
       cookies: {
         getAll() { return cookieStore.getAll() },
         setAll(cookiesToSet) {
+          if (auth.unsure()) return // couldn't check the session: keep it
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)

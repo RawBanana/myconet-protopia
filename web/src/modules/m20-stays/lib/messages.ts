@@ -154,7 +154,7 @@ type Account = 'join' | 'guest' | 'mine'
 function accountLine(account?: Account): string {
   if (account === 'join') return `Open your private link to confirm it's you: that starts your ${COMMUNITY_NAME} Portal account. From then on, sign in with your email and your password.`
   if (account === 'guest') return `Keep this email: your private link is how you come back to your stay, and where you can create your ${COMMUNITY_NAME} Portal account later.`
-  if (account === 'mine') return 'It\'s also in your Dashboard, under Your stay.'
+  if (account === 'mine') return 'It\'s also in the portal, on Today under Your stay.'
   return `Open your private link and choose a password: that's your ${COMMUNITY_NAME} Portal account, where your stay and your profile live.`
 }
 /** Someone could type another person's email: nothing starts unless the link is opened */

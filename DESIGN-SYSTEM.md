@@ -9,7 +9,7 @@ Before any UI change, read **`design/decisions.md`** (what was decided, by whom,
 against an entry there, add a new entry that replaces it, with the reason; never change it silently.
 Words come from `LEXICON.md`. The full review behind the newest rules: `instance/design/ux-review-2026-11-22.html`.
 
-Reference screens: My dashboard (`m00-dashboard/DashboardV4.tsx`) and Circles (`m17-org/CirclesV4.tsx`).
+Reference screens: Today (`m00-dashboard/TodayV4.tsx`) and Circles (`m17-org/CirclesV4.tsx`).
 Shared parts: `web/src/core/components/v4` (shown on `/design`).
 
 ## v4: the redesign (switchable, from v4.39.0)

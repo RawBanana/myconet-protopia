@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { photoLinks } from '../lib/photo'
 import { createClient } from '@/core/lib/supabase/server'
-import { createServiceClient } from '@/core/lib/supabase/service'
+import { signInList } from './sign-ins'
 import { STAYS_ON } from '../lib/config'
 import { stayAccess } from '../lib/server'
 import { todayKey } from '../lib/show'
@@ -49,6 +49,8 @@ export async function requireStaysTeam(here = '/admin/people'): Promise<{ supaba
 
 /** Every stay the team can see, with the people, next steps, payments and rooms (the database decides what's readable) */
 export async function loadStays(supabase: Db): Promise<StaysData> {
+  // Asked for now, used at the end (withAccounts)
+  void signInList().catch(() => {})
   const [stays, people, staff, payments, rooms, unmatched, charges] = await Promise.all([
     supabase.from('stays').select('*').order('created_at', { ascending: false }).limit(2000),
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').order('sort_order'),
@@ -180,13 +182,7 @@ async function withAccounts(profiles: Omit<ProfileLite, 'account'>[]): Promise<P
   const want = new Set(profiles.map(p => p.id))
   const has = new Set<string>()
   try {
-    const service = createServiceClient()
-    for (let page = 1; page <= 20; page++) {
-      const { data, error } = await service.auth.admin.listUsers({ page, perPage: 1000 })
-      if (error) throw error
-      for (const u of data.users) if (want.has(u.id) && u.email_confirmed_at && !u.user_metadata?.placeholder) has.add(u.id)
-      if (data.users.length < 1000) break
-    }
+    for (const u of await signInList()) if (want.has(u.id) && u.email_confirmed_at && !u.user_metadata?.placeholder) has.add(u.id)
   } catch {
     // No service role here (a local checkout): the Members switch is the best guess
     return profiles.map(p => ({ ...p, account: p.approved }))

@@ -21,6 +21,8 @@ import { createClient } from '@/core/lib/supabase/client'
 
 /** Tells a page that reads its own rows (the inbox) that a table changed */
 export const PORTAL_CHANGED = 'portal:changed'
+/** Tells what reads its own rows beside the page (the bell) that the page was just read again: something changed */
+export const PORTAL_REFRESHED = 'portal:refreshed'
 
 const SETTLE_MS = 400
 const AT_MOST_EVERY_MS = 15000
@@ -41,6 +43,7 @@ export default function LiveRefresh() {
       waiting = false
       last = Date.now()
       router.refresh()
+      window.dispatchEvent(new Event(PORTAL_REFRESHED))
     }
     const soon = () => {
       if (document.visibilityState !== 'visible') { waiting = true; return }

@@ -4,7 +4,11 @@ import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
+import { PORTAL_REFRESHED } from '@/core/components/LiveRefresh'
 import { ago, loadBell, type Bell, type BellItem } from '@/core/lib/bell'
+
+const FIRST_MS = 1200
+const AGAIN_MS = 60_000
 
 /**
  * The bell in the top bar: a card under it with "Needs you" (the number on the bell) and
@@ -17,12 +21,23 @@ export default function BellPanel({ userId, role }: { userId: string; role: stri
   const [bell, setBell] = useState<Bell | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
+  const askedAt = useRef(0)
+
   const refresh = useCallback(() => {
+    askedAt.current = Date.now()
     loadBell(createClient(), userId, role).then(setBell).catch(() => setBell(b => b ?? { needs: [], activity: [] }))
   }, [userId, role])
 
-  // Load on sign-in and on every page change (things get done as people move around)
-  useEffect(() => { refresh() }, [refresh, pathname])
+  // A moment after the portal opens, so the page itself comes first; then when something changed, and on a new page at
+  // most once a minute. It's a dozen reads, which every page change used to repeat
+  useEffect(() => {
+    const first = setTimeout(refresh, FIRST_MS)
+    window.addEventListener(PORTAL_REFRESHED, refresh)
+    return () => { clearTimeout(first); window.removeEventListener(PORTAL_REFRESHED, refresh) }
+  }, [refresh])
+  useEffect(() => {
+    if (askedAt.current && Date.now() - askedAt.current > AGAIN_MS) refresh()
+  }, [refresh, pathname])
 
   // Close on a click outside or Escape
   useEffect(() => {

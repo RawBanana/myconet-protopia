@@ -24,12 +24,20 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
     leadCircles = profile?.lead_circles ?? []
   }
 
-  const [unitsRes, membersRes, directory, meetingCounts, allPm] = await Promise.all([
+  const decides = !!user && (role === 'admin' || role === 'circle_lead')
+  // Together, not one after the other: each was its own trip to the database
+  const [unitsRes, membersRes, directory, meetingCounts, allPm, requestsRes, projectsRes, teamProjectsRes] = await Promise.all([
     supabase.from('org_units').select('id, kind, circle, name, description, sort_order').order('sort_order'),
     supabase.from('org_unit_members').select(MEMBER_SELECT),
     fetchCircleDirectory(supabase),
     user ? meetingCountsByCircle(supabase) : Promise.resolve(null),
     user ? suggestionCountsByCircle(supabase) : Promise.resolve({} as Record<string, number>),
+    // People asking to join a circle: the database shows each lead only their circles' requests (admins: all)
+    decides ? supabase.from('circle_join_requests')
+      .select('id, circle, user_id, note, created_at, person:user_profiles!circle_join_requests_user_id_fkey(id, first_name, last_name, username)')
+      .eq('status', 'pending').order('created_at') : Promise.resolve({ data: [] }),
+    supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title'),
+    supabase.from('projects').select('id, title, team_id').not('team_id', 'is', null).in('status', ['pending', 'backlog', 'in_progress', 'review']),
   ])
   // The Project manager button only for the circles this person decides (admins: all)
   const pmCounts = Object.fromEntries(Object.entries(allPm).filter(([c]) => role === 'admin' || (role === 'circle_lead' && leadCircles.includes(c))))
@@ -37,27 +45,19 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
 
   // The member picker needs everyone — only for people who might edit (admins,
   // circle leads, or team leads)
-  let people: OrgPerson[] = []
   const mightEdit = role === 'admin' || role === 'circle_lead' || members.some(m => m.user_id === user?.id && m.role === 'lead')
-  if (user && mightEdit) {
-    const { data } = await supabase.from('user_profiles').select('id, first_name, last_name, username').order('first_name')
-    people = (data ?? []).map(toPerson).filter((p): p is OrgPerson => !!p)
-  }
-  // People asking to join a circle: the database shows each lead only their circles' requests (admins: all)
-  let joinRequests: JoinRequest[] = []
-  if (user && (role === 'admin' || role === 'circle_lead')) {
-    const { data } = await supabase.from('circle_join_requests')
-      .select('id, circle, user_id, note, created_at, person:user_profiles!circle_join_requests_user_id_fkey(id, first_name, last_name, username)')
-      .eq('status', 'pending').order('created_at')
-    joinRequests = (data ?? []).map((r: any) => ({
-      id: r.id, circle: r.circle, user_id: r.user_id, note: r.note, created_at: r.created_at,
-      name: toPerson(Array.isArray(r.person) ? r.person[0] : r.person)?.name ?? 'Someone',
-    }))
-  }
+  const joinRequests: JoinRequest[] = (requestsRes.data ?? []).map((r: any) => ({
+    id: r.id, circle: r.circle, user_id: r.user_id, note: r.note, created_at: r.created_at,
+    name: toPerson(Array.isArray(r.person) ? r.person[0] : r.person)?.name ?? 'Someone',
+  }))
 
   // The v4 look also shows photos, each circle's open tasks, meetings and guides (v4.63.0)
   const peopleIds = [...new Set([...members.map(m => m.user_id), ...Object.values(directory.leads).flat().map(l => l.id), ...directory.admins.map(a => a.id)])]
-  const extras = await loadCircleExtras(supabase, { signedIn: !!user, canReadGuides: !!user && isJoiningOrAbove(role), peopleIds, openCircle: openCircle ?? null })
+  const [{ data: everyone }, extras] = await Promise.all([
+    user && mightEdit ? supabase.from('user_profiles').select('id, first_name, last_name, username').order('first_name') : Promise.resolve({ data: [] }),
+    loadCircleExtras(supabase, { signedIn: !!user, canReadGuides: !!user && isJoiningOrAbove(role), peopleIds, openCircle: openCircle ?? null }),
+  ])
+  const people = (everyone ?? []).map(toPerson).filter((p): p is OrgPerson => !!p)
 
   return (
     <Suspense>
@@ -67,8 +67,8 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
       directory={directory}
       people={people}
       joinRequests={joinRequests}
-      projects={(((await supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title')).data ?? []))}
-      teamProjects={((await supabase.from('projects').select('id, title, team_id').not('team_id', 'is', null).in('status', ['pending', 'backlog', 'in_progress', 'review'])).data ?? [])}
+      projects={projectsRes.data ?? []}
+      teamProjects={(teamProjectsRes.data ?? []).map(p => ({ ...p, team_id: p.team_id! }))}
       userId={user?.id ?? null}
       role={role}
       leadCircles={leadCircles}

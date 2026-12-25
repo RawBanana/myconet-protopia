@@ -16,6 +16,15 @@ import type { CalendarFeed, EventsView, LinkOption } from '@/modules/m14-events/
 
 const VIEWS: EventsView[] = ['day', 'week', 'month', 'list', 'agenda']
 
+/** Every event from now on, 1,000 at a time (what one answer holds) */
+async function eventsAhead(supabase: Awaited<ReturnType<typeof createClient>>, from: string) {
+  const page = (n: number) => supabase.from('events').select(EVENT_SELECT).gte('starts_at', from)
+    .order('starts_at', { ascending: true }).order('id').range(n * 1000, n * 1000 + 999)
+  const rows = (await page(0)).data ?? []
+  for (let n = 1; rows.length === n * 1000 && n < 5; n++) rows.push(...((await page(n)).data ?? []))
+  return rows
+}
+
 export default async function EventsPage({ searchParams }: {
   searchParams: Promise<{ show?: string; tab?: string; view?: string; event?: string; new?: string; project?: string; proposal?: string; circle?: string }>
 }) {
@@ -27,10 +36,13 @@ export default async function EventsPage({ searchParams }: {
 
   // RLS limits logged-out visitors and explorers to public events
   const since = new Date(Date.now() - 365 * 86400000).toISOString()
+  const now = new Date().toISOString()
   // Together, not one after the other: each was its own trip to the database
-  const [profileRes, { data: eventRows }, { data: taskRows }, { data: canPhoto }, { data: deliveryRows }] = await Promise.all([
+  const [profileRes, { data: pastRows }, aheadRows, { data: taskRows }, { data: canPhoto }, { data: deliveryRows }, { data: rsvpRows }] = await Promise.all([
     user ? supabase.from('user_profiles').select('role, lead_circles, first_name, username').eq('id', user.id).maybeSingle() : { data: null },
-    supabase.from('events').select(EVENT_SELECT).gte('starts_at', since).order('starts_at', { ascending: true }),
+    // Past and coming apart: one answer holds 1,000 rows at most, and with the daily events the last months were cut off
+    supabase.from('events').select(EVENT_SELECT).gte('starts_at', since).lt('starts_at', now).order('starts_at', { ascending: false }),
+    eventsAhead(supabase, now),
     // The Tasks layer: dated tasks from the task board (shown here, kept on the board)
     supabase.from('deliverables').select(BOARD_TASK_SELECT)
       .not('due_date', 'is', null).gte('due_date', since.slice(0, 10)).order('due_date', { ascending: true }),
@@ -38,20 +50,20 @@ export default async function EventsPage({ searchParams }: {
     user ? supabase.rpc('can_add_events_from_photo') : { data: false },
     // Deliveries and shopping runs (modules/shopping), shown here and changed there
     user && moduleOn('shopping') ? (supabase as unknown as SupabaseClient).rpc('supply_calendar', { p_from: since.slice(0, 10), p_to: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) }) : { data: null },
+    // Answers to those events, found by the events' dates (a list of their ids made an address of some 40 KB)
+    user ? supabase.from('event_rsvps').select(`${RSVP_SELECT}, events!inner(starts_at)`).gte('events.starts_at', since) : { data: [] },
   ])
   const profile = profileRes.data
   const role = profile?.role ?? 'explorer'
   const leadCircles: string[] = profile?.lead_circles ?? []
   const me = user ? { first_name: profile?.first_name ?? null, username: profile?.username ?? null } : null
-  const events = (eventRows ?? []).map(toEvent)
+  const events = [...(pastRows ?? []).reverse(), ...aheadRows].map(toEvent)
   const boardTasks = (taskRows ?? []).map(toBoardTask)
 
-  // What needs the events or the person's role: answers to the events, the event form's link pickers (only for people who
-  // can post) and, for admins, the linked calendars
-  const eventIds = events.map(e => e.id)
+  // What needs the person's role: the event form's link pickers (only for people who can post) and, for admins, the
+  // linked calendars
   const posts = isJoiningOrAbove(role)
-  const [{ data: rsvpRows }, projRes, propRes, { data: feedRows }] = await Promise.all([
-    user && eventIds.length ? supabase.from('event_rsvps').select(RSVP_SELECT).in('event_id', eventIds) : { data: [] },
+  const [projRes, propRes, { data: feedRows }] = await Promise.all([
     posts ? supabase.from('projects').select('id, title, circle').order('title') : { data: [] },
     posts ? supabase.from('proposals').select('id, title').order('created_at', { ascending: false }).limit(50) : { data: [] },
     role === 'admin' ? supabase.from('calendar_feeds').select(FEED_SELECT).order('created_at') : { data: null },

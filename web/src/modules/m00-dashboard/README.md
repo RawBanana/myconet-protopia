@@ -1,63 +1,17 @@
-# M00 — Dashboard
+# M00 — Today
 
-Community heads-up display. Shows live community stats, module entry points, and a recent activity feed. Accessible to all visitors — logged-out guests see public community data; logged-in members see their personalised view.
-
-## What users see here
-
-- **Community stats** — member count, blueprint readiness score, active projects, open proposals
-- **Module grid** — one card per module (M01–M09) with a short description and lock state based on role
-- **Activity feed** — recent member joins, new projects, new governance proposals
-- **Next step card** — shown to Explorers and Joining members, guiding them toward full membership
-- **Guest view** — non-logged-in visitors see community stats + "Join the community" / "Sign in" CTAs instead of a personalised greeting
-
-## Routes
-
-| Route | File |
-|-------|------|
-| `/dashboard` | `app/dashboard/page.tsx` → `modules/m00-dashboard/DashboardPage.tsx` |
-
-## Files
+The portal's first page (`/dashboard`): each person's own day. Design decision #160.
 
 | File | Purpose |
 |------|---------|
-| `DashboardPage.tsx` | Server Component — all data fetches + full render (stat cards, module grid, activity feed) |
+| `DashboardPage.tsx` | Who's asking, the events to come, then one of the two pages below |
+| `TodayV4.tsx` | Everyone who has joined: turns, tasks, circles' tasks; then what's on, votes, stay, circles |
+| `NewcomerV4.tsx` | Before joining: only the way in |
+| `today-server.ts` | Reads one person's day, as themselves (RLS decides) |
+| `today.ts` · `today.test.ts` | The order of the lists, due dates in words, turns |
+| `TodayTasks.tsx` | The lists people tap: tick, status, note (`update_my_task`), Take it (`task_take`) |
+| `NowAndNext.tsx` | One line of the order of events |
 
-## Database tables
-
-| Table | Access |
-|-------|--------|
-| `user_profiles` | Read — display name, role, member count, recent members |
-| `blueprints` | Read — community blueprint readiness (public data, no auth required) |
-| `projects` | Read — active project count, recent projects |
-| `proposals` | Read — open proposal count, recent proposals |
-| `applications` | Read — logged-in user's join application status |
-
-## Role gating
-
-| Role | Experience |
-|------|-----------|
-| Guest (not logged in) | Public community stats + join/sign-in CTAs |
-| Explorer | Full dashboard + "next step" card pointing to M05 Join |
-| Joining | Full dashboard + "next step" card if application pending |
-| Member+ | Full personalised dashboard |
-
-Module cards for M06–M09 render as locked (greyed, 🔒 badge) for Explorer role. All module cards are links for Member+.
-
-## Data architecture
-
-Public data (member count, projects, proposals, blueprint) is fetched unconditionally. User-specific data (profile, application) is fetched only when `user` is non-null, keeping the page fast for guests and avoiding errors on null user.
-
-## How to work on this module
-
-```bash
-cd web && npm run dev
-# http://localhost:3000/dashboard
-```
-
-Key imports:
-```ts
-import { createClient } from '@/core/lib/supabase/server'
-import { computeOverallReadiness, computeGatesPassed, computePhaseProgress } from '@/modules/m04-blueprint/lib/blueprint-compute'
-```
-
-To add a new stat card, add the Supabase query to the `publicFetches` Promise.all block and render a `<StatCard>` in the grid.
+**Their tasks**: assigned to them or with them among its people, and bigger tasks they lead when none of its subtasks is theirs.
+Never drafts, ideas or Later. **Their circles**: the ones they're in or lead, and the circle of each duty they have this week
+(`schedule_duties.circle`). With neither, they see free tasks of the step the community is on, or of the next step when that one has none (`freeForStep`).

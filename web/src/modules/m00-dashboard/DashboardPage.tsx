@@ -1,7 +1,9 @@
 import { createClient } from '@/core/lib/supabase/server'
 import { EVENT_SELECT, toEvent } from '@/modules/m14-events/lib/queries'
 import { redirect } from 'next/navigation'
-import DashboardV4 from './DashboardV4'
+import NewcomerV4 from './NewcomerV4'
+import TodayV4 from './TodayV4'
+import { roleAtLeast } from '@/core/lib/roles'
 import { type Values } from '@/modules/m04-blueprint/lib/blueprint-compute'
 import { SIGNED_IN_PROFILE_COLUMNS } from '@/core/lib/public-profile'
 
@@ -12,7 +14,7 @@ export default async function DashboardPage() {
   if (!user) redirect('/')
 
   // The community's name (Blueprint), the events still to come and who you are, together: all the dashboard needs here
-  // (DashboardV4 loads the rest)
+  // (TodayV4 and NewcomerV4 load the rest)
   const [blueprintRes, upcomingEventsRes, profileRes, applicationRes] = await Promise.all([
     supabase.from('blueprints').select('answers, flags, updated_at').eq('is_community', true).maybeSingle(),
     // M14 — RLS limits visitors and explorers to public events
@@ -46,6 +48,9 @@ export default async function DashboardPage() {
   const bpAnswers = (blueprint?.answers ?? {}) as Values
   const projectName = (bpAnswers.project_name as string) || 'Our Community'
 
-  return <DashboardV4 supabase={supabase} userId={user.id} role={role} firstName={profile?.first_name || 'there'}
-    communityName={projectName.split(' — ')[0]} application={application as any} events={upcomingEvents as any} />
+  const who = { supabase, userId: user.id, role, firstName: profile?.first_name || 'there', communityName: projectName.split(' — ')[0] }
+  // Everyone who has joined starts on their own day; before that, only the way in
+  return roleAtLeast(role, 'joining')
+    ? <TodayV4 {...who} events={upcomingEvents} />
+    : <NewcomerV4 {...who} application={application} />
 }

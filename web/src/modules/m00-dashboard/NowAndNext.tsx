@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Icon } from '@/core/components/v4'
-import type { Focus } from './YourTasks'
+import type { Focus } from './today'
 import '../brain/brain.css'
 
 /** One line of the order of events: what we do now and what it opens. `open`: the page itself is for the team only */

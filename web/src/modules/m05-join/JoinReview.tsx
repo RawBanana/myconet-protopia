@@ -134,7 +134,7 @@ export default function JoinReview({ userId, role, values, initialSigned, questi
             <h2>Asked to join{application?.created_at && !sentNow ? ` on ${fmt(application.created_at)}` : ''}</h2>
             <p className="jf-text">Meanwhile, look around: meet the members and see what’s on.</p>
             <div className="jf-nav jf-nav--center">
-              <Button variant="next" href="/dashboard">Go to Dashboard</Button>
+              <Button variant="next" href="/dashboard">Open the portal</Button>
             </div>
           </div>
         )}
