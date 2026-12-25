@@ -44,19 +44,44 @@ export function CardControls({ title, status, statuses, person, personName, peop
   )
 }
 
-/** One person from the list, or nobody. A person with only a name tag stays until someone is chosen */
+// One observer for every picker on the page: the board has hundreds
+let watcher: IntersectionObserver | null = null
+const waiting = new WeakMap<Element, () => void>()
+/** True once the element has been near the screen (never while it's hidden, e.g. on a computer's board) */
+function useNear<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    watcher ??= new IntersectionObserver(seen => {
+      for (const e of seen) if (e.isIntersecting) { waiting.get(e.target)?.(); watcher?.unobserve(e.target) }
+    }, { rootMargin: '600px' })
+    waiting.set(el, () => setNear(true))
+    watcher.observe(el)
+    return () => watcher?.unobserve(el)
+  }, [])
+  return [ref, near] as const
+}
+
+/**
+ * One person from the list, or nobody. Everyone's name goes in only when the picker comes near the screen: with
+ * hundreds of cards and about 80 people, writing them all in at once made Operations 2 MB (localhost, 25 Dec 2026).
+ * A person with only a name tag stays until someone is chosen */
 export function PersonSelect({ value, name, people, label, className, style, disabled, onChange }: {
   value: string | null; name?: string | null; people: TaskPerson[]; label: string; className?: string; style?: React.CSSProperties; disabled?: boolean
   onChange: (id: string | null) => void
 }) {
   const tag = !value && name ? '__name__' : ''
+  const [ref, near] = useNear<HTMLSelectElement>()
+  const chosen = value ? people.find(p => p.id === value) : undefined
   return (
-    <select className={className} style={style} value={value ?? tag} disabled={disabled} aria-label={label} data-empty={!value && !name ? '' : undefined}
+    <select ref={ref} className={className} style={style} value={value ?? tag} disabled={disabled} aria-label={label} data-empty={!value && !name ? '' : undefined}
       onChange={e => { if (e.target.value !== '__name__') onChange(e.target.value || null) }}>
       <option value="">Nobody yet</option>
       {tag && <option value={tag}>{name}</option>}
-      {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-      {value && !people.some(p => p.id === value) && <option value={value}>{name ?? 'Someone else'}</option>}
+      {(near ? people : chosen ? [chosen] : []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      {value && !chosen && <option value={value}>{name ?? 'Someone else'}</option>}
     </select>
   )
 }

@@ -767,7 +767,7 @@ export default function OpsClient({
                         onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
                         isDragging={draggingId === p.id}
                         controls={canMoveProject(p, userId, userRole, leadCircles, circles) && !selecting && (
-                          <CardControls title={p.title} status={p.status} statuses={BOARD_COLUMNS} person={p.lead_user_id ?? null} people={people} due={p.deadline ?? null}
+                          <CardControls title={p.title} status={p.status} statuses={BOARD_COLUMNS} person={p.lead_user_id ?? null} personName={p.lead_user_id ? leadName : null} people={people} due={p.deadline ?? null}
                             late={isTaskOverdue(p.deadline ?? null, null, p.status)} onChange={c => editProjectCard(p, c)} />
                         )}
                       />

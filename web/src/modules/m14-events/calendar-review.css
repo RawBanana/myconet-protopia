@@ -39,7 +39,10 @@ html[data-review] .evr-seg button { color: var(--ink-2, #3a3f4a); }
 html[data-review] .evr-nav button:not(:nth-child(2)) { padding: 0 8px; }
 @media (max-width: 640px) {
   html[data-review] .evr-bar { gap: 6px; margin-bottom: 12px; }
-  html[data-review] .evr-bar__title { font-size: 13px; }
+  /* On a line of its own over the buttons: beside them only its first letter fitted */
+  html[data-review] .evr-bar { flex-wrap: wrap; }
+  html[data-review] .evr-bar__title { order: -1; flex: 1 0 100%; font-size: 16px; }
+  html[data-review] .evr-bar__title:empty { display: none; }
   html[data-review] .evr-bar__end { gap: 6px; }
   html[data-review] .evr-seg { padding: 2px; }
   html[data-review] .evr-seg button { height: 34px; padding: 0 10px; font-size: 13px; }

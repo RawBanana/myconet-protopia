@@ -14,4 +14,6 @@ in the List on every screen; tasks due the same day keep their order after a cha
 panel of Requests and payments and of Bookings) opens from a card, its fields drawn as boxes on a phone. Inbox: an open
 conversation fills the phone, the filters are one row. Also: the Edit step and shopping forms fit the screen, the kinds
 of event are cards again, a chosen tag is readable, tabs scroll to the one you're on (`ActiveInView`), the assistant's
-button hides under dialogs. No migration.
+button hides under dialogs. No migration. On a card the full list of people loads
+only as the card nears the screen (with real data, writing it into every card made Operations 2 MB), a lead who isn't
+in the list still shows by name, and the phone calendar shows the month on its own line.
