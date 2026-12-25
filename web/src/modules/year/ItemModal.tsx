@@ -9,6 +9,10 @@ import { addDays, LAYERS, sameDays, stillNeeded, YEAR_STATUS_LABEL, type BedWeek
 
 type Draft = Omit<YearItem, 'id' | 'people'> & { people: string }
 
+/** `answers`: what they wrote on the website's incubator form, oldest first. Empty for a plain "I'm interested" */
+type Interested = { email: string; name: string | null; phone: string | null; answers: Partial<Record<'making' | 'finish' | 'place' | 'heard', string>>[] }
+const ASKED = [['making', 'Wants to work on'], ['finish', 'Finished by the end'], ['place', 'Would sleep in'], ['heard', 'Heard about us']] as const
+
 /** Add or change one program or event, and move it: idea → held → confirmed, or dropped */
 export function ItemModal({ item, layer, all, beds, lastBedDay, people, admin, userId, interest, db, onClose, onSave, onDelete }: {
   item: YearItem | null; layer: Layer; all: YearItem[]; beds: BedWeek[]; lastBedDay: string | null; people: YearPerson[]
@@ -24,7 +28,7 @@ export function ItemModal({ item, layer, all, beds, lastBedDay, people, admin, u
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sure, setSure] = useState(false)
-  const [who, setWho] = useState<{ email: string; name: string | null }[] | null>(null)
+  const [who, setWho] = useState<Interested[] | null>(null)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(x => ({ ...x, [k]: v }))
   const text = (k: 'title' | 'blurb' | 'notes' | 'when_text' | 'lead_name' | 'price' | 'starts_on' | 'ends_on' | 'decide_by') => ({
     value: d[k] ?? '', disabled: locked,
@@ -99,11 +103,13 @@ export function ItemModal({ item, layer, all, beds, lastBedDay, people, admin, u
           <div className="yr-wide">
             <p className="v4-hint"><b>{plural(interest, 'person', 'people')} interested.</b>{' '}
               {admin && !who && <button type="button" className="yr-link" onClick={async () => {
-                const { data, error: e } = await db.from('year_interest').select('email, name').eq('item_id', item.id).order('created_at')
-                if (e) setError(e.message); else setWho((data ?? []) as { email: string; name: string | null }[])
+                const { data, error: e } = await db.from('year_interest').select('email, name, phone, answers').eq('item_id', item.id).order('created_at')
+                if (e) setError(e.message); else setWho((data ?? []) as Interested[])
               }}>Show who</button>}
               {!admin && 'Admins see their emails.'}</p>
-            {who && <ul className="yr-who">{who.map(w => <li key={w.email}>{w.name ? `${w.name}, ` : ''}<a href={`mailto:${w.email}`}>{w.email}</a></li>)}</ul>}
+            {who && <ul className="yr-who">{who.map(w => <li key={w.email}>{w.name ? `${w.name}, ` : ''}<a href={`mailto:${w.email}`}>{w.email}</a>{w.phone && `, ${w.phone}`}
+              {w.answers.map((a, i) => ASKED.some(([k]) => a[k]) && <dl key={i}>{ASKED.map(([k, label]) => a[k] && <div key={k}><dt>{label}</dt><dd>{a[k]}</dd></div>)}</dl>)}
+            </li>)}</ul>}
           </div>
         )}
 
