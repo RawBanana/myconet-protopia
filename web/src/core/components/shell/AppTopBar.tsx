@@ -175,7 +175,8 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
 
   async function signOut() {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // This device only: signing out on a laptop shouldn't sign out the phone
+    await supabase.auth.signOut({ scope: 'local' })
     // A full load, so no page kept ready in this browser outlives the session
     window.location.assign('/')
   }
