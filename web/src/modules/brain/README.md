@@ -1,6 +1,7 @@
-# Living brain (`/brain`, team only)
+# Order of events (`/order`) and living brain (`/brain`), team only
 
-The order of events towards the vision, and a loop that keeps it honest.
+`/order` is the primary page: what we do now, what it unlocks, how it's measured, and the whole order in one line. `/brain` is the
+loop that keeps it honest: what the portal noticed, what it knows, and the numbers. The dashboard shows now and next on top.
 
 - **Steps** (`brain_steps`, `brain_checks`) in three layers: `path` (one after another), `base` (what always has to hold) and
   `goal` (where it leads). A check is something to `do` or a `result`. "Now" is the first step on the path with something
@@ -12,7 +13,7 @@ The order of events towards the vision, and a loop that keeps it honest.
 - **Rules and proposals** (`brain_rules`, `brain_signals`): a rule that is true opens one proposal. Yes makes the task, crew,
   step or note; Undo takes it back. A no keeps it quiet for 14 days, then 28, and so on. Two weeks after a yes, the brain
   writes down whether the number moved.
-- **Sessions** (`/brain/session`; `brain_sessions`, `brain_views`, `brain_choices`): the team decides priorities together on
+- **Sessions** (`/order/session`; `brain_sessions`, `brain_views`, `brain_choices`): the team decides priorities together on
   one screen. First the current step and the next (what's left, what's stuck, who has it), then everything without a place
   yet: proposals, ideas, projects and tasks outside the order (`session.ts`, `opportunities`). `brain_choose` changes the
   order and the board at once and keeps how it was, so `brain_unchoose` can put it back while nobody has worked on it.

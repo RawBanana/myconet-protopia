@@ -7,7 +7,7 @@ import { useServerState } from '@/core/lib/use-server-state'
 import { fmtKg, fmtMoney, STATUS_LABEL, type LaundryRequest, type LaundrySettings, type LaundryStatus } from './parse'
 import {
   aging, alerts, balances, daysSince, kpis, matches, stayFor, toCsv, turnaroundHours, weekly,
-  type Balance, type EventLite, type PlaceLite, type StayLite,
+  type Balance, type EventLite, type FailedTell, type PlaceLite, type StayLite,
 } from './ops'
 import { Settings } from './LaundryPage'
 import './laundry.css'
@@ -55,8 +55,10 @@ const ago = (iso: string | null | undefined) => {
 const areaOf = (place: PlaceLite | undefined, room: string) =>
   (place?.name ?? room).replace(/\s*[–-]\s*bed\s*\d+$/i, '').replace(/\s*\d+$/, '').trim() || 'Other'
 
-export default function LaundryOps({ me, admin, initial, settings: initialSettings, places, stays, events, initialError }: {
-  me: string; admin: boolean; initial: LaundryRequest[]; settings: LaundrySettings; places: PlaceLite[]; stays: StayLite[]; events: EventLite[]; initialError: string
+export default function LaundryOps({ me, admin, initial, settings: initialSettings, places, stays, events, failures = [], initialError }: {
+  me: string; admin: boolean; initial: LaundryRequest[]; settings: LaundrySettings; places: PlaceLite[]; stays: StayLite[]; events: EventLite[]
+  /** Laundry WhatsApp messages that WhatsApp refused, by bag */
+  failures?: FailedTell[]; initialError: string
 }) {
   const [rows, setRows] = useServerState(initial)
   const [settings, setSettings] = useServerState(initialSettings)
@@ -98,7 +100,12 @@ export default function LaundryOps({ me, admin, initial, settings: initialSettin
   const money = (n: number) => fmtMoney(n, settings.currency)
   const live = rows.filter(r => r.status !== 'cancelled')
   const k = useMemo(() => kpis(rows, stays), [rows, stays])
-  const todo = useMemo(() => alerts(rows, stays, money), [rows, stays, settings.currency]) // eslint-disable-line react-hooks/exhaustive-deps
+  const todo = useMemo(() => alerts(rows, stays, money, Date.now(), failures), [rows, stays, settings.currency, failures]) // eslint-disable-line react-hooks/exhaustive-deps
+  const failedFor = useMemo(() => {
+    const m = new Map<string, FailedTell[]>()
+    for (const f of failures) m.set(f.request_id, [...(m.get(f.request_id) ?? []), f])
+    return m
+  }, [failures])
   const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places])
   const placeOf = (r: LaundryRequest) => (r.booking_item_id ? placeById.get(r.booking_item_id) : undefined) ?? places.find(p => p.keys.includes(r.room_key))
   const current = open ? rows.find(r => r.id === open) ?? null : null
@@ -145,7 +152,7 @@ export default function LaundryOps({ me, admin, initial, settings: initialSettin
           <Kpi label="Turnaround" value={k.turnaround === null ? '–' : `${Math.round(k.turnaround)}h`} sub="ask to back, median" />
         </div>
         <Alerts list={todo} onPick={setFocus} />
-        <Board rows={rows} stays={stays} focus={focus} money={money} placeOf={placeOf} onOpen={setOpen}
+        <Board rows={rows} stays={stays} focus={focus} money={money} placeOf={placeOf} failedFor={failedFor} onOpen={setOpen}
           onQuick={(r) => r.status === 'requested' ? act(r.id, { action: 'collect' }) : setOpen(r.id)} />
       </>}
 
@@ -158,7 +165,7 @@ export default function LaundryOps({ me, admin, initial, settings: initialSettin
 
       {lens === 'log' && <Log rows={rows} events={events} onOpen={setOpen} />}
 
-      {current && <Drawer r={current} me={me} stays={stays} events={events.filter(e => e.request_id === current.id)} settings={settings} money={money}
+      {current && <Drawer r={current} me={me} failed={failedFor.get(current.id) ?? []} stays={stays} events={events.filter(e => e.request_id === current.id)} settings={settings} money={money}
         place={placeOf(current)} onAct={body => act(current.id, body)} onClose={() => setOpen(null)} />}
     </div>
   )
@@ -200,8 +207,8 @@ function Alerts({ list, onPick }: { list: ReturnType<typeof alerts>; onPick: (id
 
 /* ─── Front desk: the board ─── */
 
-function Board({ rows, stays, focus, money, placeOf, onOpen, onQuick }: {
-  rows: LaundryRequest[]; stays: StayLite[]; focus: string[] | null; money: (n: number) => string
+function Board({ rows, stays, focus, money, placeOf, failedFor, onOpen, onQuick }: {
+  rows: LaundryRequest[]; stays: StayLite[]; focus: string[] | null; money: (n: number) => string; failedFor: Map<string, FailedTell[]>
   placeOf: (r: LaundryRequest) => PlaceLite | undefined; onOpen: (id: string) => void; onQuick: (r: LaundryRequest) => void
 }) {
   const [q, setQ] = useState('')
@@ -223,7 +230,7 @@ function Board({ rows, stays, focus, money, placeOf, onOpen, onQuick }: {
         return (
           <div key={c.key} className="lo-col">
             <div className="lo-col__head"><b>{c.title}</b><span>{c.rows.length}{sum ? ` · ${money(Math.round(sum * 100) / 100)}` : ''}</span></div>
-            {c.rows.map(r => <Card key={r.id} r={r} s={stayFor(r, stays)} place={placeOf(r)} money={money} onOpen={() => onOpen(r.id)} quick={c.quick} onQuick={() => onQuick(r)} />)}
+            {c.rows.map(r => <Card key={r.id} r={r} s={stayFor(r, stays)} place={placeOf(r)} money={money} failed={failedFor.get(r.id)} onOpen={() => onOpen(r.id)} quick={c.quick} onQuick={() => onQuick(r)} />)}
             {!c.rows.length && <div className="lo-muted" style={{ padding: '6px 4px' }}>Nothing here</div>}
           </div>
         )
@@ -232,8 +239,8 @@ function Board({ rows, stays, focus, money, placeOf, onOpen, onQuick }: {
   </>
 }
 
-function Card({ r, s, place, money, onOpen, quick, onQuick }: {
-  r: LaundryRequest; s: StayLite | null; place?: PlaceLite; money: (n: number) => string; onOpen: () => void; quick?: string; onQuick: () => void
+function Card({ r, s, place, money, failed, onOpen, quick, onQuick }: {
+  r: LaundryRequest; s: StayLite | null; place?: PlaceLite; money: (n: number) => string; failed?: FailedTell[]; onOpen: () => void; quick?: string; onQuick: () => void
 }) {
   const since = r.status === 'requested' ? r.requested_at : r.status === 'out' ? (r.collected_at ?? r.requested_at) : r.status === 'owed' ? (r.weighed_at ?? r.requested_at) : (r.paid_at ?? r.updated_at)
   const late = (r.status === 'requested' && daysSince(r.requested_at) >= 1) || (r.status === 'out' && daysSince(since) > 2) || (r.status === 'owed' && daysSince(since) > 7)
@@ -251,6 +258,8 @@ function Card({ r, s, place, money, onOpen, quick, onQuick }: {
         {r.amount !== null && <b>{money(r.amount)}</b>}
         {r.status === 'owed' && <span><span className={`lo-dot${r.notified_at ? ' lo-dot--ok' : ''}`} />{r.notified_at ? 'told' : 'not told'}</span>}
         {r.status === 'billed' && <span>on stay bill</span>}
+        {failed?.some(f => f.to === 'laundry person') && (r.status === 'requested' || r.status === 'out') && <span style={{ color: 'var(--rv-bad, #b91c1c)', fontWeight: 600 }}><span className="lo-dot" />laundry person not told</span>}
+        {failed?.some(f => f.to === 'guest') && r.status === 'owed' && <span style={{ color: 'var(--rv-bad, #b91c1c)', fontWeight: 600 }}><span className="lo-dot" />WhatsApp failed</span>}
         {leaving && <span style={{ color: 'var(--rv-bad, #b91c1c)', fontWeight: 600 }}>leaves {s!.check_out}</span>}
         {r.note && <span>“{r.note}”</span>}
       </div>
@@ -456,8 +465,8 @@ function Log({ rows, events, onOpen }: { rows: LaundryRequest[]; events: EventLi
 
 /* ─── One bag: everything about it, and every step ─── */
 
-function Drawer({ r, me, stays, events, settings, money, place, onAct, onClose }: {
-  r: LaundryRequest; me: string; stays: StayLite[]; events: EventLite[]; settings: LaundrySettings; money: (n: number) => string
+function Drawer({ r, me, failed, stays, events, settings, money, place, onAct, onClose }: {
+  r: LaundryRequest; me: string; failed: FailedTell[]; stays: StayLite[]; events: EventLite[]; settings: LaundrySettings; money: (n: number) => string
   place?: PlaceLite; onAct: (body: Record<string, unknown>) => Promise<boolean>; onClose: () => void
 }) {
   const s = stayFor(r, stays)
@@ -497,6 +506,7 @@ function Drawer({ r, me, stays, events, settings, money, place, onAct, onClose }
         {r.collected_at && <><dt>Collected</dt><dd>{fmtDate(r.collected_at, 'dayTime')}</dd></>}
         {r.weighed_at && <><dt>Weighed</dt><dd>{fmtDate(r.weighed_at, 'dayTime')} · {fmtKg(r.weight_kg ?? 0)} × {money(r.price_per_kg ?? 0)} = <b>{money(r.amount ?? 0)}</b>{h !== null ? ` · ${h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)} days`} after asking` : ''}</dd></>}
         {(r.notified_at || r.notify_error) && <><dt>WhatsApp</dt><dd>{r.notified_at ? `Told ${fmtDate(r.notified_at, 'dayTime')}` : <span style={{ color: 'var(--rv-bad, #b91c1c)' }}>Not told: {r.notify_error}</span>}</dd></>}
+        {failed.length > 0 && <><dt>Not sent</dt><dd style={{ color: 'var(--rv-bad, #b91c1c)' }}>{failed.map((f, i) => <div key={i}>To the {f.to}, {fmtDate(f.at, 'dayTime')}: {f.reason}.</div>)}</dd></>}
         {r.returned_at && <><dt>In the room</dt><dd>{fmtDate(r.returned_at, 'dayTime')}</dd></>}
         {r.paid_at && <><dt>Paid</dt><dd>{fmtDate(r.paid_at, 'dayTime')}{r.paid_note ? ` · ${r.paid_note}` : ''}</dd></>}
         {r.status === 'billed' && <><dt>Stay bill</dt><dd>Counted in what {s?.name ?? 'the guest'} still has to pay for the stay</dd></>}

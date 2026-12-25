@@ -211,8 +211,61 @@ export function weekly(rows: LaundryRequest[], weeks = 8, now = Date.now()): { w
 /** What needs someone today, most urgent first: leaving and owing, out too long, owed long, waiting to be collected */
 export interface Alert { tone: 'bad' | 'attention'; text: string; ids: string[] }
 
-export function alerts(rows: LaundryRequest[], stays: StayLite[], fmt: (n: number) => string, now = Date.now()): Alert[] {
+/** A laundry WhatsApp message that WhatsApp refused, as stored in whatsapp_messages (source 'laundry', status 'failed') */
+export interface FailedMsg { client_ref: string | null; contact_phone: string; created_at: string; failed_at: string | null; template_name: string | null; error: unknown }
+/** Who wasn't told about a bag, when and why */
+export interface FailedTell { request_id: string; to: 'laundry person' | 'guest'; at: string; reason: string }
+
+/** WhatsApp's refusal in plain words ("(#132001) … template name (x) does not exist in es" → the template isn't there) */
+export function failReason(error: unknown, template: string | null): string {
+  let e: unknown = error
+  if (e && typeof e === 'object' && 'body' in e && typeof (e as { body: unknown }).body === 'string') {
+    try { e = JSON.parse((e as { body: string }).body) } catch { /* keep it */ }
+  }
+  const inner = (e && typeof e === 'object' && 'error' in e ? (e as { error: unknown }).error : e) as { code?: number; message?: string; error_data?: { details?: string } } | null
+  const code = inner?.code
+  const details = inner?.error_data?.details ?? inner?.message ?? (typeof error === 'string' ? error : '')
+  if (code === 132001) {
+    const lang = /does not exist in (\S+)/.exec(details)?.[1]
+    return `The WhatsApp template “${template ?? '?'}” isn't approved${lang ? ` in “${lang}”` : ''} at Meta`
+  }
+  if (code === 131047) return 'More than 24 hours since they last wrote, and no template could be used'
+  if (code === 131026) return 'This number can’t get WhatsApp messages'
+  return details ? String(details).slice(0, 160) : 'WhatsApp refused it'
+}
+
+/**
+ * Matches refused messages to bags. An alert to the laundry person is found by its exact reference (staffRefs: the
+ * client_ref the website gives "laundry-new-<request>-<phone>", to request id). Anything else refused to a guest's number
+ * belongs to that number's latest bag asked before it.
+ */
+export function matchFailures(rows: LaundryRequest[], msgs: FailedMsg[], staffRefs: Map<string, string>): FailedTell[] {
+  const out: FailedTell[] = []
+  const digits = (p: string | null | undefined) => (p ?? '').replace(/\D/g, '')
+  for (const m of msgs) {
+    const at = m.failed_at ?? m.created_at
+    const reason = failReason(m.error, m.template_name)
+    const staffFor = m.client_ref ? staffRefs.get(m.client_ref) : undefined
+    if (staffFor) { out.push({ request_id: staffFor, to: 'laundry person', at, reason }); continue }
+    const phone = digits(m.contact_phone)
+    const r = rows
+      .filter(x => phone && digits(x.contact_phone) === phone && x.requested_at <= m.created_at)
+      .sort((a, b) => b.requested_at.localeCompare(a.requested_at))[0]
+    if (r) out.push({ request_id: r.id, to: 'guest', at, reason })
+  }
+  return out
+}
+
+export function alerts(rows: LaundryRequest[], stays: StayLite[], fmt: (n: number) => string, now = Date.now(), failures: FailedTell[] = []): Alert[] {
   const out: Alert[] = []
+  const byId = new Map(rows.map(r => [r.id, r]))
+  const staffMissed = [...new Set(failures.filter(f => f.to === 'laundry person' && ['requested', 'out'].includes(byId.get(f.request_id)?.status ?? '')).map(f => f.request_id))]
+  if (staffMissed.length) {
+    const why = failures.find(f => f.request_id === staffMissed[0] && f.to === 'laundry person')!.reason
+    out.push({ tone: 'bad', text: `The laundry person wasn't told about ${staffMissed.length} bag${staffMissed.length === 1 ? '' : 's'} on WhatsApp (${staffMissed.map(id => byId.get(id)!.room).join(', ')}). ${why}.`, ids: staffMissed })
+  }
+  const guestMissed = [...new Set(failures.filter(f => f.to === 'guest' && byId.get(f.request_id)?.status === 'owed').map(f => f.request_id))]
+  if (guestMissed.length) out.push({ tone: 'bad', text: `${guestMissed.length} guest${guestMissed.length === 1 ? '' : 's'} didn't get our WhatsApp about their laundry. ${failures.find(f => f.request_id === guestMissed[0] && f.to === 'guest')!.reason}.`, ids: guestMissed })
   for (const b of balances(rows, stays, now)) {
     if (b.owed > 0 && b.checkOut && Date.parse(b.checkOut) - now <= 2 * DAY) {
       out.push({ tone: 'bad', text: `${b.name} (${b.place ?? 'no room'}) leaves ${b.checkOut} and owes ${fmt(b.owed)}`, ids: b.ids })

@@ -14,7 +14,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag'
 
 export interface MenuItem {
   key: string
@@ -70,6 +70,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
     { label: 'You', items: [
       // Design review (decision #83): "Dashboard", without "My"
       { key: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: 'home' },
+      // The order of events (Roux, 24 Dec 2026: "make it a primary page on the platform"): what we do now, next, and what it unlocks. Team only
+      { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
       // The community chat (module 'chat', Roux and Alban 22 Dec); the page says how to get in when someone isn't yet
       ...(moduleOn('chat') ? [{ key: 'chat', name: 'Chat', href: '/chat', icon: 'chat' as const }] : []),
       // Laundry (module 'laundry'): ask for laundry and see what you owe; admins see every room's ledger
@@ -92,7 +94,7 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'space', name: 'The space', href: '/amenities', icon: 'pin' },
     ] },
     { label: 'Working together', line: 'How we plan, agree and decide', items: [
-      // The living brain (Roux, 22 Dec 2026): the order of events, what the portal noticed and what it learned. Team only
+      // The living brain (Roux, 22 Dec 2026): what the portal noticed, what it learned and the numbers behind the order of events. Team only
       { key: 'brain', name: 'Living brain', href: '/brain', icon: 'brain', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       // Parked in the design review (Sonia, 2026-11-22): no agreements yet; /agreements still works

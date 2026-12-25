@@ -93,7 +93,7 @@ export function reach(c: Pick<Check, 'measure' | 'op' | 'target'>, values: Map<s
 }
 
 /** The work behind a step: its project in Operations */
-export interface StepWork { title: string; lead: string | null; until: string | null; done: number; total: number; next: { id: string; title: string; who: string | null }[] }
+export interface StepWork { title: string; lead: string | null; until: string | null; done: number; total: number; next: { id: string; title: string; who: string | null; href: string }[] }
 
 /** Which way a number went since a week ago, in words; null when there is nothing to compare or it's the same */
 export function change(m: Measure): { text: string; good: boolean } | null {

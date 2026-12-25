@@ -15,6 +15,7 @@ import { StayButtons, StayCard } from '@/modules/m20-stays/StayButtons'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import YourTasks, { type DashTask, type Focus } from './YourTasks'
+import NowAndNext from './NowAndNext'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadJoinPath, JOIN_REVIEWER } from '@/core/lib/join-path'
 import { JoinPathView } from '@/modules/m05-join/JoinPathView'
@@ -156,6 +157,8 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
     <div className="v4-page">
       <PageHeader title="Dashboard" subtitle={<>Welcome, {firstName}.{standing && newcomerView !== 'checklist' ? ` ${standing}` : ''}</>} />
 
+      {/* What the whole community works towards first, above everyone's own things (Roux, 24 Dec 2026) */}
+      {!onlyWayIn && isJoining && <NowAndNext focus={(focusRes.data ?? []) as Focus[]} open={isLead} />}
       <div className={onlyWayIn ? 'nc-only' : 'v4-split'}>
         <div>
           {userId && gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!review?.[0]?.counts.staysTeam || role === 'admin'} />}
