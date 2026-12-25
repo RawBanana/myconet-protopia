@@ -16,7 +16,7 @@ sentence ("ask a circle lead").
 
 | Module | Say | Address | Not |
 |---|---|---|---|
-| M00 | **Dashboard** | `/dashboard` | |
+| M00 | **Today** | `/dashboard` | |
 | M01 | **Members** | `/members` (profiles: `/u/{username}`); its card says "Who they are and what they offer" | Network, Community Network, Who's here (the list includes people who are away), Residents |
 | M04 | **Blueprint** | `/blueprint` | community plan (as a name) |
 | M05 | **Join** | `/join` | |
@@ -43,7 +43,8 @@ Where its names differ from the table above, these win, and each has its own add
 
 | Say | Address | Instead of |
 |---|---|---|
-| **Dashboard** (with the design review; "My dashboard" without it) | `/dashboard` | My dashboard |
+| **Today** (each person's own first page) | `/dashboard` | Dashboard, My dashboard, Home |
+| **Your turns** | Today: someone's meals, crews and roles on the schedule | shifts, duties |
 | **About {community}** | `/about` | Blueprint as the page's name. "The Blueprint" is the document it's built from ("Edit Blueprint") |
 | **Amenities & tools** | `/amenities` | Accommodation and Resources (one page now), Our place |
 | **The year** | `/calendar/year`: the team's plan for a year, in three layers: **Open space** (what always runs) · **Flagship programs** (ours) · **Outside organisers** (hosted by others). A program is an **Idea**, **Held** (dates kept, not public), **Confirmed** (on the public calendar) or **Dropped** | Master calendar, planner, Roadmap |
@@ -76,7 +77,7 @@ Where its names differ from the table above, these win, and each has its own add
 
 With v4, the old addresses (`/blueprint`, `/accommodation`, `/resources`, `/admin/users`) redirect permanently to
 these. Without v4 they stay as they are. Achievements leaves the menu (under your name, until badges show on
-profiles). My tasks isn't a menu item: your open tasks are counted beside My dashboard.
+profiles). My tasks isn't a menu item: your open tasks are counted beside Today.
 
 ## Work
 

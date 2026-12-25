@@ -190,7 +190,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
     pull.current = null
   }
   // Pages that are tabs in the phone tab bar (TabBarV4)
-  const tabs = new Set(tabKeys(newcomer))
+  const tabs = new Set(tabKeys(role, isLoggedIn))
   const showTip = (e: React.SyntheticEvent) => {
     if (!rail) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')
@@ -235,7 +235,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
         <button ref={closeRef} type="button" className="mv4-close" onClick={onClose} aria-label="Close the menu"><Icon name="x" size={16} /></button>
       </div>
 
-      {/* My dashboard shows its own next step (DashboardV4), so the menu doesn't repeat it there (O3) */}
+      {/* Today shows its own next step (TodayV4), so the menu doesn't repeat it there (O3) */}
       {pathname !== '/dashboard' && <NextStepCard state={state} onClose={onClose} collapsed={rail} />}
       {/* Join the portal / Stay with us / Your stay, as buttons (Sonia, 28 Nov); the Dashboard has its own */}
       {state.cta && pathname !== '/dashboard' && (rail

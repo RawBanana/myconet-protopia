@@ -20,7 +20,7 @@ export default function StaysShell({ children, isLoggedIn, pathname }: { childre
         <nav className="sx-links">
           <a href="/about" target="_blank" rel="noopener">About {COMMUNITY_NAME}</a>
           {isLoggedIn
-            ? <Link href="/dashboard" className="sx-strong">Dashboard</Link>
+            ? <Link href="/dashboard" className="sx-strong">The portal</Link>
             : <Link href={`/auth/login?redirectTo=${encodeURIComponent(pathname)}`} className="sx-strong">Sign in</Link>}
         </nav>
       </header>

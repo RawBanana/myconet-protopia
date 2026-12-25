@@ -77,7 +77,7 @@ export const loadMenuState = cache(async (supabase: Db, userId: string | null, r
 })
 
 /* ─── The design review's next step (instance/design/ux-review-2026-11-22.html › Onboarding & orientation) ───
- * One most useful action per person, the same one My dashboard shows (DashboardV4 reads this too):
+ * One most useful action per person, the same one My dashboard shows (TodayV4 reads this too):
  *   explorer         → Start joining, then the next of the three join steps (core/lib/join-path.ts)
  *   joining member   → finish the profile, then the first agreement (it makes you a member)
  *   everyone joined, with "nextStepMine" (otherwise everyoneStep below, as before) → only what's really theirs,

@@ -422,7 +422,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
               {error && <p className="jn-error" role="alert">{error}</p>}
             </main>
             <footer className="jn-foot">
-              <Link href="/dashboard" className="jn-btn">Go to Dashboard</Link>
+              <Link href="/dashboard" className="jn-btn">Open the portal</Link>
               <p className="jn-quiet">
                 <a href="/about" target="_blank" rel="noopener">Our values</a>
                 {me?.username && <><span aria-hidden="true"> · </span><button type="button" onClick={copyInvite}>{copied ? 'Invite link copied' : 'Invite someone'}</button></>}

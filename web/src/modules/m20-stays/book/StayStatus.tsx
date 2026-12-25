@@ -239,7 +239,7 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
           ) : (
             <div className="rs-go">
               <div className="rs-go__btns"><a className="sb-go" href="/dashboard"><Icon name="home" size={16} /> Go back to the portal</a></div>
-              {viewer === 'mine' && <p className="rs-go__line">You can see your stay in your Dashboard, under Your stay.</p>}
+              {viewer === 'mine' && <p className="rs-go__line">You can see your stay in the portal, on Today under Your stay.</p>}
             </div>
           ))}
         </div>

@@ -116,7 +116,7 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
       {isLoggedIn && moduleOn('chat') && <ChatLive />}
       <AssistantChat isLoggedIn={isLoggedIn} />
 
-      <TabBarV4 newcomer={menu.journey !== 2} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)}
+      <TabBarV4 role={role} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)}
         waiting={menu.counts.people + menu.counts.applications + menu.counts.bookings} />
 
       {mobileNavOpen && (
