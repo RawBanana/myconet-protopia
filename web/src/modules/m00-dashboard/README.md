@@ -14,4 +14,4 @@ The portal's first page (`/dashboard`): each person's own day. Design decision #
 
 **Their tasks**: assigned to them or with them among its people, and bigger tasks they lead when none of its subtasks is theirs.
 Never drafts, ideas or Later. **Their circles**: the ones they're in or lead, and the circle of each duty they have this week
-(`schedule_duties.circle`). With neither, they see free tasks of the step the community is on.
+(`schedule_duties.circle`). With neither, they see free tasks of the step the community is on, or of the next step when that one has none (`freeForStep`).

@@ -47,6 +47,18 @@ export function sortTeam(tasks: DayTask[], today: string, focus: Focus[] = []): 
   return [...sorted.filter(t => !t.who), ...sorted.filter(t => t.who)]
 }
 
+/** For someone without a circle or a crew: what nobody has yet in the step we're on, or in the next one when there's nothing */
+export function freeForStep(tasks: DayTask[], focus: Focus[]): { step: string | null; tasks: DayTask[] } {
+  const free = [...new Map(tasks.filter(t => !t.who).map(t => [t.id, t])).values()]
+  for (const state of ['now', 'next'] as const) {
+    for (const f of focus.filter(x => x.state === state)) {
+      const list = free.filter(t => t.initiative === f.initiative_id)
+      if (list.length) return { step: f.title, tasks: list }
+    }
+  }
+  return { step: null, tasks: [] }
+}
+
 /** "Late, was due Fri 5 Dec" · "Due today" · "Due tomorrow" · "Due Fri 5 Dec"; null without a date */
 export function dueWords(due: string | null, status: string, today: string, day: (iso: string) => string): { text: string; late: boolean } | null {
   if (!due) return null

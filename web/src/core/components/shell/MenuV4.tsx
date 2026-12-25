@@ -203,7 +203,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   )
 
   const countFor = (key: string): number | undefined => {
-    if (key === 'dashboard') return joined ? state.counts.tasks : undefined
+    if (key === 'dashboard') return (joined && state.counts.tasks) || undefined
     if (key === 'chat') return chatUnread || undefined
     if (key === 'applications') return state.counts.applications || undefined
     if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined

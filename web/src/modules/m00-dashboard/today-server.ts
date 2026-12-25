@@ -3,7 +3,7 @@ import type { Db } from '@/core/types/database'
 import { ACTIVE_PROJECT_STATUSES } from '@/core/lib/project-status'
 import { moduleOn } from '@/core/lib/modules'
 import { addDays, mondayOf } from '@/modules/schedule/store'
-import { myTurns, sortTasks, sortTeam, type DayTask, type Focus, type SlotRow, type Turn } from './today'
+import { freeForStep, myTurns, sortTasks, sortTeam, type DayTask, type Focus, type SlotRow, type Turn } from './today'
 
 const OPEN = ['backlog', 'in_progress', 'review']
 const TASK = 'id, title, status, priority, due_date, due_time, notes, project_id, circle, initiative_id, assignee_id, assignee_name, people, needs_review, projects(title, initiative_id), user_profiles(first_name, username)'
@@ -15,7 +15,7 @@ export interface MyDay {
   circles: string[]
   mine: string[]
   team: DayTask[]
-  /** The team list is the current step's instead: they aren't in a circle or on a crew yet */
+  /** The team list is the current step's instead (the next one's when that has nothing free): they aren't in a circle or on a crew yet */
   step: string | null
 }
 
@@ -60,15 +60,22 @@ export async function loadMyDay(db: Db, userId: string, today: string): Promise<
     ...((meRes.data?.lead_circles ?? []) as string[]),
   ].filter((c): c is string => !!c))]
   const circles = [...new Set([...mine, ...slots.filter(s => s.profile_id === userId).map(s => s.duty.circle).filter((c): c is string => !!c)])]
-  const now = focus.find(f => f.state === 'now')
-  let team: DayTask[] = []
-  if (circles.length || now) {
-    const q = any.from('deliverables').select(TASK).in('status', OPEN).not('needs_review', 'is', true)
-    const { data } = await (circles.length ? q.in('circle', circles) : q.eq('initiative_id', now!.initiative_id).is('assignee_id', null))
-      .order('due_date', { ascending: true, nullsFirst: false }).limit(200)
-    team = ((data ?? []) as Raw[]).filter(t => t.assignee_id !== userId && !t.people?.includes(userId)).map(toTask)
+  const open = (columns = TASK) => any.from('deliverables').select(columns).in('status', OPEN).not('needs_review', 'is', true)
+    .order('due_date', { ascending: true, nullsFirst: false }).limit(200)
+  const notMine = (rows: unknown) => ((rows ?? []) as Raw[]).filter(t => t.assignee_id !== userId && !t.people?.includes(userId)).map(toTask)
+  let team: DayTask[] = [], step: string | null = null
+  if (circles.length) team = notMine((await open().in('circle', circles)).data)
+  else if (focus.length) {
+    // A task belongs to a step by itself or through its bigger task
+    const steps = focus.map(f => f.initiative_id)
+    const [direct, inside] = await Promise.all([
+      open().in('initiative_id', steps).is('assignee_id', null),
+      open(TASK.replace('projects(', 'projects!inner(')).in('projects.initiative_id', steps).is('assignee_id', null),
+    ])
+    const free = freeForStep(notMine([...(direct.data ?? []), ...(inside.data ?? [])]), focus)
+    team = free.tasks; step = free.step
   }
-  return { tasks: sortTasks([...own, ...big], today, focus), turns, circles, mine, team: sortTeam(team, today, focus), step: circles.length ? null : now?.title ?? null, focus }
+  return { tasks: sortTasks([...own, ...big], today, focus), turns, circles, mine, team: sortTeam(team, today, focus), step, focus }
 }
 
 type Raw = {

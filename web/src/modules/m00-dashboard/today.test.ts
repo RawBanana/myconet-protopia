@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dueWords, myTurns, nextDay, sortTasks, sortTeam, type DayTask, type SlotRow } from './today.ts'
+import { dueWords, freeForStep, myTurns, nextDay, sortTasks, sortTeam, type DayTask, type Focus, type SlotRow } from './today.ts'
 
 const T = '2027-03-10'
 const task = (id: string, o: Partial<DayTask> = {}): DayTask => ({ id, title: id, status: 'backlog', priority: 'none', due: null, dueTime: null, notes: null, big: false, parentId: null, parent: null, circle: null, initiative: null, who: null, ...o })
@@ -34,4 +34,13 @@ test('your turns, with who else is on each and what a crew is for that week', ()
   const turns = myTurns([s('1', '2027-03-11', 'garden', 'me', 'Me'), s('2', '2027-03-11', 'garden', null, 'Theo'), s('3', T, 'garden', 'x', 'Noor'), s('4', T, 'lunch', 'me', 'Me')],
     'me', () => '2027-03-08', new Map([['2027-03-08|garden', 'Clear the garden']]))
   assert.deepEqual(turns.map(t => [t.name, t.day, t.with.join(), t.for]), [['lunch', T, '', null], ['garden', '2027-03-11', 'Theo', 'Clear the garden']])
+})
+
+test('without a circle: free tasks of the step we are on, or of the next one when it has none', () => {
+  const focus: Focus[] = [{ state: 'now', title: 'Now', initiative_id: 'i1' }, { state: 'next', title: 'Next', initiative_id: 'i2' }]
+  const taken = task('taken', { initiative: 'i1', who: 'Ana' }), later = task('later', { initiative: 'i2' }), other = task('other', { initiative: 'i3' })
+  assert.deepEqual(freeForStep([taken, later, later, other], focus), { step: 'Next', tasks: [later] })
+  const free = task('free', { initiative: 'i1' })
+  assert.deepEqual(freeForStep([taken, later, free], focus), { step: 'Now', tasks: [free] })
+  assert.deepEqual(freeForStep([taken, other], focus), { step: null, tasks: [] })
 })
