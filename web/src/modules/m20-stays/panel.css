@@ -94,3 +94,21 @@
 .in-note button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
 .in-done { margin-top: 8px; }
 .pp-dl .sty-form { font-size: 13px; }
+
+/* On a phone every field is a box you can see and hit with a thumb (Roux, 25 Dec 2026), not text with a hover */
+@media (max-width: 640px) {
+  .pp-x { width: 44px; height: 44px; }
+  .pp-open { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pp-dl { grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; font-size: 15px; }
+  .pp-dl dt { font-size: 13px; }
+  .pp-dl:has(.in-v, .in-select) dt { padding-top: 13px; }
+  .pp-dl:has(.in-v, .in-select) dd { padding-top: 12px; }
+  .pp-dl dd:has(.in-v, .in-select, .in-box) { padding-top: 0; }
+  .in-line { align-items: center; gap: 8px; }
+  .in-v, .in-select { width: 100%; max-width: 100%; min-height: 44px; margin-left: 0; padding: 10px 12px; border-radius: 12px; background-color: var(--ctl, #e3e8f4); font-size: 16px; line-height: 1.4; }
+  .in-select { padding-right: 32px; background-position: right 12px center; }
+  .pp-sheet .in-box { margin-left: 0; min-height: 44px; padding: 10px 12px; border-radius: 12px; }
+  .in-go { width: 44px; height: 44px; border-radius: 12px; background: var(--ctl, #e3e8f4); }
+  .pp-edit, .pp-more { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: 14px; }
+  .in-note button { min-height: 32px; padding: 0 4px; }
+}

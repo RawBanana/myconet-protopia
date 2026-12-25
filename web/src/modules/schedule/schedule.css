@@ -86,3 +86,71 @@
 .sched-hours ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .3rem .75rem; }
 .sched-hours input { width: 4rem; }
 .sched-link { background: none; border: 0; padding: 0 .3rem; color: inherit; text-decoration: underline; cursor: pointer; font-size: .85rem; }
+
+/* The week on a phone (DayView.tsx): one day at a time, a card per duty, a dropdown per seat */
+.sched-day { display: none; }
+@media (max-width: 640px) {
+  .sched-day { display: block; }
+  .sched-week { display: none; }
+  .sched-daypick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; position: sticky; top: 0; z-index: 5; margin: 8px 0 4px; padding: 6px 0; background: var(--bg, #eef1f8); }
+  .sched-daypick button { height: 54px; padding: 0; border: 0; border-radius: 14px; background: var(--surface, #fff); color: var(--ink-2, #3a3f4a); font: inherit; display: grid; align-content: center; justify-items: center; gap: 2px; }
+  .sched-daypick button span { font-size: 12px; }
+  .sched-daypick button b { font-size: 16px; font-weight: 600; line-height: 1.1; }
+  .sched-daypick .is-today { box-shadow: inset 0 0 0 2px var(--ink, #111317); }
+  .sched-daypick .is-on { background: var(--ink, #111317); color: #fff; }
+  .sched-day__sec { margin: 18px 2px 8px; font-size: 13px; font-weight: 600; color: var(--ink-3, #6b7180); }
+  .sched-duty-card { display: grid; gap: 8px; margin-bottom: 8px; padding: 12px 14px; border-radius: 16px; background: var(--surface, #fff); }
+  .sched-duty-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sched-duty-card__head > div { min-width: 0; display: grid; gap: 1px; }
+  .sched-duty-card__head b { font-size: 16px; font-weight: 600; }
+  .sched-duty-card__head span { font-size: 13px; color: var(--ink-3, #6b7180); }
+  .sched-duty-card select { width: 100%; height: 48px; padding: 0 36px 0 14px; border: 0; border-radius: 12px; background-color: var(--ctl, #e3e8f4); color: var(--ink, #111317); font: inherit; font-size: 16px; }
+  .sched-duty-card select.is-open { background-color: #fee2e2; color: #b91c1c; }
+  .sched-duty-card select:disabled { opacity: .6; }
+  .sched-more { display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; margin: -6px -8px -6px 0; border: 0; border-radius: 999px; background: none; color: var(--ink-2, #3a3f4a); font: inherit; font-size: 14px; }
+  .sched-more:disabled { opacity: .4; }
+  .sched-duty-card__names { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .sched-duty-card__names .sched-name { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; font-size: 15px; background: var(--ctl, #e3e8f4); color: inherit; text-decoration: none; }
+  .sched-duty-card__names a.sched-name { min-height: 44px; }
+  .sched-duty-card__names .sched-name.is-off { text-decoration: line-through; }
+  .sched-duty-card__names .sched-name.is-open { background: #fee2e2; color: #b91c1c; }
+  .sched-day__eat { display: grid; gap: 2px; margin: 0; font-size: 14px; }
+  .sched-day__eat b { font-size: 16px; font-weight: 600; }
+  .sched-key { display: none; }
+
+  /* The team's tables: a card per row, its name on top and a labelled line per setting */
+  .sched-stack { overflow: visible; border: 0; border-radius: 0; }
+  .sched-stack thead { display: none; }
+  .sched-stack :is(table, tbody, tr, td) { display: block; }
+  .sched-stack tr { margin-bottom: 10px; padding: 12px 14px 6px; border-radius: 16px; background: var(--surface, #fff); }
+  .sched-stack td { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 2px 0; font-size: 15px; }
+  .sched-stack tr > td:last-child { border-bottom: 0; }
+  .sched-stack td::before { content: attr(data-label); flex: 1; color: var(--ink-3, #6b7180); }
+  .sched-stack td:first-child { min-height: 36px; justify-content: flex-start; font-size: 16px; font-weight: 600; }
+  .sched-stack td:first-child::before { content: none; }
+  .sched-stack td :is(select, input:not([type=checkbox])) { width: 56%; max-width: none; height: 44px; border-radius: 10px; }
+  .sched-stack .sched-avoid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding: 10px 0; white-space: normal; }
+  .sched-stack .sched-avoid::before { grid-column: 1 / -1; }
+  .sched-stack .sched-avoid label { min-height: 44px; gap: 8px; margin: 0; font-size: 15px; }
+
+  .sched input[type=checkbox] { width: 24px; height: 24px; min-height: 0; flex-shrink: 0; }
+  .sched-stack td > input[type=checkbox] { width: 28px; height: 28px; }
+  .sched-form { max-width: none; }
+  .sched-form label { font-size: 14px; gap: 5px; }
+  .sched-form .sched-check { min-height: 44px; }
+  .sched-form :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; height: 48px; border-radius: 12px; }
+  .sched-regular { gap: 8px; font-size: 15px; }
+  .sched-regular > input[type=date] { flex: 1 1 130px; width: auto; }
+  .sched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+  .sched-days button { box-sizing: border-box; display: grid; place-items: center; min-height: 44px; padding: 0; font-size: 13px; }
+  .sched-dutyhead { min-height: 44px; align-content: center; }
+  .sched-hours > summary { min-height: 44px; display: flex; align-items: center; }
+  .sched-hours ul { grid-template-columns: 1fr; }
+  .sched-hours li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .sched-hours li > span:first-child { font-weight: 600; }
+  .sched-hours li > .sched-muted { flex: 1; font-size: 13px; }
+  .sched-link { min-height: 44px; }
+  .sched-crew-for select { display: block; width: 100%; height: 48px; margin: 4px 0; padding: 0 36px 0 12px; }
+  .sched-crews li > div { width: 100%; min-width: 0; }
+  .sched-crew-size .v4-chip { min-width: 48px; justify-content: center; }
+}

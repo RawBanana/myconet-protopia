@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ActiveInView } from '@/core/components/v4/ActiveInView'
 import './people.css'
 
 export type PeopleTab = 'team' | 'community' | 'requests' | 'roles'
@@ -21,6 +22,7 @@ export function PeopleTabs({ on, cook = false }: { on: PeopleTab; cook?: boolean
       {TABS.filter(t => !cook || !t.team).map(t => (
         <Link key={t.key} href={t.href} className={t.key === on ? 'on' : undefined} aria-current={t.key === on ? 'page' : undefined}>{t.label}</Link>
       ))}
+      <ActiveInView key={on} />
     </nav>
   )
 }

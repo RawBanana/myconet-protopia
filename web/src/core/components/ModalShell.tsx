@@ -1,5 +1,7 @@
 'use client'
 
+import { Icon } from './v4'
+
 /** Centered dialog with a title bar and close button; click outside to dismiss. */
 export function ModalShell({ title, onClose, children, maxWidth = 520 }: {
   title: React.ReactNode; onClose: () => void; children: React.ReactNode; maxWidth?: number
@@ -24,14 +26,15 @@ export function ModalShell({ title, onClose, children, maxWidth = 520 }: {
           boxShadow: '0 24px 64px rgba(0,0,0,0.22)', animation: 'calFadeIn 160ms ease',
         }}
       >
-        <div className="modal-shell__head" style={{ padding: '16px 20px', borderBottom: '1px solid var(--rule)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+        <div className="modal-shell__head" style={{ padding: '16px 20px', borderBottom: '1px solid var(--rule)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{title}</div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
-            style={{ background: 'none', border: 'none', color: 'var(--ink-4)', cursor: 'pointer', fontSize: 22, lineHeight: 1, padding: 0 }}
+            className="modal-shell__x"
           >
-            ×
+            <Icon name="x" size={16} />
           </button>
         </div>
         <div style={{ padding: 20 }}>{children}</div>

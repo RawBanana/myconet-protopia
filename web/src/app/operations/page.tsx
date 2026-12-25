@@ -36,7 +36,9 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     supabase
       .from('deliverables')
       .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
-      .order('due_date', { ascending: true }),
+      .order('due_date', { ascending: true })
+      // The same order after every change, so a card edited in place doesn't jump
+      .order('created_at', { ascending: true }).order('id'),
     supabase
       .from('project_updates')
       .select('id, project_id, user_id, content, created_at, user_profiles(first_name)')

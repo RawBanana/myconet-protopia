@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -26,6 +26,7 @@ import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/component
 import { rememberSectionUrl } from '@/core/lib/section-return'
 import './ops-v4.css'
 import { FilterChips, OpsField, OpsMenu, OpsMenuItem } from './OpsMenu'
+import { CardControls, type CardChange } from './CardControls'
 import { type Person, V4ProjectCard, V4TaskCard } from './BoardCards'
 
 // The main board's columns: the Kanban ones, then Paused (v4.33.6), so paused and merged projects can be seen and
@@ -288,6 +289,45 @@ export default function OpsClient({
       router.refresh()
     }
   }
+
+  // A card's own pickers on a touch screen (CardControls): its person, date or priority; its status goes through the moves above
+  const notSaved = (message: string | undefined) => setNotice({ title: 'That didn’t save', message: message ?? 'The database didn’t allow this change for your account. Ask a lead of this circle or an admin.', circle: null })
+  async function editTaskCard(t: Deliverable, c: CardChange) {
+    if (c.status) return moveTask(t.id, c.status)
+    const who = c.person ? people.find(x => x.id === c.person) : undefined
+    const changes = c.priority ? { priority: c.priority } : 'person' in c
+      ? { assignee_id: c.person ?? null, assignee_name: null, ...(t.people?.includes(c.person ?? '') ? { people: t.people.filter(x => x !== c.person) } : {}) }
+      : { due_date: c.due ?? null, ...(c.due ? {} : { due_time: null }) }
+    const shown = 'person' in c ? { ...changes, assignee_username: null, user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } : changes
+    // Changing a draft confirms it (the database does it too: edit_confirms_draft)
+    setBoardTasks(prev => prev.map(x => (x.id === t.id ? { ...x, ...shown, needs_review: false } : x)))
+    const { data, error } = await createClient().from('deliverables').update({ ...changes, needs_review: false }).eq('id', t.id).select('id')
+    if (error || !data?.length) { setBoardTasks(prev => prev.map(x => (x.id === t.id ? t : x))); notSaved(error?.message) }
+    else router.refresh()
+  }
+  async function editProjectCard(p: Project, c: CardChange) {
+    if (c.status) return moveProject(p.id, c.status)
+    const changes = 'person' in c
+      ? { lead_user_id: c.person ?? null, ...(p.people?.includes(c.person ?? '') ? { people: p.people.filter(x => x !== c.person) } : {}) }
+      : { deadline: c.due ?? null }
+    setBoardProjects(prev => prev.map(x => (x.id === p.id ? { ...x, ...changes } : x)))
+    const { data, error } = await createClient().from('projects').update(changes).eq('id', p.id).select('id')
+    if (error || !data?.length) { setBoardProjects(prev => prev.map(x => (x.id === p.id ? p : x))); notSaved(error?.message) }
+    else router.refresh()
+  }
+
+  // On a phone the board shows one column at a time: it opens on the first one with work in it, not on Later
+  const board = useRef<HTMLDivElement>(null)
+  const showColumn = (key: string, smooth = true) => {
+    const col = board.current?.querySelector<HTMLElement>(`[data-col="${key}"]`)
+    if (col && board.current) board.current.scrollTo({ left: col.offsetLeft - board.current.offsetLeft - 16, behavior: smooth ? 'smooth' : 'instant' })
+  }
+  const [column, setColumn] = useState('')
+  const firstBusy = ['backlog', 'in_progress', 'review'].find(k => boardProjects.some(p => p.status === k) || boardTasks.some(t => t.status === k && !t.project_id)) ?? 'backlog'
+  const opensOn = useRef(firstBusy)
+  useEffect(() => {
+    if (activeTab === 'board' && window.matchMedia('(max-width: 760px)').matches) showColumn(opensOn.current, false)
+  }, [activeTab])
 
   async function moveMany(newStatus: string) {
     if (!newStatus || !picked.size) return
@@ -637,7 +677,20 @@ export default function OpsClient({
             <button type="button" className="v4-btn v4-btn--quiet v4-btn--sm" onClick={stopSelecting}>Cancel</button>
           </div>
         )}
-        <div className={`ops4-board${focus ? ' ops4-board--focus' : ''}`}>
+        {/* A phone's way between the columns: every column by name, the one on screen filled */}
+        <div className="ops7-cols" role="group" aria-label="Columns">
+          {columns.map(c => (
+            <button key={c.key} type="button" className={(column || firstBusy) === c.key ? 'on' : undefined} aria-pressed={(column || firstBusy) === c.key} onClick={() => showColumn(c.key)}>
+              {c.label}<span>{(grouped[c.key]?.length ?? 0) + (groupedTasks[c.key]?.length ?? 0)}</span>
+            </button>
+          ))}
+        </div>
+        <div ref={board} className={`ops4-board${focus ? ' ops4-board--focus' : ''}`}
+          onScroll={e => {
+            const b = e.currentTarget
+            const at = [...b.querySelectorAll<HTMLElement>('[data-col]')].reduce((best, el) => (Math.abs(el.offsetLeft - b.offsetLeft - 16 - b.scrollLeft) < Math.abs(best.offsetLeft - b.offsetLeft - 16 - b.scrollLeft) ? el : best))
+            if (at.dataset.col && at.dataset.col !== column) setColumn(at.dataset.col)
+          }}>
           {columns.map(col => {
             const cards = grouped[col.key] ?? []
             const taskCards = groupedTasks[col.key] ?? []
@@ -645,6 +698,7 @@ export default function OpsClient({
             return (
               <div
                 key={col.key}
+                data-col={col.key}
                 onDragOver={(e) => {
                   if (!draggingId) return
                   if (col.key === 'paused' && draggingId.startsWith('task:')) return
@@ -687,11 +741,11 @@ export default function OpsClient({
                     const leadName = leadProf?.first_name ?? leadProf?.username ?? null
                     // The lead first, then whoever has a subtask on it
                     const seen = new Set<string>()
-                    const people: Person[] = []
+                    const onIt: Person[] = []
                     const add = (id: string | null | undefined, name: string | null | undefined) => {
                       const k = id ?? name ?? ''
                       if (!name || seen.has(k)) return
-                      seen.add(k); people.push({ id, name })
+                      seen.add(k); onIt.push({ id, name })
                     }
                     if (leadName) add(leadId, leadName)
                     const nameOf = (id: string) => userProfiles[id]?.first_name ?? userProfiles[id]?.username ?? null
@@ -704,7 +758,7 @@ export default function OpsClient({
                       <V4ProjectCard
                         key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}
                         canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
-                        people={people} watchers={subs}
+                        people={onIt} watchers={subs}
                         teamName={teams.find(t => t.id === p.team_id)?.name ?? null}
                         initiativeTitle={initiativeTitle(p.initiative_id)}
                         onOpen={() => setOpenProject(p)}
@@ -712,6 +766,10 @@ export default function OpsClient({
                         onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
                         onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
                         isDragging={draggingId === p.id}
+                        controls={canMoveProject(p, userId, userRole, leadCircles, circles) && !selecting && (
+                          <CardControls title={p.title} status={p.status} statuses={BOARD_COLUMNS} person={p.lead_user_id ?? null} people={people} due={p.deadline ?? null}
+                            late={isTaskOverdue(p.deadline ?? null, null, p.status)} onChange={c => editProjectCard(p, c)} />
+                        )}
                       />
                     ))
                   }).concat(taskCards.map(t => {
@@ -729,6 +787,10 @@ export default function OpsClient({
                         onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
                         onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
                         isDragging={draggingId === `task:${t.id}`}
+                        controls={canEditTask(t) && !selecting && (
+                          <CardControls title={t.title} status={t.status} statuses={BOARD_COLUMNS.filter(c => c.key !== 'paused')} person={t.assignee_id} personName={t.user_profiles?.first_name ?? t.assignee_username ?? t.assignee_name} people={people} due={t.due_date} priority={t.priority ?? 'none'}
+                            late={isTaskOverdue(t.due_date, t.due_time, t.status)} onChange={c => editTaskCard(t, c)} />
+                        )}
                         onApproved={() => { setBoardTasks(prev => prev.map(x => (x.id === t.id ? { ...x, needs_review: false } : x))); router.refresh() }}
                         onDeclined={() => { setBoardTasks(prev => prev.filter(x => x.id !== t.id)); router.refresh() }}
                       />
@@ -740,7 +802,7 @@ export default function OpsClient({
           })}
         </div>
         <p className="ops4-hint">
-            {userId ? 'Drag a card to move it, or choose Select cards in Display to move several (and on a touch screen). Only a task’s lead or its circle’s lead can move it. A task of its own can’t be paused.' : 'Open a card to see more.'}
+            {userId ? 'Drag a card to move it (on a touch screen, change its status on the card), or choose Select cards in Display to move several. Only a task’s lead or its circle’s lead can move it. A task of its own can’t be paused.' : 'Open a card to see more.'}
           </p>
         </>
       )}
@@ -754,7 +816,7 @@ export default function OpsClient({
           deliverables={boardTasks} projects={boardProjects} draftsOnly={draftsOnly} onDraftsOnly={setDraftsOnly}
           canDecide={canEditTask}
           onOpen={setOpenTask}
-          projectOptions={projectOptions} teams={teams}
+          projectOptions={projectOptions} teams={teams} people={people}
         />
       )}
       {activeTab === 'updates' && (

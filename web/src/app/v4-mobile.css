@@ -93,3 +93,24 @@
   html[data-design="v4"] .v4-ph__actions { width: 100%; }
   html[data-design="v4"] .v4-sec { flex-wrap: wrap; }
 }
+
+/* ─── Everything you tap fits a thumb (Roux, 25 Dec 2026: "it's a mobile first application") ───────────────────
+   44px both ways: globals.css sets the height, these the width and the parts it misses. */
+@media (max-width: 640px) {
+  html[data-design="v4"] .modal-shell__x { width: 44px; height: 44px; margin: -8px -10px -8px 0; background: var(--ctl, #e3e8f4); color: var(--ink, #111317); }
+  html[data-design="v4"] .bell-btn { width: 44px; height: 44px; }
+  /* "No", "Edit", "Open": underlined words, with room around them */
+  html[data-design="v4"] .v4-btn--quiet { min-width: 44px; justify-content: center; justify-self: start; }
+  html[data-design="v4"] :is(.v4-seg, .v4-seg--links) { scrollbar-width: none; }
+  html[data-design="v4"] .v4-seg--links a { flex-shrink: 0; }
+  html[data-design="v4"] button.v4-tag { min-width: 44px; padding: 0 14px; font-size: 14px; }
+  html[data-design="v4"] summary { min-height: 44px; align-content: center; }
+  /* A long choice never pushes its dropdown past the card */
+  html[data-design="v4"] :is(.v4-main, .modal-shell__dialog) select { max-width: 100%; }
+  html[data-design="v4"] .v4-main label:has(> select) { min-width: 0; max-width: 100%; }
+  html[data-design="v4"] :is(input[type="checkbox"], input[type="radio"]):not(.no-min-height, .sr-only) { width: 22px; height: 22px; min-height: 22px; flex-shrink: 0; }
+  html[data-design="v4"] label:has(> :is(input[type="checkbox"], input[type="radio"]):first-child) { min-height: 44px; align-content: center; }
+  html[data-design="v4"] label:has(> :is(input[type="checkbox"], input[type="radio"]):first-child):where([class*=check], [class*=tick], .brn-check, :not([class])) { align-items: center; }
+  /* The assistant's round button never sits over something open on top of the page */
+  html[data-design="v4"] body:has(.lo-drawer, .pp, .modal-shell__dialog, .pm-dialog) .assistant-dot { display: none !important; }
+}

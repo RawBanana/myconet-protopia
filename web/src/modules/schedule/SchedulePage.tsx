@@ -10,6 +10,7 @@ import {
   addDays, crewHours, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
   type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew,
 } from './store'
+import { DayView } from './DayView'
 import './schedule.css'
 
 /**
@@ -111,7 +112,10 @@ export default function SchedulePage(props: {
       {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
 
       {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows below: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
-        <div className="sched-scroll">
+        <>
+        <DayView team={team} days={days} today={today} duties={active} regulars={regulars} slots={slots} sizes={sizes} onSite={onSite} daysOff={daysOff} heads={props.heads}
+          busy={!!busy} onSave={async (day, dutyId, names) => !!(await act('cell', { action: 'cell', day, duty_id: dutyId, names }))} />
+        <div className="sched-scroll sched-week">
           <table className="sched-grid">
             <thead>
               <tr>
@@ -202,6 +206,7 @@ export default function SchedulePage(props: {
             </tbody>
           </table>
         </div>
+        </>
       )}
       <p className="v4-hint sched-key">
         <span className="sched-name is-regular">Regular</span> standing role · <span className="sched-name is-auto">Rota</span> filled from who’s here ·{' '}
@@ -423,21 +428,21 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
     <>
       <SectionHead title="Stay types and the rota" />
       <p className="v4-hint">What each kind of stay does on the rota. The <b>light rota</b> is used only after everyone else. Always: nobody does two meals in a day, or the same duty two days running; a seat nobody can take stays open. Regulars aren’t touched by these rules.</p>
-      <div className="sched-scroll">
+      <div className="sched-scroll sched-stack">
         <table className="sched-table">
           <thead><tr><th>Type</th><th>On the rota</th><th>Light rota</th><th>Most slots a week</th><th>Hours a week</th><th>Meals</th><th>Crew</th></tr></thead>
           <tbody>
             {rules.map(r => (
               <tr key={r.stay_type}>
                 <td>{STAY_TYPE_LABEL[r.stay_type]}</td>
-                <td><input type="checkbox" checked={r.in_rota} onChange={e => saveRule({ ...r, in_rota: e.target.checked })} /></td>
-                <td><input type="checkbox" checked={r.light} title="Used only after everyone else" onChange={e => saveRule({ ...r, light: e.target.checked })} /></td>
-                <td><input type="number" min={0} max={50} placeholder="no limit" defaultValue={r.max_per_week ?? ''}
+                <td data-label="On the rota"><input type="checkbox" checked={r.in_rota} onChange={e => saveRule({ ...r, in_rota: e.target.checked })} /></td>
+                <td data-label="Light rota"><input type="checkbox" checked={r.light} title="Used only after everyone else" onChange={e => saveRule({ ...r, light: e.target.checked })} /></td>
+                <td data-label="Most slots a week"><input type="number" min={0} max={50} placeholder="no limit" defaultValue={r.max_per_week ?? ''}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== r.max_per_week) saveRule({ ...r, max_per_week: v }) }} /></td>
-                <td><input type="number" min={0} max={60} step={0.5} placeholder="0" defaultValue={r.hours_per_week ?? ''} title="For the week plan; a stay's own hours a week win"
+                <td data-label="Hours a week"><input type="number" min={0} max={60} step={0.5} placeholder="0" defaultValue={r.hours_per_week ?? ''} title="For the week plan; a stay's own hours a week win"
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (r.hours_per_week ?? null)) saveRule({ ...r, hours_per_week: v }) }} /></td>
                 {(['meal', 'crew'] as const).map(sec => (
-                  <td key={sec}><input type="checkbox" checked={r.sections.includes(sec)}
+                  <td data-label={sec === 'meal' ? 'Meals' : 'Crew'} key={sec}><input type="checkbox" checked={r.sections.includes(sec)}
                     onChange={e => saveRule({ ...r, sections: e.target.checked ? [...r.sections, sec] : r.sections.filter(x => x !== sec) })} /></td>
                 ))}
               </tr>
@@ -447,14 +452,14 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
       </div>
 
       <p className="v4-hint">Everyone on site, their stay type and their own exceptions. A type set here wins over the stay’s.</p>
-      <div className="sched-scroll">
+      <div className="sched-scroll sched-stack">
         <table className="sched-table">
           <thead><tr><th>Person</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Light rota</th><th>Most a week</th><th>Meals</th><th>Crew</th><th>Only if nobody else</th><th>Name on the board</th></tr></thead>
           <tbody>
             {people.map(p => (
               <tr key={p.profile_id}>
                 <td><b>{p.name}</b>{p.until && <small> {p.ongoing ? 'latest' : 'until'} {fmtDate(p.until, 'day')}</small>}</td>
-                <td>{p.has_stay
+                <td data-label="Ongoing">{p.has_stay
                   ? <input type="checkbox" checked={p.ongoing} title="No fixed end: the stay’s check-out is the latest they’d leave"
                       onChange={async e => {
                         const on = e.target.checked
@@ -463,37 +468,37 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
                         setPeople(ps => ps.map(x => x.profile_id === p.profile_id ? { ...x, ongoing: on } : x))
                       }} />
                   : <small>{p.until ? '' : 'no end set'}</small>}</td>
-                <td>
+                <td data-label="Stay type">
                   <select value={p.type_set === 'person' ? p.stay_type : ''} onChange={e => savePerson(p, { stay_type: (e.target.value || null) as StayType | null })}>
                     <option value="">{p.type_set === 'person' ? 'From the stay' : `${STAY_TYPE_LABEL[p.stay_type]} (${TYPE_FROM[p.type_set]})`}</option>
                     {STAY_TYPES.map(t => <option key={t} value={t}>{STAY_TYPE_LABEL[t]}</option>)}
                   </select>
                 </td>
-                <td>
+                <td data-label="On the rota">
                   <select value={p.own_in_rota === null ? '' : p.own_in_rota ? 'yes' : 'no'}
                     onChange={e => savePerson(p, { in_rota: e.target.value === '' ? null : e.target.value === 'yes' })}>
                     <option value="">As the type ({p.in_rota ? 'yes' : 'no'})</option><option value="yes">Yes</option><option value="no">No</option>
                   </select>
                 </td>
-                <td>
+                <td data-label="Light rota">
                   <select value={p.own_light === null ? '' : p.own_light ? 'yes' : 'no'}
                     onChange={e => savePerson(p, { light: e.target.value === '' ? null : e.target.value === 'yes' })}>
                     <option value="">As the type ({p.light ? 'yes' : 'no'})</option><option value="yes">Yes</option><option value="no">No</option>
                   </select>
                 </td>
-                <td><input type="number" min={0} max={50} placeholder={p.max_per_week === null ? 'as the type' : String(p.max_per_week)} defaultValue={p.own_max ?? ''}
+                <td data-label="Most a week"><input type="number" min={0} max={50} placeholder={p.max_per_week === null ? 'as the type' : String(p.max_per_week)} defaultValue={p.own_max ?? ''}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== p.own_max) savePerson(p, { max_per_week: v }) }} /></td>
                 {(['meal', 'crew'] as const).map(sec => (
-                  <td key={sec}><input type="checkbox" checked={p.sections.includes(sec)} title={p.own_sections ? 'Set for this person' : 'As the type'}
+                  <td data-label={sec === 'meal' ? 'Meals' : 'Crew'} key={sec}><input type="checkbox" checked={p.sections.includes(sec)} title={p.own_sections ? 'Set for this person' : 'As the type'}
                     onChange={e => savePerson(p, { sections: e.target.checked ? [...new Set([...p.sections, sec])] : p.sections.filter(x => x !== sec) })} /></td>
                 ))}
-                <td className="sched-avoid">
+                <td data-label="Only if nobody else" className="sched-avoid">
                   {rotaDuties.map(n => (
                     <label key={n}><input type="checkbox" checked={p.avoid_duties.includes(n)}
                       onChange={e => savePerson(p, { avoid_duties: e.target.checked ? [...p.avoid_duties, n] : p.avoid_duties.filter(x => x !== n) })} /> {n}</label>
                   ))}
                 </td>
-                <td><input defaultValue={p.board_name ?? ''} placeholder={p.name} maxLength={30}
+                <td data-label="Name on the board"><input defaultValue={p.board_name ?? ''} placeholder={p.name} maxLength={30}
                   onBlur={e => { const v = e.target.value.trim() || null; if (v !== p.board_name) savePerson(p, { board_name: v }) }} /></td>
               </tr>
             ))}

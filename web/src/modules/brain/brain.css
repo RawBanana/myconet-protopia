@@ -72,7 +72,7 @@
 .brn-note__top { display: flex; justify-content: space-between; align-items: center; }
 .brn-note small { font-size: 12.5px; color: var(--ink-3, #6b7180); }
 
-.brn-lines { display: grid; gap: 10px; justify-items: start; font-size: 13px; }
+.brn-lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; font-size: 13px; }
 .brn-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; padding-bottom: 10px; border-bottom: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
 .brn-edit .brn-edit__how { flex: 1 1 200px; width: auto; }
 .brn-edit .brn-edit__op { flex: 0 0 104px; width: 104px; }
@@ -184,3 +184,12 @@ a.brn-now:hover i { text-decoration: underline; }
 .brs-decided { padding: 6px 16px; font-size: 14.5px; }
 .brs-decided .brn-line:first-child { border-top: 0; }
 .brn-more .brs-decided { font-size: 13.5px; margin-top: 8px; }
+
+/* Phones (Roux, 25 Dec 2026): forms stay inside the screen, and everything tapped is thumb size */
+@media (max-width: 640px) {
+  .yr-form.brn-form { grid-template-columns: minmax(0, 1fr); }
+  .brn-form > *, .brn-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+  .brn-step__tools > button:not(.v4-btn) { width: 44px; height: 44px; }
+  .brn-link { display: inline-flex; align-items: center; min-height: 44px; }
+  :is(.brn-more, .brn-step__card details, .brs-room, .brs-list) summary { min-height: 44px; align-content: center; }
+}

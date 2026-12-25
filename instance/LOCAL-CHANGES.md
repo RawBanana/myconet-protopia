@@ -18,6 +18,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 ## 2026-12-25 — Today: each person's own first page (Claude, for Roux)
 - What: turns, tasks and circles' tasks first; phone tabs by role; take a free task.
 - Files: `web/src/modules/m00-dashboard/`, `web/src/core/lib/nav.ts`, `web/src/core/components/shell/`, `instance/migrations/20270308900000_protopia_today.sql`.
+## 2026-12-25 — Everything editable in place on a phone (Claude, for Roux)
+- What: Schedule one day at a time, pickers on Operations cards, Edit on People cards, thumb-size controls on every page. No migration.
+- Files: see `instance/log/2026-12-25-edit-on-a-phone.md`.
 
 ## 2026-12-23 — Shopping: the list, delivery days and costs (Claude, for Roux)
 - What: module `shopping` (`/shopping`), deliveries on the Calendar, "bought / need / not there" on WhatsApp for whoever shops.
