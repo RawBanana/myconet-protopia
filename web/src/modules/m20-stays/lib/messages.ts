@@ -94,6 +94,7 @@ function guestCard(f: StayFacts, s: S | undefined, o: { extra?: CardRow[]; price
       { label: 'Nights', value: f.nights ? String(f.nights) : '' },
       { label: "Who's coming", value: who(f) },
       ...(f.place ? [] : [{ label: 'You wished for', value: f.wish ?? '' }]),
+      ...(f.camping && !f.closedAs ? [{ label: 'Bring', value: 'Your own tent, a mat and a sleeping bag' }] : []),
       ...(o.extra ?? []),
       ...(price ? [{ label: f.totalIsQuote ? 'Total' : 'Estimate', value: `${f.totalIsQuote ? '' : 'about '}${whole(f.total, f.currency)}` }] : []),
       { label: 'Reference', value: f.ref ?? '' },
@@ -127,6 +128,7 @@ function teamCard(f: StayFacts, s?: S, o: { place?: string | null; full?: boolea
       { label: 'Where', value: where ?? (f.wish ? `Nothing available. They wished for: ${f.wish}` : 'Nothing they wanted was available') },
       ...(o.full ? [
         { label: 'Work-trade', value: f.hours ? `${f.hours} hours a week` : '' },
+        { label: "Where they'd camp", value: f.camping ? f.campSpot ?? 'Not said' : '' },
         { label: 'Skills', value: f.skills.join(', ') },
         { label: 'Found us', value: f.source === 'Not known' ? '' : f.source },
       ] : []),

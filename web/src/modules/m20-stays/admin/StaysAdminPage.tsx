@@ -1,3 +1,4 @@
+import { ActiveInView } from '@/core/components/v4/ActiveInView'
 import Link from 'next/link'
 import { Button, EmptyState, Icon, PageHeader } from '@/core/components/v4'
 import { BOOKED, FOLDED, PIPELINE, STAGE_LABEL, OPEN } from '../lib/stages'
@@ -59,6 +60,7 @@ function Tabs<K extends string>({ tabs, on, counts = {} }: { tabs: { key: K; lab
           {t.label}{(counts[t.key] ?? 0) > 0 && <span className="sty-tabn">{counts[t.key]}</span>}
         </Link>
       ))}
+      <ActiveInView key={on} />
     </nav>
   )
 }

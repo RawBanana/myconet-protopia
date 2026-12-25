@@ -172,6 +172,14 @@ export function nicestFirst(a: KindInfo, b: KindInfo): number {
   return rankOf(a) - rankOf(b) || camp || perNight(b.prices) - perNight(a.prices) || b.family - a.family || a.name.localeCompare(b.name, undefined, { numeric: true })
 }
 
+/** The cards as a link asks for them: the place of its ?room= first, then the others like it, then the rest in their order */
+export function linkedFirst(kinds: KindInfo[], roomId: string | null): KindInfo[] {
+  const linked = roomId ? kinds.find(k => k.rooms.some(r => r.id === roomId)) : undefined
+  if (!linked) return kinds
+  const near = (k: KindInfo) => (k === linked ? 0 : rankOf(k) === rankOf(linked) ? 1 : 2)
+  return [...kinds].sort((a, b) => near(a) - near(b))
+}
+
 /** How many of a card's places have a tag ("ensuite" counts as a private bathroom) */
 export function shareOf(k: Pick<RoomKind, 'rooms'>, tag: 'desk' | 'private-bathroom'): 'all' | 'some' | 'none' {
   const has = (r: BookRoom) => r.tags.includes(tag) || (tag === 'private-bathroom' && r.tags.includes('ensuite'))

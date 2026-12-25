@@ -3,6 +3,8 @@ import { loadBranding } from '@/core/lib/branding-server'
 import { profileDetailsOf } from '@/core/lib/public-profile'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import JoinNow from './JoinNow'
+import { VisitCount } from '@/modules/m20-stays/book/VisitCount'
+import { STAY_SETTINGS } from '@/modules/m20-stays/lib/config'
 import { loadTierCounts } from '@/core/lib/tiers'
 import { MEMBER_TIERS } from '@/core/lib/instance'
 import { SCREENS, type JoinNowProfile, type Screen } from './join-now-screens'
@@ -42,9 +44,12 @@ export default async function JoinNowPage({ searchParams }: { searchParams?: Pro
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    return <JoinNow userId={null} role="explorer" profile={null} email={null}
-      inviter={(inviter as { username: string; first_name: string | null } | null) ?? null}
-      banner={branding.banner_url ?? null} initialScreen={asked === 'signup' ? 'signup' : 'welcome'} counts={counts} />
+    return <>
+      <VisitCount id={STAY_SETTINGS?.googleAnalyticsId ?? ''} />
+      <JoinNow userId={null} role="explorer" profile={null} email={null}
+        inviter={(inviter as { username: string; first_name: string | null } | null) ?? null}
+        banner={branding.banner_url ?? null} initialScreen={asked === 'signup' ? 'signup' : 'welcome'} counts={counts} />
+    </>
   }
 
   const [{ data: row }, details, { data: choice }] = await Promise.all([

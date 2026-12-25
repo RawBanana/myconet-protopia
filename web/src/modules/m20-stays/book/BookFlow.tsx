@@ -17,7 +17,8 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
-import { cardOf, chosenLabel, freeFor, fullNights, groupKinds, kindInfos, oneIn, type KindInfo } from './kinds'
+import { countRequest } from './VisitCount'
+import { cardOf, chosenLabel, freeFor, fullNights, groupKinds, kindInfos, linkedFirst, oneIn, type KindInfo } from './kinds'
 import { INCL_VAT, NotFree, PLUS_VAT, PlaceCards, PlacePop } from './places'
 import { PhoneField, showPhone } from './PhoneField'
 import { SummaryCard, type SummaryRow } from './SummaryCard'
@@ -187,7 +188,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   const room = data.rooms.find(r => r.id === v.itemId) ?? null
   const adults = 1 + v.others.filter(p => !p.isChild).length
   // One card per kind; the chosen kind (or the kind of a ?room= link) decides what the calendar shows
-  const kinds = useMemo(() => kindInfos(data.rooms), [data.rooms])
+  const kinds = useMemo(() => linkedFirst(kindInfos(data.rooms), data.prefill.room), [data.rooms, data.prefill.room])
   // The card chosen; answers kept from before a card was split ("Glass house") fall back to the place's own card
   const chosen = (kinds.some(k => k.name === v.kind) ? v.kind : '') || (room ? cardOf(kinds, room.id)?.name ?? '' : '')
   const chosenKind = kinds.find(k => k.name === chosen) ?? null
@@ -303,6 +304,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
       return
     }
     if (mode === 'edit') { onDone?.(); router.refresh(); return }
+    if (!signedIn) countRequest(applying ? 'apprentice' : 'stay')
     try { sessionStorage.removeItem(saveKey.current) } catch { /* nothing kept */ }
     saveKey.current = ''
     setPassword('')
@@ -486,6 +488,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                 <div className="sb-row">{(Object.keys(CAMP_SPOTS) as CampSpot[]).map(k => (
                   <button key={k} type="button" className={`sb-chip${v.campSpot === k ? ' on' : ''}`} aria-pressed={v.campSpot === k} onClick={() => set('campSpot', v.campSpot === k ? undefined : k)}>{CAMP_SPOTS[k]}</button>
                 ))}</div>
+                <p className="sb-note sb-note--icon"><Icon name="tree" size={14} /> <span>Bring your own tent, a mat and a sleeping bag.</span></p>
               </>}
             </div>
           )}

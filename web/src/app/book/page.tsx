@@ -4,6 +4,7 @@ import { BookFlow } from '@/modules/m20-stays/book/BookFlow'
 import { loadBook } from '@/modules/m20-stays/book/book-server'
 import { STAY_SETTINGS, STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { publicBookingOpen } from '@/modules/m20-stays/lib/guard'
+import { VisitCount } from '@/modules/m20-stays/book/VisitCount'
 import { BookingClosed } from '@/modules/m20-stays/book/BookingClosed'
 
 export const metadata = { title: 'Stay with us' }
@@ -21,5 +22,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   if (!user && !publicBookingOpen()) return <BookingClosed />
   const data = await loadBook(supabase, user?.id ?? null, user?.email ?? null, q)
   // ?apprentice=1 (the website's apply button, Sonia 6 Dec): the apprentice program's screen first, the booking a tap away
-  return <BookFlow data={data} siteKey={user ? '' : STAY_SETTINGS?.turnstileSiteKey ?? ''} apprentice={q.apprentice === '1'} />
+  return <>
+    {!user && <VisitCount id={STAY_SETTINGS?.googleAnalyticsId ?? ''} />}
+    <BookFlow data={data} siteKey={user ? '' : STAY_SETTINGS?.turnstileSiteKey ?? ''} apprentice={q.apprentice === '1'} />
+  </>
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { EmptyState } from '@/core/components/v4'
+import { EmptyState, Icon } from '@/core/components/v4'
 import { PORTAL_CHANGED } from '@/core/components/LiveRefresh'
 import { fmtDate } from '@/core/lib/format'
 import type { WhatsAppMessage } from '@/modules/whatsapp/messages'
@@ -484,13 +484,14 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   }) as const
 
   return (
-    <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 20px 24px' }}>
+    <div className="inbox" style={{ maxWidth: 1440, margin: '0 auto' }}>
       <style>{`
+        .inbox { padding: 12px 20px 24px; }
+        .inbox-chips { display: contents; }
         .wa-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - 150px); min-height: 480px; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--surface); }
         .wa-list { border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
         .wa-chat { display: flex; flex-direction: column; min-height: 0; }
         .wa-panel { border-left: 1px solid var(--rule); overflow-y: auto; min-height: 0; }
-        .wa-back { display: none; }
         @media (max-width: 1100px) {
           .wa-grid { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: auto; }
           .wa-list, .wa-chat { height: calc(100vh - 150px); min-height: 480px; }
@@ -500,16 +501,36 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
           .wa-grid { grid-template-columns: minmax(0, 1fr); }
           .wa-grid[data-open="1"] .wa-list { display: none; }
           .wa-grid[data-open="0"] .wa-chat { display: none; }
-          .wa-back { display: inline-flex; }
         }
         .inbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
         .inbox-bar input, .inbox-bar select { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--bg, var(--surface)); color: var(--ink); font-size: 13px; }
+        .inbox-bar .inbox-search { width: 260px; }
+        .wa-back { align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -6px 0 -6px -8px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink); cursor: pointer; }
+        @media (min-width: 761px) { .wa-back { display: none !important; } }
+        @media (max-width: 760px) {
+          .wa-back { display: inline-flex; }
+          .inbox { padding: 10px 12px 12px; }
+          .inbox-bar .inbox-search { width: 100%; height: 44px; }
+          .inbox-chips { display: flex; align-items: center; gap: 6px; width: calc(100% + 24px); margin: 0 -12px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+          .inbox-chips > *, .inbox-chips > span > * { flex-shrink: 0; }
+          .inbox-chips span { flex-wrap: nowrap !important; white-space: nowrap; }
+          .inbox-chips :is(button, a, select) { min-height: 44px !important; }
+          .inbox-chips a { display: inline-flex; align-items: center; }
+          /* An open conversation takes the whole screen between the two bars, so the reply box is always in reach */
+          .inbox:has(.wa-grid[data-open="1"]) .inbox-bar { display: none; }
+          .inbox .wa-chat { height: calc(100dvh - var(--topbar-h, 60px) - var(--tabbar-h, 62px) - 24px); min-height: 360px; }
+          .inbox .wa-list { height: auto; min-height: 0; border-right: 0; }
+          /* The assistant's button would cover Send */
+          body:has(.wa-grid[data-open="1"]) .assistant-dot { display: none !important; }
+        }
         ${SOURCE_TIP_CSS}
       `}</style>
 
       {/* One line instead of a header and a sentence (Roux, 21 Dec 2026: "tighten up everything") */}
       <div className="inbox-bar">
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email, @handle or text…" aria-label="Search conversations" style={{ width: 260 }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, number, email, @handle or text…" aria-label="Search conversations" className="inbox-search" />
+        {/* On a phone one row that scrolls sideways, under the search */}
+        <div className="inbox-chips">
         {sources.length > 1 && (
           <span role="group" aria-label="Show" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5 }}>
             <button onClick={() => setFilter('all')} aria-pressed={filter === 'all'} style={chip(filter === 'all')}>All</button>
@@ -541,6 +562,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
             {live ? 'Live' : 'Paused'}
           </span>
         </span>
+        </div>
       </div>
       {contactsError && <p style={{ margin: '0 0 8px', fontSize: 11.5, color: 'var(--ink-3)' }}>{contactsError}</p>}
 
@@ -600,8 +622,8 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
             ) : (
               <>
                 <header style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--rule)', flexWrap: 'wrap' }}>
-                  <button className="wa-back" onClick={() => setOpen(null)} aria-label="Back to conversations"
-                    style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer', color: 'var(--ink)' }}>←</button>
+                  <button className="wa-back no-min-height" onClick={() => setOpen(null)} aria-label="Back to conversations"
+                    ><Icon name="left" size={20} /></button>
                   <SourceIcon source={current.kind} size={26} />
                   <div style={{ minWidth: 0 }}>
                     <b style={{ fontSize: 15 }}>{current.name}</b>

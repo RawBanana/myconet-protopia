@@ -165,6 +165,8 @@ export function EventFormModal({
                 <button
                   key={k}
                   type="button"
+                  className="evf-kind"
+                  aria-pressed={active}
                   onClick={() => pickKind(k)}
                   style={{
                     textAlign: 'left', cursor: 'pointer', borderRadius: 10, padding: '10px 12px',

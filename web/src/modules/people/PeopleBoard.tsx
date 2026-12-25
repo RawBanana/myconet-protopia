@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, EmptyState, Icon, PageHeader } from '@/core/components/v4'
@@ -8,11 +9,16 @@ import { colorForId, initialForName } from '@/core/lib/format'
 import { useStored } from '@/modules/m20-stays/lib/stored'
 import { whatsappLink } from '@/modules/m20-stays/lib/show'
 import { StatusPill } from '@/modules/m20-stays/admin/StatusPill'
+import type { ContactRow } from '@/modules/m20-stays/admin/contacts-server'
+import type { Ctx } from '@/modules/m20-stays/admin/ContactsTable'
 import type { Status } from '@/modules/m20-stays/lib/stages'
 import { amount, hasAllergy, LENSES, matches, WHERES, WHERE_LABEL, type BoardPerson, type Column, type LensKey, type Where } from './lenses'
 import { PeopleTabs } from './PeopleTabs'
 import { agoWords, dietWords, dutyWords, offWords, whenWords } from './words'
 import './people.css'
+
+// Loaded when someone is first edited: the board itself doesn't need it
+const PersonPanel = dynamic(() => import('@/modules/m20-stays/admin/PersonPanel').then(m => m.PersonPanel), { ssr: false })
 
 /**
  * People › Who's who (Roux, 23 Dec 2026): one row per person, seen through one team's glasses at a time. The lens picks the
@@ -25,10 +31,12 @@ const HEAD: Record<Column, string> = {
   rota: 'Rota', off: 'Off or away', laundryWaiting: 'Laundry waiting', laundryOwed: 'Laundry to pay', laundryLast: 'Last laundry', total: 'Total', paid: 'Paid', due: 'To pay',
 }
 
-export default function PeopleBoard({ people, today, lenses, cook, loose }: {
+export default function PeopleBoard({ people, today, lenses, cook, loose, panels, ctx }: {
   people: BoardPerson[]; today: string; lenses: LensKey[]; cook: boolean
   /** Open laundry nobody could be matched to */
   loose: number
+  /** Who can be edited here, in the stays side panel (a phone's Edit on each card) */
+  panels: Record<string, ContactRow>; ctx: Ctx
 }) {
   const router = useRouter()
   const [kept, keep] = useStored('people-lens')
@@ -36,6 +44,7 @@ export default function PeopleBoard({ people, today, lenses, cook, loose }: {
   const [where, setWhere] = useState<Where | 'all'>('here')
   const [asked, setAsked] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
 
   const question = lens.questions.find(x => x.key === asked) ?? null
   const answers = lens.questions.map(x => { const list = people.filter(p => x.who(p, today)); return { x, n: list.length, value: x.value ? x.value(list) : String(list.length) } })
@@ -83,7 +92,7 @@ export default function PeopleBoard({ people, today, lenses, cook, loose }: {
             <tbody>
               {shown.map(p => (
                 <tr key={p.id} onClick={e => { if (!cook && !(e.target as HTMLElement).closest('a, button')) router.push(`/people/${p.id}`) }} className={cook ? undefined : 'ppl-row--open'}>
-                  <th scope="row"><Who p={p} link={!cook} /></th>
+                  <th scope="row"><Who p={p} link={!cook} />{panels[p.id] && <button type="button" className="ppl-edit" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p.id)}>Edit</button>}</th>
                   {lens.columns.map(c => <td key={c} data-label={HEAD[c]}>{cell(c, p, today) ?? <span className="ppl-none">–</span>}</td>)}
                 </tr>
               ))}
@@ -91,6 +100,7 @@ export default function PeopleBoard({ people, today, lenses, cook, loose }: {
           </table>
         </div>
       )}
+      {editing && panels[editing] && <PersonPanel key={editing} r={panels[editing]} ctx={ctx} onClose={() => { setEditing(null); router.refresh() }} />}
     </div>
   )
 }

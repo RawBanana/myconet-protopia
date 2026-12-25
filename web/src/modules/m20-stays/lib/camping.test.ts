@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { campClosed, campProblem, firstCampDay } from './camping.ts'
+import { campChannel, campSite } from './camping-sites.ts'
 import { listingText } from './camping-texts.ts'
 
 const rules = { first: '2026-12-30', noticeDays: 7, room: [{ night: '2027-01-02', room: 3 }, { night: '2027-01-03', room: 0 }] }
@@ -19,10 +20,21 @@ test('a spot and the campground each hold so many people', () => {
 test('the calendar shows the notice and full nights as taken', () => {
   assert.deepEqual(campClosed(rules, '2026-12-23').map(t => [t.starts_at.slice(0, 10), t.ends_at.slice(0, 10)]), [['2026-12-23', '2026-12-30'], ['2027-01-03', '2027-01-04']])
 })
+const facts = { price: 'USD 30', vat: 13, largest: 10, noticeDays: 7, link: null }
 test('every listing text says the price, and the link only where a website allows one', () => {
-  const facts = { price: 'USD 30', vat: 13, largest: 10, noticeDays: 7 }
   for (const w of ['full', 'short', 'facts', 'community', 'message'] as const) for (const l of ['en', 'es'] as const) {
     assert.match(listingText(w, l, { ...facts, link: 'https://x.test/book?via=a' }), /USD 30[\s\S]*via=a/)
     assert.doesNotMatch(listingText(w, l, { ...facts, link: null }), /http/)
+  }
+})
+test('a camping link says which website it came from', () => {
+  assert.deepEqual([campChannel('website-camping'), campSite('website-camping')], ['website', 'The camping page on our website'])
+  assert.deepEqual([campChannel('pitchup'), campSite('pitchup')], ['camping', 'Pitchup'])
+  assert.deepEqual([campChannel('some-member'), campSite('some-member'), campSite('constructor'), campSite(null)], [null, null, null, null])
+})
+test('every listing says to bring your own tent', () => {
+  for (const w of ['full', 'short', 'facts', 'community', 'message'] as const) {
+    assert.match(listingText(w, 'en', facts), /(your|their) (own )?tent|bring your own/)
+    assert.match(listingText(w, 'es', facts), /su (propia )?tienda|traiga la suya/)
   }
 })

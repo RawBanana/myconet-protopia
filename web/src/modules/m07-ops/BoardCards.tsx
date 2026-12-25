@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import Link from 'next/link'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -47,7 +48,7 @@ function dragProps(id: string, canMove: boolean, onDragStart?: (id: string) => v
   }
 }
 
-export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, people, watchers, teamName, initiativeTitle, onOpen, onDragStart, onDragEnd, onBlockedDrag, isDragging }: {
+export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, people, watchers, teamName, initiativeTitle, onOpen, onDragStart, onDragEnd, onBlockedDrag, isDragging, controls }: {
   project: Project; subtaskCount: number; doneCount: number; canMove: boolean
   /** Opens the task's window over the board; a ⌘/Ctrl-click or middle click still opens its full page */
   onOpen?: () => void
@@ -57,6 +58,8 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   teamName?: string | null
   initiativeTitle?: string | null
   onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
+  /** Its pickers for a touch screen (CardControls), for those who may change it */
+  controls?: ReactNode
 }) {
   const circles = useCircles()
   const meta = project.circle && circles.has(project.circle) ? circles.meta(project.circle) : null
@@ -67,6 +70,7 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
   const isIdea = project.status === 'pending'
   const watchNames = watchers.map(s => s.first_name ?? s.username ?? 'Member')
   return (
+    <div className={controls ? 'ops7-item' : undefined}>
     <Link prefetch={false} href={`/operations/${project.id}`} className="ops4-link"
       onClick={e => { if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); onOpen() }}>
       <div className={`ops-card ops4-card${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} {...dragProps(project.id, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
@@ -85,29 +89,34 @@ export function V4ProjectCard({ project, subtaskCount, doneCount, canMove, peopl
         <div className="ops4-foot">
           <small>
             {subtaskCount === 0 ? (isIdea ? 'Task idea' : 'No subtasks yet') : `${doneCount}/${subtaskCount} subtasks`}
-            {deadline && <span className={late ? 'ops4-late' : undefined}>{late ? 'late · ' : ''}{fmtDate(deadline, 'day')}</span>}
+            {deadline && <span className={late ? 'ops4-late' : 'ops4-due'}>{late ? 'late · ' : ''}{fmtDate(deadline, 'day')}</span>}
             {watchNames.length > 0 && <span className="ops4-watch" title={`Watching: ${watchNames.join(', ')}`}>{watchNames.length} watching</span>}
           </small>
           <Avatars people={people} />
         </div>
       </div>
     </Link>
+    {controls}
+    </div>
   )
 }
 
-export function V4TaskCard({ task, canMove, onOpen, projectTitle, initiativeTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined }: {
+export function V4TaskCard({ task, canMove, onOpen, projectTitle, initiativeTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined, controls }: {
   task: Deliverable; canMove: boolean; onOpen: () => void
   /** In the Subtasks view: the task it belongs to */
   projectTitle?: string | null
   initiativeTitle?: string | null
   onApproved?: () => void; onDeclined?: () => void
   onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
+  /** Its pickers for a touch screen (CardControls), for those who may change it */
+  controls?: ReactNode
 }) {
   const circles = useCircles()
   const meta = task.circle && circles.has(task.circle) ? circles.meta(task.circle) : null
   const late = isTaskOverdue(task.due_date, task.due_time, task.status)
   const who = task.user_profiles?.first_name ?? task.assignee_username ?? (!task.assignee_id ? task.assignee_name : null) ?? null
   return (
+    <div className={controls ? 'ops7-item' : undefined}>
     <div role="button" tabIndex={0} aria-label={task.title} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }} className="ops4-link">
       <div className={`ops-card ops4-card ops4-card--task${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} style={{ ['--c' as string]: meta?.color ?? 'var(--ink-4)' }}
         {...dragProps(`task:${task.id}`, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
@@ -119,13 +128,15 @@ export function V4TaskCard({ task, canMove, onOpen, projectTitle, initiativeTitl
         {!!task.tags?.length && <div className="ops4-tags"><TagPills tags={task.tags} /></div>}
         <div className="ops4-foot">
           <small>
-            <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
+            <PriorityPicker key={task.priority} taskId={task.id} priority={task.priority} canEdit={canMove} />
             {meta && !projectTitle ? <>{meta.label}</> : null}
-            {task.due_date && <span className={late ? 'ops4-late' : undefined}>{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
+            {task.due_date && <span className={late ? 'ops4-late' : 'ops4-due'}>{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
           </small>
           {who && <Avatars people={[{ id: task.assignee_id, name: who }]} />}
         </div>
       </div>
+    </div>
+    {controls}
     </div>
   )
 }

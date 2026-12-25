@@ -12,7 +12,7 @@
 .shop-add, .shop-card { background: var(--rv-bg, #fff); border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; padding: 14px 16px; }
 .shop-add, .shop-edit { display: grid; gap: 10px; }
 .shop-add { margin: 14px 0 20px; }
-.shop-edit { padding: 12px 0; }
+.shop-edit { grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 12px 0; }
 .shop-add__row { display: flex; gap: 8px; }
 .shop-add__row input:first-child { flex: 1; }
 .shop-add__more { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
@@ -77,4 +77,12 @@
   .shop-add__row input:first-child { flex: 1 0 100%; }
   .shop-add__row .shop-short { flex: 1; }
   .shop-bar { bottom: 76px; }
+  /* Every field on its own line, its name over it, inside the card */
+  .shop-add__more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .shop-add__more label { display: grid; gap: 4px; }
+  .shop-add__more label:has(> [type=checkbox]) { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .shop-add__more :is(select, input:not([type=checkbox])) { width: 100%; min-width: 0; }
+  .shop :is(input[type=checkbox]) { width: 24px; height: 24px; min-height: 0; flex: none; }
+  .shop-add__row .shop-short.shop-short { width: 100%; }
+  .shop-icon { min-width: 44px; min-height: 44px; }
 }

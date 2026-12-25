@@ -125,6 +125,9 @@ html[data-review] :is(.v4-chip, .v4-seg, .v4-select, .v4-search, .v4-input, butt
 html[data-review] :is(.v4-chip, button.v4-tag, .v4-btn--secondary):hover { background: var(--ctl-hover); }
 html[data-review] .v4-input:focus { background: var(--surface, #fff); box-shadow: inset 0 0 0 2px var(--ink, #111317); }
 html[data-review] :is(.v4-chip--on, .v4-chip--on:hover, .v4-seg button.on) { background: var(--ink, #111317); color: #fff; box-shadow: none; }
+/* A chosen tag too: it was white words on the pale fill */
+html[data-review] button.v4-tag--on, html[data-review] button.v4-tag--on:hover { background: var(--ink, #111317); color: #fff; }
+html[data-review] button.v4-tag--out { color: var(--ink-2, #3a3f4a); }
 html[data-review] .v4-seg button:not(.on) { background: none; }
 html[data-review] .v4-tag { background: var(--ctl); box-shadow: none; }
 html[data-review] .v4-result--neutral { background: var(--ctl); box-shadow: none; }

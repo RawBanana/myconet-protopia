@@ -13,7 +13,8 @@ import { fmtTaskWhen, isTaskOverdue } from '@/core/lib/tasks'
 import type { Deliverable, ProjectSummary } from './types'
 import { NameTag } from './NameTag'
 import { PriorityBadge } from './Priority'
-import { emitTaskChange, taskHref, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
+import { emitTaskChange, taskHref, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
+import { DatePill, PersonSelect } from './CardControls'
 import { partOfChoices, placeChange, type TaskChange } from './lib/task-edit'
 
 const STATUS_PILL: Record<string, { label: string; color: string; bg: string }> = {
@@ -30,7 +31,7 @@ const pick: React.CSSProperties = {
   color: 'var(--ink-2)', maxWidth: 170, fontFamily: 'inherit',
 }
 
-export function DeliverablesTab({ deliverables: all, projects, draftsOnly = false, onDraftsOnly, canDecide, onOpen, projectOptions = [], teams = [] }: {
+export function DeliverablesTab({ deliverables: all, projects, draftsOnly = false, onDraftsOnly, canDecide, onOpen, projectOptions = [], teams = [], people = [] }: {
   deliverables: Deliverable[]
   projects: ProjectSummary[]
   /** Only drafts (e.g. from meetings) waiting for a lead */
@@ -43,6 +44,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
   /** Where a task can go (v4.84.0): open tasks, and the circles' subcircles */
   projectOptions?: TaskProjectOption[]
   teams?: TaskTeamOption[]
+  people?: TaskPerson[]
 }) {
   const circles = useCircles()
   const projectMap = Object.fromEntries(projects.map(p => [p.id, p.title]))
@@ -67,13 +69,15 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
   async function change(d: Deliverable, changes: TaskChange) {
     setBusy(d.id); setError(null)
     // RLS rejects silently (0 rows, no error), so ask for the row back; the database may adjust circle and subcircle
-    const { data, error: e } = await createClient().from('deliverables').update({ ...changes, needs_review: false }).eq('id', d.id).select('status, circle, team_id, project_id, needs_review')
+    const { data, error: e } = await createClient().from('deliverables').update({ ...changes, needs_review: false }).eq('id', d.id).select('status, circle, team_id, project_id, needs_review, assignee_id, assignee_name, due_date, due_time')
     setBusy(null)
     if (e || !data?.length) { setError({ id: d.id, msg: e?.message ?? 'The database didn’t allow this change for your account.' }); return }
     keep(d.id)
-    setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], ...data[0] } }))
+    const who = people.find(p => p.id === data[0].assignee_id)
+    const saved = { ...data[0], ...('assignee_id' in changes ? { assignee_username: null, user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } : {}) }
+    setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], ...saved } }))
     // The board (and any other list of this task) moves the card at once
-    emitTaskChange({ kind: 'saved', task: { ...d, ...patch[d.id], ...data[0] } })
+    emitTaskChange({ kind: 'saved', task: { ...d, ...patch[d.id], ...saved } })
   }
   // The same rules as the task pop-up (lib/task-edit.ts), shared with the project manager and the meetings page
   const pickCircle = (d: Deliverable, c: string) => change(d, placeChange(d, 'circle', c, projectOptions, teams))
@@ -120,7 +124,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
   return (
     <>
     {draftsToggle}
-    <div style={{ overflowX: 'auto' }}>
+    <div className="ops7-list" style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr>
@@ -128,7 +132,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
             <th style={thStyle}>Circle</th>
             <th style={thStyle}>Subcircle</th>
             <th style={thStyle}>Part of</th>
-            <th style={thStyle}>Assignee</th>
+            <th style={thStyle}>Person</th>
             <th style={thStyle}>Due</th>
             <th style={thStyle}>Status</th>
           </tr>
@@ -146,7 +150,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
             const mono: React.CSSProperties = { ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }
             return (
               <tr key={d.id} style={{ opacity: busy === d.id ? 0.6 : 1 }}>
-                <td style={{ ...tdStyle, fontWeight: 500, color: 'var(--ink)' }}>
+                <td className="ops7-list__name" style={{ ...tdStyle, fontWeight: 500, color: 'var(--ink)' }}>
                   {(d.needs_review || decidedPills[d.id]) && <DraftSwipe keepLabel taskId={d.id} decided={decidedPills[d.id]} canDecide={edit} onApproved={() => { keep(d.id); decide(d.id, { kind: 'approved' }); setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], needs_review: false } })) }} onDeclined={log => { keep(d.id); decide(d.id, { kind: 'declined', log }) }} onUndone={() => { decide(d.id, null); setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], needs_review: true } })) }} />}
                   {!d.needs_review && kept.has(d.id) && !decidedPills[d.id] && <span style={{ fontSize: 10, fontWeight: 700, color: '#15803d', marginRight: 6 }}>✓ Confirmed</span>}
                   <PriorityBadge priority={d.priority} />{d.priority && d.priority !== 'none' ? ' ' : ''}
@@ -167,12 +171,12 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
                   )}
                   {error?.id === d.id && <div style={{ fontSize: 11.5, color: '#b91c1c', marginTop: 4, fontWeight: 400 }}>{error.msg}</div>}
                 </td>
-                <td style={mono}>
+                <td data-label="Circle" style={mono}>
                   {edit ? (
                     <CirclePicker size="sm" value={d.circle ?? ''} onChange={c => pickCircle(d, c)} disabled={busy === d.id} />
                   ) : circleName(d.circle)}
                 </td>
-                <td style={mono}>
+                <td data-label="Subcircle" style={mono}>
                   {edit ? (
                     <select value={d.team_id ?? ''} onChange={e => pickTeam(d, e.target.value)} disabled={busy === d.id || (!circleTeams.length && !d.team_id)} aria-label="Subcircle" style={pick}>
                       <option value="">{circleTeams.length ? 'The whole circle' : 'No subcircles'}</option>
@@ -180,7 +184,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
                     </select>
                   ) : teams.find(t => t.id === d.team_id)?.name ?? 'The whole circle'}
                 </td>
-                <td style={mono}>
+                <td data-label="Part of" style={mono}>
                   {edit ? (
                     <select value={d.project_id ?? ''} onChange={e => pickProject(d, e.target.value)} disabled={busy === d.id} aria-label="Part of" style={pick}>
                       <option value="">A task of its own</option>
@@ -189,13 +193,17 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
                     </select>
                   ) : (d.project_id && projectMap[d.project_id]) || 'A task of its own'}
                 </td>
-                <td style={{ ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>
-                  {d.assignee_username ?? (d.assignee_name ? <NameTag name={d.assignee_name} /> : '—')}
+                <td data-label="Person" style={{ ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>
+                  {edit ? (
+                    <PersonSelect value={d.assignee_id} name={d.user_profiles?.first_name ?? d.assignee_username ?? d.assignee_name} people={people} disabled={busy === d.id} label="Person" style={pick}
+                      onChange={id => change(d, { assignee_id: id, assignee_name: null })} />
+                  ) : d.user_profiles?.first_name ?? d.assignee_username ?? (d.assignee_name ? <NameTag name={d.assignee_name} /> : '—')}
                 </td>
-                <td style={{ ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, whiteSpace: 'nowrap', color: isOverdue ? '#ef4444' : 'inherit', fontWeight: isOverdue ? 700 : 'inherit' }}>
-                  {fmtTaskWhen(d.due_date, d.due_time)}{isOverdue && <> <InlineIcon name="alert" label="Late" /></>}
+                <td data-label="Due" style={{ ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, whiteSpace: 'nowrap', color: isOverdue ? '#ef4444' : 'inherit', fontWeight: isOverdue ? 700 : 'inherit' }}>
+                  {edit ? <DatePill value={d.due_date} late={isOverdue} label="Due" disabled={busy === d.id} onChange={v => change(d, { due_date: v, ...(v ? {} : { due_time: null }) })} />
+                    : <>{fmtTaskWhen(d.due_date, d.due_time)}{isOverdue && <> <InlineIcon name="alert" label="Late" /></>}</>}
                 </td>
-                <td style={tdStyle}>
+                <td data-label="Status" style={tdStyle}>
                   {edit ? (
                     <select value={d.status} onChange={e => change(d, { status: e.target.value })} disabled={busy === d.id} aria-label="Status"
                       style={{ ...pick, fontSize: 11, fontWeight: 700, color: pill.color, background: pill.bg, borderColor: 'transparent', borderRadius: 20 }}>

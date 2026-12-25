@@ -10,6 +10,7 @@ import type { CircleSlug } from '@/core/lib/circles'
 import type { BoardTask, CalendarEvent, CalendarFeed, EventKind, EventRsvp, EventsView, LinkOption, PersonLite, RsvpStatus } from './types'
 import { boardTaskEvent } from './lib/board-tasks'
 import { deliveryEvent, isDeliveryId, type DeliveryDate } from './lib/deliveries'
+import { isYearPlanId, yearPlanEvent, type YearPlan } from './lib/year-plans'
 import { addDays, communityPlace, isPast, startOfDay, viewerClockDiffers, wall, wallNow } from './lib/calendar'
 import { canCreateKind, canEditEvent, EVENT_KINDS } from './lib/permissions'
 import { isFullMember, isOpsAdmin } from '@/core/lib/roles'
@@ -25,7 +26,7 @@ import './calendar-review.css'
 import { Button, PageHeader } from '@/core/components/v4'
 
 export default function EventsClient({
-  initialEvents, boardTasks, deliveries, initialRsvps, userId, me, role, leadCircles, projects, proposals,
+  initialEvents, boardTasks, deliveries, yearPlans, initialRsvps, userId, me, role, leadCircles, projects, proposals,
   initialKinds, initialView, initialEventId, initialDraft, initialFeeds, canAddFromPhoto,
 }: {
   initialEvents: CalendarEvent[]
@@ -33,6 +34,8 @@ export default function EventsClient({
   boardTasks: BoardTask[]
   /** Deliveries and shopping runs, for the Daily layer */
   deliveries: DeliveryDate[]
+  /** Dates held or confirmed in the year, for the Core layer; the team only */
+  yearPlans: YearPlan[]
   initialRsvps: EventRsvp[]
   userId: string | null
   me: PersonLite | null
@@ -96,10 +99,11 @@ export default function EventsClient({
 
   // Board tasks become calendar items in the browser
   const taskEvents = useMemo(() => (now ? boardTasks.map(boardTaskEvent) : []), [boardTasks, now])
-  const shown = useMemo(() => [...events, ...taskEvents, ...deliveries.map(deliveryEvent)], [events, taskEvents, deliveries])
+  const shown = useMemo(() => [...events, ...taskEvents, ...deliveries.map(deliveryEvent), ...yearPlans.map(yearPlanEvent)], [events, taskEvents, deliveries, yearPlans])
   // A board task opens on the board; everything else opens the event pop-up
   function open(id: string) {
     if (isDeliveryId(id)) { router.push('/shopping?view=deliveries'); return }
+    if (isYearPlanId(id)) { router.push(`/calendar/year?y=${yearPlans.find(p => `year:${p.id}` === id)?.starts_on.slice(0, 4) ?? ''}`); return }
     const task = taskEvents.find(e => e.id === id)?.board
     if (task) router.push(task.projectId ? `/operations/${task.projectId}?task=${task.taskId}` : `/operations?task=${task.taskId}`)
     else setOpenId(id)

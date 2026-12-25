@@ -11,6 +11,7 @@ import { BOARD_TASK_SELECT, toBoardTask } from '@/modules/m14-events/lib/board-t
 import { moduleOn } from '@/core/lib/modules'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DeliveryDate } from '@/modules/m14-events/lib/deliveries'
+import type { YearPlan } from '@/modules/m14-events/lib/year-plans'
 import type { EventDraft } from '@/modules/m14-events/EventFormModal'
 import type { CalendarFeed, EventsView, LinkOption } from '@/modules/m14-events/types'
 
@@ -38,7 +39,7 @@ export default async function EventsPage({ searchParams }: {
   const since = new Date(Date.now() - 365 * 86400000).toISOString()
   const now = new Date().toISOString()
   // Together, not one after the other: each was its own trip to the database
-  const [profileRes, { data: pastRows }, aheadRows, { data: taskRows }, { data: canPhoto }, { data: deliveryRows }, { data: rsvpRows }] = await Promise.all([
+  const [profileRes, { data: pastRows }, aheadRows, { data: taskRows }, { data: canPhoto }, { data: deliveryRows }, { data: rsvpRows }, { data: yearRows }] = await Promise.all([
     user ? supabase.from('user_profiles').select('role, lead_circles, first_name, username').eq('id', user.id).maybeSingle() : { data: null },
     // Past and coming apart: one answer holds 1,000 rows at most, and with the daily events the last months were cut off
     supabase.from('events').select(EVENT_SELECT).gte('starts_at', since).lt('starts_at', now).order('starts_at', { ascending: false }),
@@ -52,6 +53,8 @@ export default async function EventsPage({ searchParams }: {
     user && moduleOn('shopping') ? (supabase as unknown as SupabaseClient).rpc('supply_calendar', { p_from: since.slice(0, 10), p_to: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) }) : { data: null },
     // Answers to those events, found by the events' dates (a list of their ids made an address of some 40 KB)
     user ? supabase.from('event_rsvps').select(`${RSVP_SELECT}, events!inner(starts_at)`).gte('events.starts_at', since) : { data: [] },
+    // Dates held or confirmed in the year (/calendar/year): the database gives them to the team only
+    user ? (supabase as unknown as SupabaseClient).from('year_items').select('id, title, status, starts_on, ends_on').in('status', ['held', 'confirmed']).gte('ends_on', since.slice(0, 10)) : { data: null },
   ])
   const profile = profileRes.data
   const role = profile?.role ?? 'explorer'
@@ -98,6 +101,7 @@ export default async function EventsPage({ searchParams }: {
       initialEvents={events}
       boardTasks={boardTasks}
       deliveries={(deliveryRows ?? []) as DeliveryDate[]}
+      yearPlans={(yearRows ?? []) as YearPlan[]}
       initialRsvps={rsvps}
       userId={user?.id ?? null}
       me={me}

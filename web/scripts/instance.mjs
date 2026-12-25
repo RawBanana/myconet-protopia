@@ -123,6 +123,7 @@ function staysPublic(sr) {
     holdDays: Number(sr.holdDays ?? 3),
     wise: { details, payMe: typeof sr.wise?.payMe === 'string' ? sr.wise.payMe.trim() : '' },
     turnstileSiteKey: sr.turnstileSiteKey ?? '',
+    googleAnalyticsId: sr.googleAnalyticsId ?? '',
     agreements: {
       version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
       note: sr.agreements?.note ?? '', stayNote: sr.agreements?.stayNote ?? '',

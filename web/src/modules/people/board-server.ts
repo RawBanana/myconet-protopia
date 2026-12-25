@@ -55,6 +55,8 @@ export interface Board {
   laundryOf: Map<string, LaundryRow[]>
   /** Laundry nobody could be matched to */
   loose: LaundryRow[]
+  /** Whoever is here or coming, by the row's id, as the stays side panel reads them: edited from People without leaving it */
+  panels: Record<string, ContactRow>
 }
 
 type FoodRow = { user_id: string; diet: string[] | null; diet_other: string | null; allergies: string | null }
@@ -136,7 +138,7 @@ async function kitchenBoard(supabase: Db, access: PeopleAccess, today: string): 
       food: foodPart(shared, pid), duties: pid ? shared.dutiesOf.get(pid) ?? [] : [], rota: null, off: offPart(shared, pid), laundry: null, money: null, contact: null, next: null, nextOn: null,
     }
   })
-  return { people: people.sort(inOrder), today, stays: null, laundryOf: new Map(), loose: [] }
+  return { people: people.sort(inOrder), today, stays: null, laundryOf: new Map(), loose: [], panels: {} }
 }
 
 async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Promise<Board> {
@@ -182,7 +184,7 @@ async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Pro
       money: live && r.stay && x && r.stay.isBooker ? { total: r.stay.total, paid: x.paid, due: x.elsewhere ? null : x.toBePaid, currency: r.stay.currency, elsewhere: x.elsewhere, estimate: x.estimate, toCheck: !!r.toCheck } : null,
       contact: { phone, email: given?.email ?? r.email, noWhatsapp: r.noWhatsapp }, next: r.nextStep, nextOn: r.nextStepOn,
     }
-    return { id: p.id, profileId: pid, phone: phoneDigits(phone), here: where === 'here', roomKeys: [place?.code, place?.name].filter(Boolean).map(n => roomKey(n!)), p }
+    return { id: p.id, row: r, profileId: pid, phone: phoneDigits(phone), here: where === 'here', roomKeys: [place?.code, place?.name].filter(Boolean).map(n => roomKey(n!)), p }
   })
 
   const laundryOf = new Map<string, LaundryRow[]>(), loose: LaundryRow[] = []
@@ -195,6 +197,7 @@ async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Pro
     if (l.status === 'owed') { sum.owed += Number(l.amount ?? 0); sum.currency = l.currency }
     if (!sum.last) sum.last = l.requested_at
   }
-  return { people: rows.map(r => r.p).sort(inOrder), today, stays, laundryOf, loose: loose.filter(l => laundryOpen(l.status)) }
+  return { people: rows.map(r => r.p).sort(inOrder), today, stays, laundryOf, loose: loose.filter(l => laundryOpen(l.status)),
+    panels: Object.fromEntries(rows.filter(r => r.p.where === 'here' || r.p.where === 'coming').map(r => [r.id, r.row])) }
 }
 

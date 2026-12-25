@@ -251,3 +251,58 @@ html[data-review] body .prio-pick__select--high:not(#_) { background-color: var(
   .ops4-card .prio-pick:has(.prio-pick__select--none) { display: inline-flex; position: absolute; top: 8px; right: 8px; margin: 0; border-radius: 6px; background: var(--surface, #fff); opacity: 0; }
   :is(.ops4-card:hover, .ops4-link:focus-within) .prio-pick:has(.prio-pick__select--none) { opacity: 1; }
 }
+
+/* ─── On a touch screen ─────────────────────────────────────────────────────────────────────────────────────
+   A card's status, person and date as pickers on the card (CardControls.tsx), the columns by name, and the List as
+   cards. With a mouse the board stays as it is: cards are dragged. */
+.ops7-ctl, .ops7-cols { display: none; }
+.ops7-date { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-family: var(--sans, inherit); font-size: 12px; color: var(--ink-2, #3a3f4a); white-space: nowrap; }
+.ops7-date:hover, .ops7-date:focus-within { background: var(--ctl, #e3e8f4); }
+.ops7-date[data-empty] { color: var(--ink-4, #9aa0ad); }
+.ops7-date.is-late { color: var(--red-ink, #b42318); font-weight: 600; }
+html[data-design] .ops7-date > input:not(#_) { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .ops7-ctl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 10px 10px; }
+  .ops7-item { margin-bottom: 8px; border-radius: 14px; background: var(--surface, #fff); }
+  .ops7-item > .ops4-link { margin: 0; }
+  .ops7-item .ops4-card { border-radius: 14px 14px 0 0 !important; }
+  html[data-design] .ops7-ctl > .ops7-pill:not(#_) { width: 100%; min-width: 0; height: 44px; padding: 0 9px; border: 0 !important; border-radius: 12px !important; background-color: var(--ctl, #e3e8f4) !important; font-family: inherit; font-size: 14px; color: var(--ink, #111317); text-overflow: ellipsis; box-shadow: none !important; }
+  html[data-design] .ops7-ctl > select.ops7-pill:not(#_) { padding-right: 24px; background-position: right 7px center !important; }
+  html[data-design] .ops7-ctl > .ops7-pill[data-empty]:not(#_) { color: var(--ink-3, #6b7180); }
+  html[data-design] .ops7-ctl > .ops7-date.is-late:not(#_) { color: var(--red-ink, #b42318); }
+  .ops7-ctl > .ops7-date { overflow: hidden; }
+  .ops7-ctl > .ops7-date:last-child { grid-column: 1 / -1; }
+  /* They're in the pickers now */
+  .ops7-item .ops4-foot :is(.ops4-late, .ops4-due), .ops7-item .ops4-card--task .ops4-avs { display: none; }
+  html .ops7-item .ops4-card .prio-pick.prio-pick { display: none; }
+  /* A high priority card is yellow all the way down */
+  .ops7-item:has(.prio-high) { background: color-mix(in srgb, var(--yellow, #fff0b3) 45%, var(--surface, #fff)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--yellow-ink, #7a5b00) 45%, transparent); }
+  [data-design="v4"] .ops7-item .ops-card.ops4-card.ops4-card:has(.prio-high) { background: none !important; border: 0 !important; outline: 0; box-shadow: none !important; }
+}
+
+@media (max-width: 760px) {
+  .ops7-cols { display: flex; gap: 6px; margin: 0 -16px 10px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .ops7-cols::-webkit-scrollbar { display: none; }
+  .ops7-cols button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); font: inherit; font-size: 14px; font-weight: 500; }
+  .ops7-cols button span { font-size: 13px; opacity: .65; font-variant-numeric: tabular-nums; }
+  .ops7-cols button.on { background: var(--ink, #111317); color: #fff; }
+
+  /* The List: a card per task, its fields as labelled lines */
+  .ops7-list thead { display: none; }
+  .ops7-list :is(table, tbody, tr, td) { display: block; }
+  .ops7-list tr { margin-bottom: 10px; padding: 12px 14px 6px; border-radius: 16px; background: var(--surface, #fff); }
+  .ops7-list tr:has(.prio-high) { background: color-mix(in srgb, var(--yellow, #fff0b3) 45%, var(--surface, #fff)); }
+  html[data-design] .ops7-list td:not(#_) { display: flex; background: none; align-items: center; gap: 12px; min-height: 48px; padding: 2px 0 !important; font-family: inherit !important; font-size: 15px !important; }
+  html[data-design] .ops7-list td.ops7-list__name:not(#_) { display: block; padding-bottom: 10px !important; font-size: 16px !important; font-weight: 600 !important; line-height: 1.35; }
+  .ops7-list td.ops7-list__name button { min-height: 44px; font-size: 14px !important; }
+  .ops7-list td.ops7-list__name > a { display: inline-flex; align-items: center; }
+  .ops7-list tr > td:last-child { border-bottom: 0 !important; }
+  .ops7-list td[data-label]::before { content: attr(data-label); flex: 0 0 84px; font-size: 14px; color: var(--ink-3, #6b7180); font-weight: 400; }
+  html[data-design] .ops7-list td > :is(select, .ops7-date, .cp):not(#_) { flex: 1; min-width: 0; max-width: none !important; height: 44px; padding: 0 30px 0 12px; border-radius: 12px !important; font-size: 15px !important; }
+  html[data-design] .ops7-list td > .ops7-date:not(#_) { padding: 0 12px; background: var(--ctl, #e3e8f4); }
+}
+@media (max-width: 760px) {
+  html[data-design] .ops7-list td > .cp:not(#_) { padding: 0; }
+  .ops7-list .cp-btn { width: 100%; height: 44px; border-radius: 12px; font-size: 15px; }
+}
