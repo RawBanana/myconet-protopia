@@ -17,6 +17,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
+import { countRequest } from './VisitCount'
 import { cardOf, chosenLabel, freeFor, fullNights, groupKinds, kindInfos, linkedFirst, oneIn, type KindInfo } from './kinds'
 import { INCL_VAT, NotFree, PLUS_VAT, PlaceCards, PlacePop } from './places'
 import { PhoneField, showPhone } from './PhoneField'
@@ -303,6 +304,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
       return
     }
     if (mode === 'edit') { onDone?.(); router.refresh(); return }
+    if (!signedIn) countRequest(applying ? 'apprentice' : 'stay')
     try { sessionStorage.removeItem(saveKey.current) } catch { /* nothing kept */ }
     saveKey.current = ''
     setPassword('')

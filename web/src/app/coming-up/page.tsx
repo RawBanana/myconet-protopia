@@ -3,6 +3,7 @@ import { PageHeader, EmptyState } from '@/core/components/v4'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { createClient } from '@/core/lib/supabase/server'
 import { STAY_SETTINGS } from '@/modules/m20-stays/lib/config'
+import { VisitCount } from '@/modules/m20-stays/book/VisitCount'
 import { publicBookingOpen } from '@/modules/m20-stays/lib/guard'
 import type { ComingItem } from '@/modules/year/lib'
 import { ComingUp } from '@/modules/year/ComingUp'
@@ -20,6 +21,7 @@ export default async function ComingUpPage() {
   const items = (data ?? []) as ComingItem[]
   return (
     <div className="v4-page">
+      {!user && <VisitCount id={STAY_SETTINGS?.googleAnalyticsId ?? ''} />}
       <PageHeader eyebrow={COMMUNITY_NAME} title="Coming up" subtitle="Programs and events you can join, and ideas we’ll run if enough people want them." />
       {items.length
         ? <ComingUp items={items} email={user?.email ?? null} siteKey={!user && publicBookingOpen() ? STAY_SETTINGS?.turnstileSiteKey ?? '' : ''} canAnswer={!!user || publicBookingOpen()} />

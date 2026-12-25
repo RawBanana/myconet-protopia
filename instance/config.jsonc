@@ -152,6 +152,9 @@
     // Cloudflare Turnstile on the public booking link (the site key is public). Without it and TURNSTILE_SECRET_KEY,
     // the public link stays closed; signed-in "Plan a stay" still works
     "turnstileSiteKey": "0x4AAAAAAGXORG_af_eFy4_r",
+    // The website's Google Analytics measurement id (G-…, not a secret). Counts the public booking page only, and only
+    // for visitors who said yes to counting on the website. Empty = off
+    "googleAnalyticsId": "",
     // Stays' emails, from Protopia's Gmail (password: the STAYS_SMTP_PASSWORD secret). With no secret, each message
     // is written into the stay's log instead
     "email": { "from": "protopiaregenhood@gmail.com", "smtpHost": "smtp.gmail.com", "smtpPort": 465 },

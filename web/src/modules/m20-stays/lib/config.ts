@@ -7,6 +7,7 @@
  * (public.stay_settings) and the hospitality lead (a lead of a circle with the "hosting" duty).
  */
 
+import { goodAnalyticsId } from './visit-count'
 import { wiseBase } from './wise-link'
 
 export interface StayDetail { label: string; value: string }
@@ -24,6 +25,8 @@ export interface StaySettings {
   wise: { details: StayDetail[]; payMe: string }
   /** Cloudflare Turnstile site key for the public booking link; empty = the public link stays closed */
   turnstileSiteKey: string
+  /** The website's Google Analytics measurement id, for the public booking page only; empty = off (lib/visit-count.ts) */
+  googleAnalyticsId: string
   /** What a guest agrees to before paying: the community's values (from the Blueprint), the Community Agreements and
    *  the stay agreement. `note` and `stayNote` are paths in the second brain (knowledge.repo), read live
    *  (lib/agreements.ts) and versioned by their front matter; without them, `url` is linked and `version` kept */
@@ -65,6 +68,7 @@ function read(): StaySettings | null {
         payMe: typeof v.wise?.payMe === 'string' ? v.wise.payMe.trim() : '',
       },
       turnstileSiteKey: typeof v.turnstileSiteKey === 'string' ? v.turnstileSiteKey : '',
+      googleAnalyticsId: goodAnalyticsId(v.googleAnalyticsId),
       agreements: {
         version: typeof v.agreements?.version === 'string' && v.agreements.version.trim() ? v.agreements.version.trim().slice(0, 40) : 'draft',
         url: typeof v.agreements?.url === 'string' ? v.agreements.url : '',
