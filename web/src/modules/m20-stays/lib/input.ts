@@ -4,6 +4,7 @@
  * in words a guest understands.
  */
 import { isCampSpot } from './camping'
+import { campChannel } from './camping-sites'
 import type { StayAnswers } from './types'
 
 export interface PersonInput { firstName: string; lastName: string; email: string | null; isChild: boolean; age: number | null }
@@ -110,6 +111,9 @@ export function parseVia(via: unknown): { channel: string | null; username: stri
   if (!v) return { channel: null, username: null, note: null }
   const [a, b] = v.split(':')
   if (b) return { channel: a || 'member', username: b, note: v }
+  // A camping page or listing: the note keeps which one, for its name (show.ts, sourceLabel) and the Camping page's results
+  const camp = campChannel(v)
+  if (camp) return { channel: camp, username: null, note: v }
   const known = ['website', 'instagram', 'facebook', 'whatsapp', 'google', 'newsletter', 'mastodon', 'workaway', 'website-form', 'badge']
   return known.includes(a) ? { channel: a, username: null, note: v } : { channel: 'link', username: a, note: v }
 }

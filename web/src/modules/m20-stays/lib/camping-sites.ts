@@ -1,0 +1,48 @@
+/** The websites camping is listed on, by the ?via= of each one's booking link (camping_listings.via and name) */
+const CAMP_SITES: Record<string, string> = {
+  'website-camping': 'The camping page on our website',
+  ioverlander: 'iOverlander',
+  pitchup: 'Pitchup',
+  park4night: 'park4night',
+  campspace: 'Campspace',
+  'google-camping': 'Google Maps',
+  openstreetmap: 'OpenStreetMap',
+  airbnb: 'Airbnb',
+  booking: 'Booking.com',
+  hostelworld: 'Hostelworld',
+  expedia: 'Expedia and Hotels.com',
+  agoda: 'Agoda',
+  tripadvisor: 'Tripadvisor',
+  'coliving-com': 'Coliving.com',
+  ecovillage: 'Global Ecovillage Network',
+  ic: 'Intentional Communities (ic.org)',
+  numundo: 'NuMundo',
+  coworker: 'Coworker',
+  wikivoyage: 'Wikivoyage',
+  'apple-maps': 'Apple Maps',
+  'acampando-cr': 'Acampando en Costa Rica (Facebook)',
+  'camping-cr': 'Camping Costa Rica (Facebook)',
+  camplinq: 'CamplinQ',
+  oxit: 'Oxit',
+  alltrails: 'AllTrails',
+  'coliving-community': 'coliving.community',
+  mapmelon: 'Mapmelon',
+  'nomads-com': 'Nomads.com',
+  hostelz: 'Hostelz',
+  govisitcostarica: 'Go Visit Costa Rica',
+  visitcostarica: 'Visit Costa Rica',
+  'bing-places': 'Bing Places',
+  encuentra24: 'Encuentra24',
+  hipcamp: 'Hipcamp',
+  thedyrt: 'The Dyrt',
+  campendium: 'Campendium',
+  campercontact: 'Campercontact',
+  couchsurfing: 'Couchsurfing',
+  warmshowers: 'Warmshowers',
+  glampinghub: 'Glamping Hub',
+}
+
+/** A camping link's website in words, or null when the link isn't one of camping's */
+export const campSite = (via: string | null | undefined): string | null => (via && Object.hasOwn(CAMP_SITES, via) ? CAMP_SITES[via] : null)
+/** Where a camping link's requests come from: our own website, or a camping website */
+export const campChannel = (via: string): 'website' | 'camping' | null => (campSite(via) ? (via === 'website-camping' ? 'website' : 'camping') : null)

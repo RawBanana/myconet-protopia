@@ -51,10 +51,10 @@ export function listingText(words: ListingWords, lang: ListingLang, f: ListingFa
     `Natural camping with your own tent on 14 hectares of forest and farm in Cabanga, Alajuela. Choose your own spot, alone or in a group of up to ${f.largest}. Rivers, a waterfall, shared hot showers and toilets, wifi. It rains often, so bring a waterproof tent. Tents only, no campervans.`, price, book,
   )
   if (words === 'facts') return es ? [
-    'Nombre: Protopia', 'Tipo: camping, solo tiendas', 'Lugar: Cabanga (Pueblo Nuevo), Alajuela, Costa Rica', `Grupos: hasta ${f.largest} personas por lugar`,
+    'Nombre: Protopia', 'Tipo: camping, solo tiendas (traiga la suya)', 'Lugar: Cabanga (Pueblo Nuevo), Alajuela, Costa Rica', `Grupos: hasta ${f.largest} personas por lugar`,
     'Servicios: duchas calientes, baños, comidas, wifi', 'Vehículos en el terreno: no', `Precio: ${price}`, `Reservas: ${book}`,
   ].join('\n') : [
-    'Name: Protopia', 'Type: campsite, tents only', 'Place: Cabanga (Pueblo Nuevo), Alajuela, Costa Rica', `Groups: up to ${f.largest} people a spot`,
+    'Name: Protopia', 'Type: campsite, tents only (bring your own)', 'Place: Cabanga (Pueblo Nuevo), Alajuela, Costa Rica', `Groups: up to ${f.largest} people a spot`,
     'Facilities: hot showers, toilets, meals, wifi', 'Vehicles on the ground: no', `Price: ${price}`, `Booking: ${book}`,
   ].join('\n')
   if (words === 'community') return es ? p(
@@ -67,10 +67,10 @@ export function listingText(words: ListingWords, lang: ListingLang, f: ListingFa
     `Camping is ${price}`, book,
   )
   return es ? p(
-    'Hola. En Protopia, una finca comunitaria en Cabanga, Alajuela, abrimos un camping natural: 14 hectáreas de bosque con ríos y catarata, tres comidas al día y duchas calientes.', price,
+    'Hola. En Protopia, una finca comunitaria en Cabanga, Alajuela, abrimos un camping natural para quienes traen su tienda: 14 hectáreas de bosque con ríos y catarata, tres comidas al día y duchas calientes.', price,
     '¿Podrían incluirnos o compartirlo? Con gusto les enviamos fotos y los datos que necesiten.', book,
   ) : p(
-    'Hello. Protopia, a community farm in Cabanga, Alajuela, now has natural camping: 14 hectares of forest with rivers and a waterfall, three meals a day and hot showers.', price,
+    'Hello. Protopia, a community farm in Cabanga, Alajuela, now has natural camping for people with their own tent: 14 hectares of forest with rivers and a waterfall, three meals a day and hot showers.', price,
     'Could you list us or share it? We’re happy to send photos and any details you need.', book,
   )
 }

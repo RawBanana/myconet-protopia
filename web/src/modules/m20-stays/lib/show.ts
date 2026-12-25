@@ -1,5 +1,6 @@
 /** How stays are written on screen and in emails: dates, money, names, WhatsApp. */
 import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { campSite } from './camping-sites'
 import { EARLY, type Stage } from './stages'
 import type { StayPersonRow } from './types'
 import { fmtDate } from '@/core/lib/format'
@@ -80,8 +81,10 @@ export function sourceLabel(channel: string | null, note: string | null, byName?
     website: 'The website', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google',
     newsletter: 'The newsletter', 'website-form': 'The old website form', member: 'A member', badge: 'A badge someone shared', portal: 'Stay with us, in the portal',
     // Imported from the room bookings before Stays existed: not the Bookings page (QA, 29 Nov)
-    bookings: 'Imported room booking',
+    bookings: 'Imported room booking', camping: 'A camping website',
   }
+  const site = campSite(note)
+  if (site && ['website', 'camping', 'link'].includes(c)) return site
   const base = named[c] ?? (c ? c[0].toUpperCase() + c.slice(1) : '')
   if (byName) return base ? `${base}, shared by ${byName}` : `Shared by ${byName}`
   return base || (note ? note : 'Not known')

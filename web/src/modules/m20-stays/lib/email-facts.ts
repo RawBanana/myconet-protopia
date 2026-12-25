@@ -7,6 +7,8 @@
 import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { stayPrice } from './work-trade'
 import { chosenLabel } from '../book/kinds'
+import { CAMP_SPOTS, isCampSpot } from './camping'
+import { isCampsite } from './room-group'
 import { sourceLabel } from './show'
 import type { Stage } from './stages'
 import type { StayAnswers } from './types'
@@ -29,6 +31,9 @@ export interface StayFacts {
   hours: number | null
   skills: string[]
   source: string
+  /** Camping: they bring their own tent, and where they'd like it (CAMP_SPOTS) */
+  camping?: boolean
+  campSpot?: string | null
   /** The team's price when they set one, otherwise the estimate from the place's rates */
   total: number | null
   totalIsQuote: boolean
@@ -94,6 +99,7 @@ export async function loadStayFacts(service: Db, stayId: string): Promise<StayFa
       booker: booker ? { first: booker.first_name as string, full: full(booker), phone: (contact?.phone as string | null) ?? null } : null,
       noWhatsapp: answers.no_whatsapp === true,
       hours: (stay.hours_per_week as number | null) ?? null, skills: (stay.skills as string[] | null) ?? [],
+      camping: isCampsite({ tags: item?.tags as string[] | null | undefined }), campSpot: isCampSpot(answers.camp_spot) ? CAMP_SPOTS[answers.camp_spot] : null,
       source: sourceLabel(stay.source_channel as string | null, stay.source_note as string | null, null, answers.heard_from),
       total: bookedBefore ? null : quote ?? (est ? Math.round(est.total) : null), totalIsQuote: quote !== null,
       deposit: stay.deposit_amount === null || stay.deposit_amount === undefined ? null : Number(stay.deposit_amount),
