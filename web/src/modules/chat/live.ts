@@ -21,6 +21,9 @@ const tell = () => watchers.forEach(f => f())
 
 export const chatDb = () => createClient() as unknown as SupabaseClient
 
+/** The topics as last read; null before the first time */
+export const homeNow = () => home
+
 export function setHome(next: ChatHome) { home = next; tell() }
 
 let asking = 0

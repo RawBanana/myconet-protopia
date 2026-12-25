@@ -10,7 +10,7 @@ import AppShell from '@/core/components/shell/AppShell'
 import { createClient } from '@/core/lib/supabase/server'
 import { loadCircleRows } from '@/core/lib/circles-server'
 import { CirclesProvider } from '@/core/components/CirclesProvider'
-import { loadBranding } from '@/core/lib/branding-server'
+import { loadBranding, loadBrandingForHead } from '@/core/lib/branding-server'
 import { BrandingProvider } from '@/core/components/BrandingProvider'
 import { COMMUNITY_NAME, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { loadMenuState } from '@/core/lib/menu-server'
@@ -35,7 +35,7 @@ const DESCRIPTION = JOIN_AT_ONCE
 
 // The link preview (WhatsApp, Slack, social media) uses the community's share image, else its banner
 export async function generateMetadata(): Promise<Metadata> {
-  const branding = await loadBranding(await createClient())
+  const branding = await loadBrandingForHead(await createClient())
   const image = branding.share_image_url ?? branding.banner_url
   return {
     metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,

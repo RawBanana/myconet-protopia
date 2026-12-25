@@ -5,7 +5,7 @@
  * team may read with their own session, plus the sign-in list (service role, one call) to tell who has an account.
  */
 import { startMonth } from '../lib/show'
-import { createServiceClient } from '@/core/lib/supabase/service'
+import { signInList } from './sign-ins'
 import { balanceDue, chargesTotal } from '../lib/deal'
 import { wisePayMe } from '../lib/config'
 import { inclVat, moneyElsewhere } from '../lib/money'
@@ -125,37 +125,35 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
   // The stay page's rule (lib/clash.ts): same place, same nights, asking or booked, not a room shared on purpose
   const clashes = clashMap(data.stays)
   const bookerIds = data.people.filter(p => p.is_booker).map(p => p.id)
-  const [{ data: events }, { data: contacts }] = await Promise.all([
+  // Profiles of everyone on a stay (photo, shown to members), and with "Everyone" the rest of the portal
+  const pids = [...new Set(data.people.map(p => p.profile_id).filter(Boolean))] as string[]
+  const PROFILE = 'id, first_name, last_name, avatar_url, show_to_members'
+  // Together, not one after the other: each was its own trip to the database
+  const [{ data: events }, { data: contacts }, signIns, { data: profs }, { data: pres }] = await Promise.all([
     stayIds.length ? supabase.from('stay_events').select('stay_id, at, kind, body').order('at', { ascending: false }).limit(3000) : Promise.resolve({ data: [] }),
     bookerIds.length ? supabase.from('stay_contacts').select('person_id, phone, arrival').in('person_id', data.people.map(p => p.id)) : Promise.resolve({ data: [] }),
+    // Without it, everyone with a profile shows as "guest"
+    signInList().catch(() => []),
+    everyone ? supabase.from('user_profiles').select(PROFILE).order('first_name').limit(2000)
+      : pids.length ? supabase.from('user_profiles').select(PROFILE).in('id', pids) : Promise.resolve({ data: [] }),
+    // Where they are, by the team's word (readable by admins and the hospitality lead only)
+    supabase.from('presence').select('profile_id, presence, note, ends_on'),
   ])
   const lastEvent = new Map<string, Pick<StayEventRow, 'at' | 'kind' | 'body'>>()
   for (const e of (events ?? []) as StayEventRow[]) if (!lastEvent.has(e.stay_id)) lastEvent.set(e.stay_id, e)
   const phoneOf = new Map(((contacts ?? []) as { person_id: string; phone: string | null }[]).map(c => [c.person_id, c.phone]))
   const arrivalOf = new Map(((contacts ?? []) as { person_id: string; arrival: unknown }[]).map(c => [c.person_id, c.arrival]))
 
-  // Who has an account (a confirmed email that isn't a placeholder): the sign-in list, one call per 1,000 people
+  // Who has an account (a confirmed email that isn't a placeholder)
   const accounts = new Map<string, { email: string | null; confirmed: boolean }>()
-  try {
-    const { data: list } = await createServiceClient().auth.admin.listUsers({ page: 1, perPage: 1000 })
-    // Ghost profiles (people from the old sheets, app_metadata.ghost) have no account and no email we can write to
-    for (const u of list?.users ?? []) accounts.set(u.id, { email: realEmail(u.email), confirmed: !!u.email_confirmed_at && !u.user_metadata?.placeholder && !u.app_metadata?.ghost })
-  } catch { /* without it, everyone with a profile shows as "guest" */ }
+  // Ghost profiles (people from the old sheets, app_metadata.ghost) have no account and no email we can write to
+  for (const u of signIns) accounts.set(u.id, { email: realEmail(u.email), confirmed: !!u.email_confirmed_at && !u.user_metadata?.placeholder && !u.app_metadata?.ghost })
 
-  // Profiles of everyone on a stay (photo, shown to members), and with "Everyone" the rest of the portal
-  const pids = [...new Set(data.people.map(p => p.profile_id).filter(Boolean))] as string[]
-  const { data: profs } = everyone
-    ? await supabase.from('user_profiles').select('id, first_name, last_name, avatar_url, show_to_members').order('first_name').limit(2000)
-    : pids.length ? await supabase.from('user_profiles').select('id, first_name, last_name, avatar_url, show_to_members').in('id', pids) : { data: [] }
   const profile = new Map((profs ?? []).map(p => [p.id as string, p as { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; show_to_members: boolean | null }]))
 
-  // Where they are, by the team's word (readable by admins and the hospitality lead only)
   const presenceOf = new Map<string, ContactRow['presence']>()
-  {
-    const { data: pres } = await supabase.from('presence').select('profile_id, presence, note, ends_on')
-    for (const p of (pres ?? []) as { profile_id: string; presence: 'on_site' | 'away' | 'test'; note: string; ends_on: string | null }[]) {
-      if (!p.ends_on || p.ends_on >= today) presenceOf.set(p.profile_id, { kind: p.presence, note: p.note, endsOn: p.ends_on })
-    }
+  for (const p of (pres ?? []) as { profile_id: string; presence: 'on_site' | 'away' | 'test'; note: string; ends_on: string | null }[]) {
+    if (!p.ends_on || p.ends_on >= today) presenceOf.set(p.profile_id, { kind: p.presence, note: p.note, endsOn: p.ends_on })
   }
   const stayById = new Map(data.stays.map(s => [s.id, s]))
   const chargesOf = new Map<string, StaysData['charges']>()
