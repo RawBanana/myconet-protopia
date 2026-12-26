@@ -1,0 +1,37 @@
+/* Coming and going, hand over, and what stopped (modules/ties): a thumb first, 44px to touch */
+.tie-list, .tie-items, .tie-moved ul { list-style: none; margin: 0; padding: 0; }
+.tie-list { padding: 4px 14px; background: var(--surface, #fff); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule-soft, rgba(17,19,23,.10)); }
+.tie-list > li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+.tie-list > li + li, .tie-items > li + li { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.10)); }
+.tie-list .v4-btn { min-height: 44px; flex: none; }
+.tie-icon { flex: none; color: var(--ink-3, #6b7180); }
+.tie-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tie-main b { font-size: 15px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
+.tie-main small, .tie-card small { font-size: 13px; line-height: 1.35; color: var(--ink-3, #6b7180); }
+.tie-hint { margin: 8px 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--ink-3, #6b7180); }
+.tie-error { margin: 8px 4px 0; font-size: 13.5px; color: var(--red-ink, #ae3a35); }
+
+.tie-notice { display: flex; gap: 12px; align-items: center; min-height: 56px; margin: 0 0 10px; padding: 10px 16px; border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--rule-soft, rgba(17,19,23,.10)); color: var(--ink, #111317); text-decoration: none; }
+.tie-notice span { flex: 1; min-width: 0; }
+.tie-notice b { font-size: 15px; font-weight: 600; }
+.tie-notice small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2, #3a3f4a); }
+.tie-notice--bad { color: var(--red-ink, #ae3a35); }
+
+.tie-cards { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 860px) { .tie-cards { grid-template-columns: 1fr 1fr; } }
+.tie-card { display: grid; gap: 10px; min-width: 0; }
+.tie-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tie-card h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.tie-items > li { display: flex; align-items: center; gap: 8px; }
+.tie-items label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; cursor: pointer; }
+.tie-items input { flex: none; width: 22px; height: 22px; margin: 0; }
+.tie-items label span { min-width: 0; display: grid; }
+.tie-items b { font-size: 15px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.tie-items a, .tie-elsewhere a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--ink-2, #3a3f4a); text-decoration: underline; text-underline-offset: 3px; }
+.tie-give { display: flex; gap: 8px; }
+.tie-give select { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
+.tie-give .v4-btn, .tie-other .v4-btn, .tie-moved .v4-btn { min-height: 44px; flex: none; }
+.tie-elsewhere { display: grid; justify-items: start; }
+.tie-moved li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.tie-moved li span { min-width: 0; overflow-wrap: anywhere; }
+.tie-moved em { font-style: normal; color: var(--ink-3, #6b7180); }

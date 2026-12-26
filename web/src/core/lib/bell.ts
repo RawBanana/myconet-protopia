@@ -11,6 +11,7 @@ import type { Db } from '@/core/types/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChatHome } from '@/modules/chat/lib'
 import { homeNow } from '@/modules/chat/live'
+import { loadTies, tieNeeds } from '@/modules/ties/ties'
 
 /**
  * What the bell in the top bar shows (AppTopBar › BellPanel). Nothing is stored for it:
@@ -71,6 +72,9 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
   const home = moduleOn('chat') ? homeNow() : null
   const chatP = home ? { data: home } : moduleOn('chat') ? chat.rpc('chat_home') : null
   const chatReportsP = moduleOn('chat') && isAdmin(role) ? chat.rpc('chat_reported') : null
+
+  // Who leaves with things in their name, the brain's open questions and, for admins, what stopped (modules/ties)
+  const tiesP = loadTies(supabase)
 
   const [proposalsRes, tasksRes, myProjectsRes, appsRes, bookingsRes, myAgreementsRes, rsvpRes, profileRes, teamsRes, badgesRes] = await Promise.all([
     // Open proposals, with every vote and the voter's role (for "you haven't voted" and "approved")
@@ -141,6 +145,8 @@ export async function loadBell(supabase: Db, userId: string, role: string): Prom
   if (bookings) needs.push({ key: 'bookings', icon: 'bed', title: `${plural(bookings, 'booking request')} to answer`, line: 'Admins', href: BOOKING_REQUESTS.href })
   const reports = (await reportsP)?.count ?? 0
   if (reports) needs.push({ key: 'reports', icon: 'flag', title: `${plural(reports, 'new report')} (bugs and feature requests)`, line: 'Admins', href: '/admin/reports' })
+
+  needs.push(...tieNeeds(await tiesP))
 
   // The chat: someone mentioned you needs you; other new messages are news. Admins: messages people reported
   if (chatRes?.data) {

@@ -12,6 +12,7 @@ import { addDays, partyName, todayKey } from '@/modules/m20-stays/lib/show'
 import type { StayPaymentRow, StayRow } from '@/modules/m20-stays/lib/types'
 import { moduleOn } from '@/core/lib/modules'
 import { readChat } from '@/modules/chat/server'
+import { beat } from '@/modules/ties/beat'
 
 /**
  * Stays' daily jobs, once a morning: POST with the x-stays-key header = the STAYS_DAILY_SECRET secret. The Worker's
@@ -205,6 +206,7 @@ export async function POST(req: NextRequest) {
   // 6. Ideas from the chat. A failure is reported here and tried again tomorrow; the stays' jobs are done by now
   const chat = moduleOn('chat') ? await readChat().catch(e => (e instanceof Error ? e.message : String(e))) : 'off'
 
+  await beat(service, 'portal-daily', 26)
   return NextResponse.json({ ok: true, day: today, done, summary, forgot, chat })
 }
 

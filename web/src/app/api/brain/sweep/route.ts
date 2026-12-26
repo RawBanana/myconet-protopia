@@ -5,6 +5,7 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { saveNote, secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { aiReady, lookAround, saveSorted, sortNote } from '@/modules/brain/ai'
 import { brainNote, CHECK_COLUMNS, NOTE_COLUMNS, path, STEP_COLUMNS, type Check, type Measure, type Note, type Step } from '@/modules/brain/lib'
+import { beat } from '@/modules/ties/beat'
 import { CHOICE_COLUMNS, choiceWords, type Chosen } from '@/modules/brain/session'
 
 // Once a day (private.brain_daily, pg_cron, the meeting agent's key): sort what wasn't sorted yet, read the meetings of
@@ -58,5 +59,6 @@ export async function POST(req: NextRequest) {
       report.written = true
     } catch (e) { errors.push(`second brain: ${(e as Error).message}`) }
   }
+  await beat(db, 'portal-brain', 26, errors.join('; ') || undefined)
   return NextResponse.json({ ...report, errors })
 }
