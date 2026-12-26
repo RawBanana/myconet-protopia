@@ -16,6 +16,8 @@ import { stayPrice, workTradeOf, type PricedRoom } from '../lib/work-trade'
 import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { EVENT_LABEL } from '../lib/event-words'
 import { clashMap, type Clash } from '../lib/clash'
+import { closedHit, type ClosedDays } from '../lib/closed-days'
+import { closedDays } from '../lib/closed-days-server'
 import { statusOf, type Stage, type Status } from '../lib/stages'
 import { PAY_METHOD_LABEL, type StayEventRow, type StayPaymentRow, type StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
@@ -57,6 +59,8 @@ export interface ContactRow {
     due: number | null
     /** Other stays that want the same place on some of the same nights (lib/clash.ts: the stay page's rule) */
     clash?: Clash[]
+    /** Nights of theirs that an event closed to other guests (lib/closed-days.ts): Approve warns */
+    closedOn?: ClosedDays | null
     /** The booker agreed in Finish booking, or opened their private link: the link is no longer what's missing */
     agreed: boolean; linkOpened: boolean
   }
@@ -129,7 +133,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
   const pids = [...new Set(data.people.map(p => p.profile_id).filter(Boolean))] as string[]
   const PROFILE = 'id, first_name, last_name, avatar_url, show_to_members'
   // Together, not one after the other: each was its own trip to the database
-  const [{ data: events }, { data: contacts }, signIns, { data: profs }, { data: pres }] = await Promise.all([
+  const [{ data: events }, { data: contacts }, signIns, { data: profs }, { data: pres }, closed] = await Promise.all([
     stayIds.length ? supabase.from('stay_events').select('stay_id, at, kind, body').order('at', { ascending: false }).limit(3000) : Promise.resolve({ data: [] }),
     bookerIds.length ? supabase.from('stay_contacts').select('person_id, phone, arrival').in('person_id', data.people.map(p => p.id)) : Promise.resolve({ data: [] }),
     // Without it, everyone with a profile shows as "guest"
@@ -138,6 +142,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       : pids.length ? supabase.from('user_profiles').select(PROFILE).in('id', pids) : Promise.resolve({ data: [] }),
     // Where they are, by the team's word (readable by admins and the hospitality lead only)
     supabase.from('presence').select('profile_id, presence, note, ends_on'),
+    closedDays(supabase),
   ])
   const lastEvent = new Map<string, Pick<StayEventRow, 'at' | 'kind' | 'body'>>()
   for (const e of (events ?? []) as StayEventRow[]) if (!lastEvent.has(e.stay_id)) lastEvent.set(e.stay_id, e)
@@ -240,7 +245,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
         application: s.answers?.apprentice ? [`From ${startMonth(s.answers.apprentice.start)}`, s.answers.apprentice.tracks.join(', '), s.answers.apprentice.scholarship ? 'asks for a scholarship' : ''].filter(Boolean).join(' · ') : null,
         total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
         canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
-        holdUntil: s.hold_until, due, clash: clashes.get(s.id),
+        holdUntil: s.hold_until, due, clash: clashes.get(s.id), closedOn: closedHit(closed, { checkIn: s.check_in, checkOut: s.check_out }),
         askedDates: s.asked_check_in && s.asked_check_out ? { checkIn: s.asked_check_in, checkOut: s.asked_check_out } : null,
         agreed: !!s.agreed_at, linkOpened: !!booker?.link_opened_at,
       },

@@ -395,6 +395,15 @@ form. Children have no profile.
 (`issueLink`) and the older ones keep working; a lost link gets a new one. Opening one the first time confirms the
 email (`stay_people.link_opened_at`).
 
+## Days with no other guests
+
+An admin ticks **No other guests on these days** on a calendar event (`events.closes_stays`) when a group has the whole
+place. `lib/closed-days.ts`: every night from the day the event starts through the day it ends is closed to new
+requests, on the calendars, in the form and on the server (request, change a request, ask for other dates). Guests read
+"closed for a private event", never whose. A stay that exists keeps its nights; the team can still add and approve
+people on closed days (Approve warns), which is how the event's own guests get in. Only admins set the tick or move the
+event's dates (`private.events_guard_closes_stays`).
+
 ## Keeping personal data
 
 The database keeps `purge_after` up to date: phone, arrival details and the emergency contact 12 months after the

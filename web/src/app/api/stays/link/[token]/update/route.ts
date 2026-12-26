@@ -4,6 +4,8 @@ import { inviteCompanions } from '@/modules/m20-stays/book/private-server'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { campProblem } from '@/modules/m20-stays/lib/camping'
 import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
+import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
+import { closedDays } from '@/modules/m20-stays/lib/closed-days-server'
 import { isCampsite } from '@/modules/m20-stays/lib/room-group'
 import { parseStayInput } from '@/modules/m20-stays/lib/input'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
@@ -32,6 +34,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const parsed = parseStayInput({ ...body, people }, { needEmail: true, needPhone: true, today: todayKey() })
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const v = parsed.value
+  // Closed for a private event: the nights they asked for before stay theirs to keep, new ones can't be added
+  const closed = closedHit(await closedDays(service), v, { checkIn: stay.check_in, checkOut: stay.check_out })
+  if (closed) return NextResponse.json({ error: closedSay(closed, todayKey()) }, { status: 409 })
   if (v.itemId) {
     const { data: item } = await service.from('booking_items').select('category, is_active, tags, capacity').eq('id', v.itemId).maybeSingle()
     if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })

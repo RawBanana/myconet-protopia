@@ -3,6 +3,8 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { askError, CAN_ASK_DATES } from '@/modules/m20-stays/lib/asked-dates'
 import { askedPriceChange, bedTakenFrom } from '@/modules/m20-stays/lib/asked-dates-server'
+import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
+import { closedDays } from '@/modules/m20-stays/lib/closed-days-server'
 import { nights } from '@/modules/m20-stays/lib/deal'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toTeam } from '@/modules/m20-stays/lib/messages'
@@ -28,6 +30,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const checkIn = typeof b.checkIn === 'string' ? b.checkIn : '', checkOut = typeof b.checkOut === 'string' ? b.checkOut : ''
   const bad = askError(stay, checkIn, checkOut, todayKey())
   if (bad) return NextResponse.json({ error: bad }, { status: 400 })
+  const closed = closedHit(await closedDays(service), { checkIn, checkOut }, { checkIn: stay.check_in, checkOut: stay.check_out })
+  if (closed) return NextResponse.json({ error: closedSay(closed, todayKey()) }, { status: 409 })
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) || null : null
 
   const { error } = await service.from('stays').update({ asked_check_in: checkIn, asked_check_out: checkOut, asked_at: new Date().toISOString(), asked_note: note }).eq('id', stay.id)

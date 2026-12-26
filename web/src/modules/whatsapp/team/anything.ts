@@ -16,7 +16,7 @@
 export const PART_KINDS = ['answer', 'task', 'task_update', 'brain', 'feedback', 'correction', 'shop_add', 'shop_bought', 'shop_missing', 'needs_ok', 'unsorted'] as const
 export type PartKind = (typeof PART_KINDS)[number]
 const NOTE_KINDS = ['fact', 'decision', 'lesson', 'risk', 'idea', 'question'] as const
-const FIELDS = ['email', 'phone', 'diet', 'leaving', 'name', 'other'] as const
+const FIELDS = ['email', 'phone', 'diet', 'allergies', 'leaving', 'name', 'other'] as const
 const STATUSES = ['backlog', 'in_progress', 'review', 'done'] as const
 
 const GAP_CONTROLS = ['next', 'pause', 'one_by_one', 'together', 'person'] as const
@@ -28,6 +28,10 @@ export interface AnythingContext {
   /** Open data gaps; `asked`: the question we sent them last and they haven't answered */
   gaps: (Keyed & { asked: boolean })[]
   people: Keyed[]
+  /** Dated items of the year, for who leads them and when they are */
+  events: Keyed[]
+  /** On a stay but with no profile yet: only for finding them again by name */
+  staying: string[]
   tasks: (Keyed & { who: string | null; status: string; due_date: string | null })[]
   /** What their last message saved, for "undo" */
   last: Keyed[]
@@ -52,6 +56,8 @@ export type AnythingItem =
   | { kind: 'shop_bought'; item_ids: string[]; title: string; quantity: string; price: number | null; currency: string; receipt: boolean; text: string }
   | { kind: 'shop_missing'; item_ids: string[]; text: string }
   | { kind: 'needs_ok' | 'unsorted' | 'passed_on'; text: string }
+  /** Someone to add, or someone we have with other dates (private.whatsapp_add_person finds them by name) */
+  | { kind: 'person_add'; name: string; email: string; phone: string; arriving: string | null; leaving: string | null; here: boolean; event_id: string | null; leads: boolean; for_event: boolean; stay_type: string; is_new: boolean; text: string }
   | { kind: 'undo'; capture_id: string }
   /** What they want to do with the questions themselves (private.data_gap_control) */
   | { kind: 'gaps'; do: (typeof GAP_CONTROLS)[number]; person_id: string | null }
@@ -67,10 +73,11 @@ export interface AnythingRead {
 
 const str = { type: 'string' } as const
 const orNull = (s: object) => ({ anyOf: [s, { type: 'null' }] })
+const STAY_TYPES = ['guest', 'digital_nomad', 'volunteer', 'event', 'team', 'staff'] as const
 export const ANYTHING_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['for_guest_services', 'small_talk', 'parts', 'undo', 'confirm', 'questions', 'questions_person', 'say'],
+  required: ['for_guest_services', 'small_talk', 'parts', 'new_people', 'undo', 'confirm', 'questions', 'questions_person', 'say'],
   properties: {
     for_guest_services: { type: 'boolean', description: 'The whole message is about their own laundry or booking a stay for themselves' },
     small_talk: { type: 'boolean', description: 'Only a thank you, a greeting or an emoji: nothing to save' },
@@ -103,6 +110,29 @@ export const ANYTHING_SCHEMA = {
         },
       },
     },
+    new_people: {
+      type: 'array',
+      description: 'People to add, or to give other dates. Usually empty',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'text', 'email', 'phone', 'arriving', 'leaving', 'here_now', 'event', 'leads_event', 'for_event', 'stay_type', 'is_new'],
+        properties: {
+          name: { ...str, description: 'First and last name as they said it, nothing else' },
+          text: { ...str, description: 'What they said about this person, in English' },
+          email: { ...str, description: 'Or ""' },
+          phone: { ...str, description: 'Or ""' },
+          arriving: { ...str, description: 'YYYY-MM-DD if they gave a day, else ""' },
+          leaving: { ...str, description: 'YYYY-MM-DD if they gave a day, else ""' },
+          here_now: { type: 'boolean', description: 'They said this person is here at the moment' },
+          event: { ...str, description: 'The event key this is about, e.g. "E2", else ""' },
+          leads_event: { type: 'boolean', description: 'They lead or organise that event' },
+          for_event: { type: 'boolean', description: 'They stay for the days of that event' },
+          stay_type: { type: 'string', enum: ['', ...STAY_TYPES], description: 'Only if they said it' },
+          is_new: { type: 'boolean', description: 'We asked if it is someone we already have, and they said it is someone else' },
+        },
+      },
+    },
     undo: { type: 'array', items: { type: 'string', description: 'A key from <last>, e.g. "U1"' } },
     confirm: {
       type: 'array',
@@ -117,7 +147,7 @@ export const ANYTHING_SCHEMA = {
 export function clean(s: unknown, max = 2000): string {
   return String(s ?? '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '')
-    .replace(/<\/?(message|gaps|people|tasks|last|waiting|shopping|chat|system)[^>]*>/gi, '')
+    .replace(/<\/?(message|gaps|people|tasks|last|waiting|shopping|chat|events|staying|system)[^>]*>/gi, '')
     .trim()
     .slice(0, max)
 }
@@ -134,6 +164,8 @@ export function anythingFrom(raw: unknown): AnythingContext | null {
     language: r.language === 'es' ? 'es' : 'en',
     gaps: keyed(r.gaps, 'G', 'text').map(({ row, ...k }) => ({ ...k, asked: row.asked === true })),
     people: keyed(r.people, 'P', 'name').map(({ key, id, text }) => ({ key, id, text })),
+    events: keyed(r.events, 'E', 'text').map(({ key, id, text }) => ({ key, id, text })),
+    staying: rows(r.staying).map(x => clean(x.text, 200)).filter(Boolean),
     tasks: keyed(r.open_tasks, 'T', 'title').map(({ row, ...k }) => ({ ...k, who: typeof row.who === 'string' ? clean(row.who, 60) : null, status: String(row.status ?? ''), due_date: typeof row.due_date === 'string' ? row.due_date : null })),
     last: keyed(r.last, 'U', 'text').map(({ key, id, text }) => ({ key, id, text })),
     waiting: keyed(r.waiting, 'W', 'text').map(({ key, id, text }) => ({ key, id, text })),
@@ -178,15 +210,16 @@ export function anythingSystem(community = 'Protopia'): string {
   return `You sort WhatsApp messages from someone who runs ${community}, a coliving community and regenerative farm in Costa Rica. They speak freely, often in a long voice note turned into text, in English or Spanish. One message can hold several unrelated things. Take it apart and say where each part belongs, so that nothing they said is lost and nothing is saved in the wrong place.
 
 Kinds of part:
-- answer: it answers a gap in <gaps>. ASKED marks what we asked last, so a bare name, address, number or date answers that. When several are ASKED they are about the same person and were one message: make one answer part for each thing they gave, and leave out what they didn't mention. text is the answer alone: "ana@x.org", "+44 7700 900123", "15 January 2027", "vegan", a person's first name as written in <people>. If they say they'll ask, will find out later or don't know one of them, text for that one is exactly "I'll ask later". If they say the person has none ("he doesn't have an email"), text is exactly "Does not have one". They can answer other gaps too, also about other people.
+- answer: it answers a gap in <gaps>. ASKED marks what we asked last, so a bare name, address, number or date answers that. When several are ASKED they are about the same person and were one message: make one answer part for each thing they gave, and leave out what they didn't mention. text is the answer alone: "ana@x.org", "+44 7700 900123", "15 January 2027", "vegan", a person's first name as written in <people>. If they say they'll ask, will find out later or don't know one of them, text for that one is exactly "I'll ask later". If they say the person has none ("he doesn't have an email"), text is exactly "Does not have one". They can answer other gaps too, also about other people. An allergy is never an answer: "Food: shrimp allergy" is a correction with field allergies, and "gluten free, no rice" is the answer "gluten free" plus allergies "rice". When the person who leads something isn't in <people>, use new_people with leads_event instead of an answer.
 - task: something that needs doing, by someone. person only if they said who, title short and starting with a verb, text with every detail.
 - task_update: news about a task in <tasks>: done, started, a new day, another person, a detail. Only when it is clearly that task.
 - brain: how ${community} works or should work: a fact, decision, lesson, risk, idea or open question that is worth remembering. A rule ("nobody parks past the gate") is a decision.
 - feedback: about the portal (the app or website) or this WhatsApp assistant itself: something broken (is_bug true) or something to change or add (is_bug false).
-- correction: someone's details are wrong or missing and it isn't a gap in <gaps>. field and the right value. Use "other" for anything besides email, phone, diet (everything, vegetarian, vegan, gluten free), leaving date, or the name people see.
+- correction: someone's details are wrong or missing and it isn't a gap in <gaps>. field and the right value. Use "other" for anything besides email, phone, diet (everything, vegetarian, vegan, gluten free), allergies, leaving date, or the name people see. allergies: what they are allergic to or don't eat ("shrimp", "rice, sugar"), or "none" when they have no allergies. Our kitchen needs it, so it isn't private.
+- new_people (its own list, not a part): someone who isn't in <people> and should be in the portal, because they are here, will stay, or lead an event: "add Ana", "Tom arrives Friday", "Emma organises Wild Week, so she'll be staying for it" (event, leads_event and for_event). Also someone in <staying> whose dates, email or number change; use the name written there. Take what is missing, such as the name, the event or the dates, from <chat>. Leave the days empty when they didn't say them; we ask. Never also save it as a part.
 ${SHOP_KINDS}
 - needs_ok: they ask for something to be deleted, for money to be paid, charged, refunded or priced differently, or for a message to be sent to someone else. Never leave this as another kind. A price they already paid for shopping is not this: it goes with shop_bought.
-- unsorted: anything you can't place with confidence. Also anything private about a named person (health, relationships, conflict, how they behave): never put that in brain, task or feedback.
+- unsorted: anything you can't place with confidence. Also anything private about a named person (illness, relationships, conflict, how they behave; not allergies): never put that in brain, task or feedback.
 
 Rules:
 - Keep their meaning and specifics. Don't add, soften, guess or merge different things. One thing is one part; don't save the same thing twice.
@@ -200,6 +233,7 @@ Rules:
 - confirm: only for things in <waiting>, when they clearly say yes or no to them.
 - questions: what they want to do with our questions, else "". Take it the first time and never ask what they meant by it.
   next: the whole question isn't relevant or not now, skip it, move on, ask something else, they don't know any of it, or they just wave it away ("no", "nah" to a question that can't be answered with no). With parts it means: these, and then the next one.
+  "Come back to Ana" or "Ana later" while we are asking about Ana is next, not person.
   pause: stop asking for today. one_by_one: ask one question at a time. together: ask everything about a person at once.
   person: they want the questions about someone now ("what's missing about Ana?", "do Ana first"); questions_person is that person's key.
   options: they ask what they can do or what their options are. A bare number right after we listed the options picks that line: 2 is one_by_one, 3 is next, 5 is pause.
@@ -228,6 +262,12 @@ ${c.gaps.map(g => `${g.key}. ${g.asked ? 'ASKED: ' : ''}${g.text}`).join('\n') |
 <people>
 ${c.people.map(p => `${p.key} ${p.text}`).join(', ') || '(none)'}
 </people>
+<events>
+${c.events.map(e => `${e.key} ${e.text}`).join('\n') || '(none)'}
+</events>
+<staying>
+${c.staying.join('\n') || '(none)'}
+</staying>
 
 <tasks>
 ${c.tasks.map(t => `${t.key}. ${t.text} (${[t.who ?? 'nobody', t.status, t.due_date ? `due ${t.due_date}` : ''].filter(Boolean).join(', ')})`).join('\n') || '(none)'}
@@ -347,6 +387,21 @@ export function readAnything(c: AnythingContext, raw: unknown, text: string, tod
       if (found.length === keys.length) found.forEach(i => used.add(i))
     } else if (x.kind === 'needs_ok') items.push({ kind: 'needs_ok', text: said })
     else keep()
+  }
+  // An allergy can close the food question, so an answer to that goes first
+  const late = (i: AnythingItem) => i.kind === 'correction' && i.field === 'allergies'
+  items.push(...items.splice(0).sort((a, b) => Number(late(a)) - Number(late(b))))
+  for (const n of c.shopping_only ? [] : list(r.new_people).slice(0, 10)) {
+    if (!n || typeof n !== 'object') continue
+    const x = n as Record<string, unknown>
+    const name = clean(x.name, 120)
+    if (name.length < 2) { if (clean(x.text)) items.push({ kind: 'unsorted', text: clean(x.text) }); continue }
+    const event = id(c.events, x.event)
+    items.push({
+      kind: 'person_add', name, email: clean(x.email, 200), phone: clean(x.phone, 60), arriving: day(x.arriving, today), leaving: day(x.leaving, today), here: x.here_now === true,
+      event_id: event, leads: !!event && x.leads_event === true, for_event: !!event && x.for_event === true,
+      stay_type: (STAY_TYPES as readonly unknown[]).includes(x.stay_type) ? x.stay_type as string : '', is_new: x.is_new === true, text: clean(x.text) || name,
+    })
   }
   // Last: the answers are saved first, then the questions move on
   const go = c.shopping_only ? undefined : GAP_CONTROLS.find(x => x === r.questions)

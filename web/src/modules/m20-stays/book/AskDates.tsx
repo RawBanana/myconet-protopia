@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { StayCalendar } from '@/modules/m15-bookings/StayCalendar'
 import { askError, priceChange } from '../lib/asked-dates'
+import { closedHeld, closedHit, closedSay } from '../lib/closed-days'
 import { nights } from '../lib/deal'
 import { dates, day, money } from '../lib/show'
 import type { BookData, BookRoom } from './book-server'
@@ -33,10 +34,13 @@ export function AskDates({ v, book, token, onDone }: { v: PrivateView; book: Boo
   const room = rooms.find(r => r.id === s.item_id) ?? null
   const kind = room ? cardOf(kindInfos(rooms), room.id) : undefined
   // Booked: every place of their kind is taken that night (the booking's own calendar)
-  const calendarStays = useMemo(() => (kind ? fullNights(kind.rooms) : room ? room.taken : []), [kind, room])
+  // Nights closed for a private event can't be added; the ones they have already are theirs
+  const calendarStays = useMemo(() => [...(kind ? fullNights(kind.rooms) : room ? room.taken : []), ...closedHeld(book.closed, { checkIn: s.check_in, checkOut: s.check_out })],
+    [kind, room, book.closed, s.check_in, s.check_out])
 
   const picked = !!checkIn && !!checkOut
-  const bad = picked ? askError(s, checkIn, checkOut, book.today) : null
+  const closedOn = picked ? closedHit(book.closed, { checkIn, checkOut }, { checkIn: s.check_in, checkOut: s.check_out }) : null
+  const bad = picked ? askError(s, checkIn, checkOut, book.today) ?? (closedOn ? closedSay(closedOn, book.today) : null) : null
   // Their own bed on the new nights: when it's booked, another place of the kind is (the calendar allowed it)
   const bedTaken = picked && room && !freeFor(room, checkIn, checkOut)
   const takenFrom = bedTaken ? [...nightsOf(room!.taken)].filter(n => n >= checkIn && n < checkOut).sort()[0] : null

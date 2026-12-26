@@ -4,6 +4,8 @@ import { createClient } from '@/core/lib/supabase/server'
 import { signInList } from './sign-ins'
 import { STAYS_ON } from '../lib/config'
 import { stayAccess } from '../lib/server'
+import { closedHit } from '../lib/closed-days'
+import { closedDays } from '../lib/closed-days-server'
 import { todayKey } from '../lib/show'
 import type { Stage } from '../lib/stages'
 import type { StayAccess, StayChargeRow, StayEventRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
@@ -84,7 +86,7 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
 export async function loadStay(supabase: Db, id: string) {
   const { data: stay } = await supabase.from('stays').select('*').eq('id', id).maybeSingle()
   if (!stay) return null
-  const [people, staff, payments, events, rooms, charges] = await Promise.all([
+  const [people, staff, payments, events, rooms, charges, closed] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').eq('stay_id', id).order('sort_order'),
     supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role').eq('stay_id', id).maybeSingle(),
     supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
@@ -93,6 +95,7 @@ export async function loadStay(supabase: Db, id: string) {
     // '*': with the bed's code (D1-1) once 20270210900000_protopia_beds.sql is applied, and no error before it
     supabase.from('booking_items').select('*').eq('category', 'accommodation').order('name'),
     supabase.from('stay_charges').select('*').eq('stay_id', id).order('created_at'),
+    closedDays(supabase),
   ])
   const personIds = (people.data ?? []).map(p => p.id)
   const profileIds = (people.data ?? []).map(p => p.profile_id).filter(Boolean) as string[]
@@ -138,6 +141,8 @@ export async function loadStay(supabase: Db, id: string) {
   return {
     /** The room is booked by someone else on some of these nights: the stays that hold it (empty refs: a booking made in Bookings) */
     bedTaken: taken.ids.length ? { refs: taken.refs } : null,
+    /** Nights of theirs that an event closed to other guests: Approve warns, and still works */
+    closedOn: closedHit(closed, { checkIn: stay.check_in, checkOut: stay.check_out }),
     stay: stay as StayRow,
     people: (people.data ?? []),
     staff: (staff.data ?? null),

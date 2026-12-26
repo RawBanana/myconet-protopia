@@ -96,3 +96,25 @@ test('the options need no reading', () => {
   for (const t of ['options', 'opciones']) assert.ok(anythingQuick(t)!.say!.length < 600)
   assert.equal(anythingQuick('what are my options for the roof?'), null)
 })
+
+const who = anythingFrom({
+  anything: true, person: 'Dana', people: [{ id: 'p1', name: 'Lena' }], gaps: [{ id: 'g1', text: 'what does Lena eat?', asked: true }],
+  events: [{ id: 'e1', text: 'Wild Week: 2027-02-15 to 2027-02-21, no lead yet' }], staying: [{ id: 's1', text: 'Tom Hill: 2027-01-03 to 2027-01-09' }],
+})!
+const person = (x: object) => ({ name: 'Emma Test', text: 'Emma leads Wild Week', email: '', phone: '', arriving: '', leaving: '', here_now: false, event: '', leads_event: false, for_event: false, stay_type: '', is_new: false, ...x })
+const add = (x: object) => readAnything(who, { for_guest_services: false, small_talk: false, parts: [], new_people: [], undo: [], confirm: [], questions: '', questions_person: '', say: null, ...x }, 'the whole message', '2026-12-23').items
+
+test('someone new: for an event, by dates, and what can’t be right is left out', () => {
+  assert.match(anythingUser(who, 'x', '2026-12-23'), /E1 Wild Week: 2027-02-15 to 2027-02-21[\s\S]*Tom Hill: 2027-01-03/)
+  const none = { email: '', phone: '', arriving: null, leaving: null, here: false, event_id: null, leads: false, for_event: false, stay_type: '', is_new: false }
+  assert.deepEqual(add({ new_people: [person({ event: 'E1', leads_event: true, for_event: true })] }), [{ kind: 'person_add', name: 'Emma Test', ...none, event_id: 'e1', leads: true, for_event: true, text: 'Emma leads Wild Week' }])
+  assert.deepEqual(add({ new_people: [person({ event: 'E9', leads_event: true, for_event: true, arriving: '2027-02-31', leaving: '2027-03-02', stay_type: 'king' })] }), [{ kind: 'person_add', name: 'Emma Test', ...none, leaving: '2027-03-02', text: 'Emma leads Wild Week' }])
+  assert.deepEqual(add({ new_people: [person({ name: ' ' })] }), [{ kind: 'unsorted', text: 'Emma leads Wild Week' }])
+})
+test('an allergy is saved after the answer about food, and the questions move last', () => {
+  assert.deepEqual(add({ questions: 'next', new_people: [person({ here_now: true })], parts: [part({ kind: 'correction', person: 'P1', field: 'allergies', value: 'rice, sugar', text: 'no rice or sugar' }), part({ kind: 'answer', gap: 'G1', text: 'gluten free' })] }).map(i => i.kind),
+    ['answer', 'correction', 'person_add', 'gaps'])
+})
+test('a shopper can’t add people', () => {
+  assert.deepEqual(readAnything(shop, { parts: [], new_people: [person({ here_now: true })], small_talk: false, for_guest_services: false }, 'the whole message', '2026-12-23').items, [{ kind: 'unsorted', text: 'the whole message' }])
+})

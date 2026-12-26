@@ -1260,6 +1260,7 @@ export type Database = {
           all_day: boolean
           category: string | null
           circle: string | null
+          closes_stays: boolean
           created_at: string
           created_by: string
           description: string | null
@@ -1289,6 +1290,7 @@ export type Database = {
           all_day?: boolean
           category?: string | null
           circle?: string | null
+          closes_stays?: boolean
           created_at?: string
           created_by?: string
           description?: string | null
@@ -1317,6 +1319,7 @@ export type Database = {
           all_day?: boolean
           category?: string | null
           circle?: string | null
+          closes_stays?: boolean
           created_at?: string
           created_by?: string
           description?: string | null

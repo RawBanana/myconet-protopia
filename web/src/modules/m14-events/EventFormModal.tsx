@@ -2,13 +2,15 @@
 
 import { InlineIcon } from '@/core/components/v4'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import type { CircleSlug } from '@/core/lib/circles'
 import { ROLE_LABELS } from '@/core/lib/roles'
 import type { CalendarEvent, EventKind, LinkOption } from './types'
-import { fromWall, toLocalInput, wallInput, wallNow } from './lib/calendar'
+import { createClient } from '@/core/lib/supabase/client'
+import { closedByEvent, closedNights } from '@/modules/m20-stays/lib/closed-days'
+import { COMMUNITY_TZ, fromWall, toLocalInput, wallInput, wallNow } from './lib/calendar'
 import { canCreateKind, EVENT_KINDS, KIND_META } from './lib/permissions'
 import { DAILY_CATEGORIES } from './lib/feed-url'
 import { ModalShell } from '@/core/components/ModalShell'
@@ -28,6 +30,8 @@ export interface EventPayload {
   category: string | null
   project_id: string | null
   proposal_id: string | null
+  /** No other guests on these days (admins only; left out when it can't be set) */
+  closes_stays?: boolean
 }
 
 export interface EventDraft {
@@ -87,6 +91,19 @@ export function EventFormModal({
   const [proposalId, setProposalId] = useState(existing?.proposal_id ?? draft.proposal_id ?? '')
   const [isPublic, setIsPublic] = useState(existing?.is_public ?? true)
   const [category, setCategory] = useState(existing?.category ?? '')
+  // No other guests on these days: read on its own, for admins, so the calendar works where the column isn't there yet.
+  // null = not theirs to set, or not known
+  const [closes, setCloses] = useState<boolean | null>(null)
+  const eventId = existing?.id
+  useEffect(() => {
+    if (role !== 'admin') return
+    let on = true
+    const q = createClient().from('events').select('closes_stays')
+    void (eventId ? q.eq('id', eventId) : q.limit(1)).then(({ data, error: e }) => {
+      if (on && !e && (data?.length || !eventId)) setCloses(eventId ? !!data?.[0]?.closes_stays : false)
+    })
+    return () => { on = false }
+  }, [role, eventId])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [kindNote, setKindNote] = useState<string | null>(null)
@@ -111,17 +128,28 @@ export function EventFormModal({
     if (p?.circle && !circle && (circles.slugs as readonly string[]).includes(p.circle)) setCircle(p.circle as CircleSlug)
   }
 
+  /** The typed times as instants: the community's (Costa Rica's for Protopia), wherever the person typing is */
+  function typedTimes(): { startsAt: Date; endsAt: Date | null } {
+    return {
+      startsAt: fromWall(allDay ? `${startDate}T00:00` : start),
+      endsAt: allDay ? (endDate ? fromWall(`${endDate}T23:59`) : null) : (end ? fromWall(end) : null),
+    }
+  }
+
+  /** "the nights of 15 to 21 February", as the booking form will close them */
+  function nightsClosed(): string {
+    const { startsAt, endsAt } = typedTimes()
+    if (Number.isNaN(startsAt.getTime()) || (endsAt && !(endsAt >= startsAt))) return 'its nights'
+    return closedNights(closedByEvent({ starts_at: startsAt.toISOString(), ends_at: endsAt?.toISOString() ?? null }, COMMUNITY_TZ))
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     if (!title.trim()) return setError('Give the event a title.')
     if (!start) return setError('Pick when the event starts.')
 
-    // Typed times are the community's (Costa Rica's for Protopia), wherever the person typing is
-    const startsAt = fromWall(allDay ? `${startDate}T00:00` : start)
-    const endsAt = allDay
-      ? (endDate ? fromWall(`${endDate}T23:59`) : null)
-      : (end ? fromWall(end) : null)
+    const { startsAt, endsAt } = typedTimes()
     if (Number.isNaN(startsAt.getTime())) return setError('The start date isn’t valid.')
     if (endsAt && endsAt < startsAt) return setError('The event can’t end before it starts.')
     const url = onlineUrl.trim()
@@ -142,6 +170,7 @@ export function EventFormModal({
       category: category.trim() || null,
       project_id: projectId || null,
       proposal_id: proposalId || null,
+      ...(closes === null ? {} : { closes_stays: closes }),
     })
     setSaving(false)
     if (err) setError(err)
@@ -262,6 +291,13 @@ export function EventFormModal({
           <input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)} style={{ marginTop: 3 }} />
           <span><strong>Public event</strong> — visitors who aren’t signed in can see it. RSVP names stay members-only.</span>
         </label>
+
+        {closes !== null && (
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--ink-2)', cursor: 'pointer', lineHeight: 1.45 }}>
+            <input type="checkbox" checked={closes} onChange={e => setCloses(e.target.checked)} style={{ marginTop: 3 }} />
+            <span><strong>No other guests on these days</strong>: {closes ? `nobody new can book ${nightsClosed()}` : 'nobody new can book a bed, room or campsite for its nights'}. Visitors read that it’s closed for a private event. Stays that are booked keep their place, and you add the event’s own guests yourself.</span>
+          </label>
+        )}
 
         {error && <div style={{ fontSize: 13, color: '#dc2626', background: 'color-mix(in srgb, #dc2626 8%, var(--surface))', borderRadius: 8, padding: '8px 10px' }}>{error}</div>}
 

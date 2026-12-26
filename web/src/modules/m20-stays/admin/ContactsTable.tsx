@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react'
 import { useHydrated, useMedia, useStored } from '../lib/stored'
 import { EmptyState, Icon, Result, type IconName } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
+import { closedWarning } from '../lib/closed-days'
 import { defaultDeposit } from '../lib/deal'
 import { wisePayMe } from '../lib/config'
 import { canMoveStage, STAGES, STAGE_LABEL, STATUS_LABEL, type Status } from '../lib/stages'
@@ -475,6 +476,7 @@ function ConfirmPanel({ r, busy, holdDays, onConfirm }: { r: ContactRow; busy: b
   return (
     <div className="ct-form">
       <span>Approve {s.ref}: {s.room}, {dates(s.checkIn, s.checkOut)}. The room is held {holdDays} days and {r.name.split(' ')[0]} is emailed to finish booking.</span>
+      {s.closedOn && <Result tone="attention">{closedWarning(s.closedOn)}</Result>}
       <div className="ct-line ct-line--fields">
         {/* Labels you can see (re-test 29 Nov: Total was a placeholder only, gone once a number was in) */}
         <label className="ct-field"><small>Total{r.sheet?.estimate && s.total === null ? ' · the estimate' : ''}</small>

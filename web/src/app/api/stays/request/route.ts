@@ -7,6 +7,8 @@ import { createStay } from '@/modules/m20-stays/lib/create'
 import { clientIp, publicBookingOpen, turnstileOk, withinLimits } from '@/modules/m20-stays/lib/guard'
 import { campProblem } from '@/modules/m20-stays/lib/camping'
 import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
+import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
+import { closedDays } from '@/modules/m20-stays/lib/closed-days-server'
 import { isCampsite } from '@/modules/m20-stays/lib/room-group'
 import { parseStayInput, parseVia } from '@/modules/m20-stays/lib/input'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
@@ -65,6 +67,10 @@ export async function POST(req: NextRequest) {
     const over = await withinLimits(service, 'request', ip, input.people[0].email)
     if (over) return NextResponse.json({ error: over }, { status: 429 })
   }
+
+  // Nights closed for a private event: the form says so before this, and it holds without a place too (the waiting list)
+  const closed = closedHit(await closedDays(service), input)
+  if (closed) return NextResponse.json({ error: closedSay(closed, todayKey()) }, { status: 409 })
 
   // The room must be a place to stay that's open for booking
   // For the team's email: the place as they chose it. A shared kind ("Female dorm") with several beds or rooms: the

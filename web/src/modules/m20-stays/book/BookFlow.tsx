@@ -15,6 +15,7 @@ import { fmtMoney } from '@/modules/m15-bookings/lib/pricing'
 import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hoursOff, hoursOffLine, lengthWords, longEnough, stayPrice, workTradeHours, workTradeLength, workTradeLine } from '../lib/work-trade'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
+import { closedHeld, closedHit, closedSay } from '../lib/closed-days'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
 import { countRequest } from './VisitCount'
@@ -193,7 +194,11 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   const chosen = (kinds.some(k => k.name === v.kind) ? v.kind : '') || (room ? cardOf(kinds, room.id)?.name ?? '' : '')
   const chosenKind = kinds.find(k => k.name === chosen) ?? null
   // The calendar of a kind: a night is taken only when every bed or room of that kind is
-  const calendarStays = useMemo(() => (chosenKind ? fullNights(chosenKind.rooms) : []), [chosenKind])
+  // Nights closed for a private event show as taken too; a request being changed keeps the nights it had
+  const own = mode === 'edit' && initial ? { checkIn: initial.checkIn, checkOut: initial.checkOut } : undefined
+  const calendarStays = useMemo(() => [...(chosenKind ? fullNights(chosenKind.rooms) : []), ...closedHeld(data.closed, own)],
+    [chosenKind, data.closed, own?.checkIn, own?.checkOut]) // eslint-disable-line react-hooks/exhaustive-deps
+  const closedOn = closedHit(data.closed, v, own)
   // Work-trade in words that fit the place: a dorm bed is paid by the hours; any other place costs the difference
   const isDorm = !!chosenKind?.tags.includes('dorm-bed')
   const isCamp = !!chosenKind?.tags.includes('campsite')
@@ -219,6 +224,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     if (k === 'room' && !chosen && !v.nothingFree) return 'Choose a place, or tap "None of these work for me".'
     if (k === 'room' && v.nothingFree && !v.wish.trim()) return 'Tell us in one line what you would like.'
     if (k === 'dates' && !(v.checkIn && v.checkOut)) return 'Tap the day you arrive, then the day you leave.'
+    if (k === 'dates' && closedOn) return 'Some of those nights are closed for a private event: pick other dates.'
     if (k === 'dates' && !v.nothingFree && !placeId) return `${chosenKind?.one ?? 'That place'} isn't free on all those nights: pick one that is, change the dates, or tell us what would work.`
     if (k === 'dates' && v.nothingFree && !v.wish.trim()) return 'Tell us in one line what you would like.'
     if (k === 'who') {
@@ -450,7 +456,13 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                   return { ...o, checkIn: a, checkOut: b, itemId: keep ? o.itemId : (freeOf(chosenKind, a, b) || (b ? '' : o.itemId)) }
                 })} />
               {isCamp && data.camp && data.camp.noticeDays > 0 && <p className="sb-note">Camping needs {data.camp.noticeDays === 1 ? 'a day' : `${data.camp.noticeDays} days`} of notice, so we can get your spot ready. The first night you can book is {fmtDate(data.camp.first)}.</p>}
-              {v.checkIn && v.checkOut && chosenKind && (placeId ? (
+              {closedOn ? (
+                <div className="pl-nf">
+                  <p className="pl-nf__say"><Icon name="alert" size={16} /> {closedSay(closedOn, data.today)}</p>
+                  <div className="sb-row"><button type="button" className="sb-chip" onClick={() => setV(o => ({ ...o, checkIn: '', checkOut: '' }))}><Icon name="calendar" size={14} /> Change dates</button></div>
+                </div>
+              ) : data.closed.slice(0, 3).map(c => <p key={c.from} className="sb-note">{closedSay(c, data.today)}</p>)}
+              {!closedOn && v.checkIn && v.checkOut && chosenKind && (placeId ? (
                 <p className="pl-ok"><Icon name="check" size={16} /> <span>{chosenKind?.one ?? chosen} is available{estimate ? ` · about ${fmtMoney(Math.round(estimate.total))} in all${vatSay}` : ''}. Prices are an estimate.</span></p>
               ) : (
                 <NotFree kind={chosen} kinds={kinds} checkIn={v.checkIn} checkOut={v.checkOut} adults={adults} nothingFree={v.nothingFree} wish={v.wish}
