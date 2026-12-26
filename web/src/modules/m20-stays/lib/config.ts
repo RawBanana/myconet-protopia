@@ -7,6 +7,7 @@
  * (public.stay_settings) and the hospitality lead (a lead of a circle with the "hosting" duty).
  */
 
+import type { MinStay } from './min-stay'
 import { goodAnalyticsId } from './visit-count'
 import { wiseBase } from './wise-link'
 
@@ -19,6 +20,8 @@ export interface StaySettings {
   deposit: { max: number; percent: number }
   /** Days a confirmed stay holds its room for Finish booking */
   holdDays: number
+  /** The shortest stay in nights (0 = none; never for camping), and whether shorter requests are refused (lib/min-stay.ts) */
+  minStay: MinStay
   /** Wise. `payMe`: the community's own Wise link or Wisetag ("yourname"): each payment gets it with its amount, currency
    *  and reference filled in (lib/wise-link.ts), unless an admin pasted a Wise link for the stay. `details`: the account
    *  details, each with a copy button, shown only when there's no link at all */
@@ -63,6 +66,7 @@ function read(): StaySettings | null {
       meetLink: typeof v.meetLink === 'string' ? v.meetLink : '',
       deposit: { max: max >= 0 ? max : 500, percent: percent >= 0 && percent <= 100 ? percent : 50 },
       holdDays: Number(v.holdDays) >= 1 ? Math.round(Number(v.holdDays)) : 3,
+      minStay: { nights: Number(v.minStay?.nights) > 0 ? Math.round(Number(v.minStay?.nights)) : 0, refuse: v.minStay?.refuse === true },
       wise: {
         details: Array.isArray(v.wise?.details) ? v.wise.details.filter(d => d && typeof d.label === 'string').map(d => ({ label: d.label, value: String(d.value ?? '') })) : [],
         payMe: typeof v.wise?.payMe === 'string' ? v.wise.payMe.trim() : '',
@@ -106,6 +110,9 @@ function read(): StaySettings | null {
 }
 
 export const STAY_SETTINGS: StaySettings | null = read()
+
+/** The shortest stay (lib/min-stay.ts); 0 nights = no rule */
+export const MIN_STAY: MinStay = STAY_SETTINGS?.minStay ?? { nights: 0, refuse: false }
 
 /** The Stays module is on for this community */
 export const STAYS_ON = STAY_SETTINGS !== null

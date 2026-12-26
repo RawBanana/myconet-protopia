@@ -395,6 +395,13 @@ form. Children have no profile.
 (`issueLink`) and the older ones keep working; a lost link gets a new one. Opening one the first time confirms the
 email (`stay_people.link_opened_at`).
 
+## The shortest stay
+
+`stays.minStay` in `instance/config.jsonc` (`lib/min-stay.ts`): 14 nights, for every place except a campsite. With `refuse`
+false someone can still ask for less: the dates step says the team decides, and the team sees "Under two weeks" on the
+request (New requests, the side panel, the stay page, the email). `refuse` true turns shorter requests down in the form
+and on the server; nothing else changes. Stays the team adds, and dates a request has already, are never held to it.
+
 ## Days with no other guests
 
 An admin ticks **No other guests on these days** on a calendar event (`events.closes_stays`) when a group has the whole

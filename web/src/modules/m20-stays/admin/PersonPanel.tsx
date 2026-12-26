@@ -18,6 +18,10 @@ import { createClient } from '@/core/lib/supabase/client'
 import { COMMUNITY_TZ, dates, dayY, money } from '../lib/show'
 import { showPhone } from '../book/PhoneField'
 import { moneyElsewhere } from '../lib/money'
+import { MIN_STAY } from '../lib/config'
+import { shortRequest } from '../lib/min-stay'
+import { isCampsite } from '../lib/room-group'
+import { MinStayNote } from './MinStayNote'
 import { clashLine, clashesWith, type Clash } from '../lib/clash'
 import type { StayDetail } from './admin-server'
 import type { ContactRow } from './contacts-server'
@@ -120,6 +124,7 @@ export function PersonPanel({ r, ctx, stayId, decide = false, docked = false, on
         <div className="pp-body">
           {/* A room another request or stay wants on the same nights: before anything is decided */}
           {s && <PanelClash d={d || null} rowClash={s.clash} />}
+          {(d ? shortRequest(MIN_STAY, d.stay, isCampsite(d.rooms.find(x => x.id === d.stay.item_id) ?? {})) : s?.short) && <MinStayNote />}
           {/* Status, Accommodation, then the stay page's other sections: About them · Contact · Work-trade · Deal and
               payment · Next step (with the actions) · then Where they are and the Log */}
           {s && d ? <StayFields d={d} ctx={ctx} actions={actions} reload={reload} /> : s ? <Facts r={r} loading={d === null} actions={actions} /> : (

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { inviteCompanions } from '@/modules/m20-stays/book/private-server'
-import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { MIN_STAY, STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { campProblem } from '@/modules/m20-stays/lib/camping'
+import { minStayProblem } from '@/modules/m20-stays/lib/min-stay'
 import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
 import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
 import { closedDays } from '@/modules/m20-stays/lib/closed-days-server'
@@ -37,10 +38,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // Closed for a private event: the nights they asked for before stay theirs to keep, new ones can't be added
   const closed = closedHit(await closedDays(service), v, { checkIn: stay.check_in, checkOut: stay.check_out })
   if (closed) return NextResponse.json({ error: closedSay(closed, todayKey()) }, { status: 409 })
+  let camping = false
   if (v.itemId) {
     const { data: item } = await service.from('booking_items').select('category, is_active, tags, capacity').eq('id', v.itemId).maybeSingle()
     if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })
-    if (isCampsite({ tags: item.tags as string[] | null })) {
+    camping = isCampsite({ tags: item.tags as string[] | null })
+    if (camping) {
       const rules = await campRules(service, todayKey(), v.checkIn ?? undefined, v.checkOut ?? undefined)
       // Someone already coming that day has given their notice
       const sameDay = v.itemId === stay.item_id && v.checkIn === stay.check_in
@@ -48,6 +51,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       if (problem) return NextResponse.json({ error: problem }, { status: 400 })
     }
   }
+
+  const short = minStayProblem(MIN_STAY, v, camping, { checkIn: stay.check_in, checkOut: stay.check_out })
+  if (short) return NextResponse.json({ error: short }, { status: 400 })
 
   const what: string[] = []
   if (v.checkIn !== stay.check_in || v.checkOut !== stay.check_out) what.push('other dates')

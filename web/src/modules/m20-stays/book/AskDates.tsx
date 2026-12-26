@@ -12,7 +12,9 @@ import { Icon } from '@/core/components/v4'
 import { StayCalendar } from '@/modules/m15-bookings/StayCalendar'
 import { askError, priceChange } from '../lib/asked-dates'
 import { closedHeld, closedHit, closedSay } from '../lib/closed-days'
+import { MIN_STAY } from '../lib/config'
 import { nights } from '../lib/deal'
+import { isShort, minWords } from '../lib/min-stay'
 import { dates, day, money } from '../lib/show'
 import type { BookData, BookRoom } from './book-server'
 import { cardOf, freeFor, fullNights, kindInfos, nightsOf } from './kinds'
@@ -47,6 +49,9 @@ export function AskDates({ v, book, token, onDone }: { v: PrivateView; book: Boo
   const adults = v.people.filter(p => !p.is_child).length || 1
   const change = picked && !bad && room ? priceChange({ place: room, rooms, adults, hours: s.hours_per_week, opts: { guestType: v.guestType } }, { checkIn: s.check_in, checkOut: s.check_out }, { checkIn, checkOut }) : null
   const was = nights(s.check_in, s.check_out), now = picked ? nights(checkIn, checkOut) : null
+
+  // Cutting a stay to under the shortest one (lib/min-stay.ts): they can ask, the team decides
+  const cutShort = !!was && !!now && now < was && isShort(MIN_STAY, { checkIn, checkOut }, !!room?.tags?.includes('campsite'))
 
   // On site the arrival is fixed: whichever day they tap is the day they leave
   function pick(a: string, b: string) {
@@ -85,6 +90,7 @@ export function AskDates({ v, book, token, onDone }: { v: PrivateView; book: Boo
               <p><Icon name="calendar" size={16} /> <b>{dates(checkIn, checkOut)}</b>{now ? ` · ${now} ${now === 1 ? 'night' : 'nights'}` : ''}{was && now && now !== was ? ` instead of ${was}` : ''}</p>
               {bad ? <p className="ad-bad">{bad}</p> : <>
                 {change !== null && !s.booked_before && <p><Icon name="check-circle" size={16} /> {change === 0 ? 'The same price, by our price list.' : `About ${money(Math.abs(change), s.currency)} ${change > 0 ? 'more' : 'less'}, by our price list.`} The team confirms the price.</p>}
+                {cutShort && <p><Icon name="alert" size={16} /> This is under {minWords(MIN_STAY.nights)}, our shortest stay, so the team decides if it works.</p>}
                 {takenFrom && <p><Icon name="alert" size={16} /> Your bed is booked from {day(takenFrom)}. Another one like it is available: the team will move you.</p>}
               </>}
             </div>

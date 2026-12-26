@@ -17,6 +17,7 @@ import { useHydrated, useMedia, useStored } from '../lib/stored'
 import { EmptyState, Icon, Result, type IconName } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { ClosedNote } from './ClosedNote'
+import { MinStayNote } from './MinStayNote'
 import { defaultDeposit } from '../lib/deal'
 import { wisePayMe } from '../lib/config'
 import { canMoveStage, STAGES, STAGE_LABEL, STATUS_LABEL, type Status } from '../lib/stages'
@@ -233,6 +234,7 @@ function ReviewStrip({ review, joins, ctx, onOpen }: { review: ContactRow[]; joi
               <StatusPill status={s.status} />
               <small>{s.checkIn ? dates(s.checkIn, s.checkOut) : 'No dates yet'}{s.room ? ` · ${s.room}` : s.application ? ' · Apprentice application' : ''}</small>
               {!!s.clash?.length && <ClashLine clash={s.clash} />}
+              {s.short && <MinStayNote />}
               {wa ? <a className="rv-go" href={wa} target="_blank" rel="noopener">{a.label}</a>
                 : a.key === 'email' && r.email ? <a className="rv-go" href={`mailto:${r.email}`}>{a.label}</a>
                 : <button type="button" className="rv-go" onClick={() => onOpen(r, a.key === 'confirm')}>{a.label}</button>}
@@ -477,6 +479,7 @@ function ConfirmPanel({ r, busy, holdDays, onConfirm }: { r: ContactRow; busy: b
     <div className="ct-form">
       <span>Approve {s.ref}: {s.room}, {dates(s.checkIn, s.checkOut)}. The room is held {holdDays} days and {r.name.split(' ')[0]} is emailed to finish booking.</span>
       {s.closedOn && <ClosedNote on={s.closedOn} />}
+      {s.short && <MinStayNote />}
       <div className="ct-line ct-line--fields">
         {/* Labels you can see (re-test 29 Nov: Total was a placeholder only, gone once a number was in) */}
         <label className="ct-field"><small>Total{r.sheet?.estimate && s.total === null ? ' · the estimate' : ''}</small>

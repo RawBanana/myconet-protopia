@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { chosenLabel } from '@/modules/m20-stays/book/kinds'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
-import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { MIN_STAY, STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { createStay } from '@/modules/m20-stays/lib/create'
 import { clientIp, publicBookingOpen, turnstileOk, withinLimits } from '@/modules/m20-stays/lib/guard'
 import { campProblem } from '@/modules/m20-stays/lib/camping'
+import { minStayProblem } from '@/modules/m20-stays/lib/min-stay'
 import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
 import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
 import { closedDays } from '@/modules/m20-stays/lib/closed-days-server'
@@ -77,10 +78,12 @@ export async function POST(req: NextRequest) {
   // system picked one, so it says "Female dorm, any bed" rather than naming that bed. A whole place (a glass house, the
   // bamboo house: the "cabin" tag) is chosen as itself, so it's named: "Glass house 2"
   let roomName: string | null = null
+  let camping = false
   if (input.itemId) {
     const { data: item } = await service.from('booking_items').select('name, category, is_active, tags, capacity').eq('id', input.itemId).maybeSingle()
     if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })
-    if (isCampsite({ tags: item.tags as string[] | null })) {
+    camping = isCampsite({ tags: item.tags as string[] | null })
+    if (camping) {
       const rules = await campRules(service, todayKey(), input.checkIn ?? undefined, input.checkOut ?? undefined)
       const problem = rules && campProblem(rules, input.people.length, item.capacity as number | null, input.checkIn, input.checkOut)
       if (problem) return NextResponse.json({ error: problem }, { status: 400 })
@@ -89,6 +92,9 @@ export async function POST(req: NextRequest) {
     roomName = chosenLabel({ name: item.name, tags: (item.tags as string[] | null) ?? [], capacity: item.capacity as number | null },
       (all ?? []).map(x => ({ name: x.name as string, tags: (x.tags as string[] | null) ?? [] })))
   }
+
+  const short = minStayProblem(MIN_STAY, input, camping)
+  if (short) return NextResponse.json({ error: short }, { status: 400 })
 
   // Where it came from: the link says (a channel, or the member who shared it); a signed-in person needs no link
   const via = parseVia(body.via)

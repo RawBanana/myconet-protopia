@@ -16,6 +16,8 @@ import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hours
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
 import { closedHeld, closedHit, closedSay } from '../lib/closed-days'
+import { MIN_STAY } from '../lib/config'
+import { isShort, minStayAsk, minStayNote, minStayProblem } from '../lib/min-stay'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
 import { countRequest } from './VisitCount'
@@ -225,6 +227,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     if (k === 'room' && v.nothingFree && !v.wish.trim()) return 'Tell us in one line what you would like.'
     if (k === 'dates' && !(v.checkIn && v.checkOut)) return 'Tap the day you arrive, then the day you leave.'
     if (k === 'dates' && closedOn) return 'Some of those nights are closed for a private event: pick other dates.'
+    if (k === 'dates') { const p = minStayProblem(MIN_STAY, v, isCamp, own); if (p) return p }
     if (k === 'dates' && !v.nothingFree && !placeId) return `${chosenKind?.one ?? 'That place'} isn't free on all those nights: pick one that is, change the dates, or tell us what would work.`
     if (k === 'dates' && v.nothingFree && !v.wish.trim()) return 'Tell us in one line what you would like.'
     if (k === 'who') {
@@ -455,6 +458,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                   const keep = o.itemId && chosenKind?.rooms.some(x => x.id === o.itemId) && freeFor(chosenKind.rooms.find(x => x.id === o.itemId)!, a, b)
                   return { ...o, checkIn: a, checkOut: b, itemId: keep ? o.itemId : (freeOf(chosenKind, a, b) || (b ? '' : o.itemId)) }
                 })} />
+              {!isCamp && minStayNote(MIN_STAY) && !isShort(MIN_STAY, v, isCamp) && <p className="sb-note">{minStayNote(MIN_STAY)}</p>}
               {isCamp && data.camp && data.camp.noticeDays > 0 && <p className="sb-note">Camping needs {data.camp.noticeDays === 1 ? 'a day' : `${data.camp.noticeDays} days`} of notice, so we can get your spot ready. The first night you can book is {fmtDate(data.camp.first)}.</p>}
               {closedOn ? (
                 <div className="pl-nf">
@@ -462,6 +466,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                   <div className="sb-row"><button type="button" className="sb-chip" onClick={() => setV(o => ({ ...o, checkIn: '', checkOut: '' }))}><Icon name="calendar" size={14} /> Change dates</button></div>
                 </div>
               ) : data.closed.slice(0, 3).map(c => <p key={c.from} className="sb-note">{closedSay(c, data.today)}</p>)}
+              {!closedOn && isShort(MIN_STAY, v, isCamp) && <p className="sb-note sb-note--icon sb-note--short" role="status"><Icon name="alert" size={14} /> <span>{minStayProblem(MIN_STAY, v, isCamp, own) || minStayAsk(MIN_STAY)}</span></p>}
               {!closedOn && v.checkIn && v.checkOut && chosenKind && (placeId ? (
                 <p className="pl-ok"><Icon name="check" size={16} /> <span>{chosenKind?.one ?? chosen} is available{estimate ? ` · about ${fmtMoney(Math.round(estimate.total))} in all${vatSay}` : ''}. Prices are an estimate.</span></p>
               ) : (

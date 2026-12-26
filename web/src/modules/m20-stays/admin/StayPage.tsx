@@ -14,10 +14,13 @@ import { stayEstimate } from './estimate'
 import { inclVat, moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
 import { clashesWith } from '../lib/clash'
 import { ClosedNote } from './ClosedNote'
+import { MinStayNote } from './MinStayNote'
+import { isShort, minStayTeam, shortRequest } from '../lib/min-stay'
+import { isCampsite } from '../lib/room-group'
 import { StatusPill } from './StatusPill'
 import { createClient } from '@/core/lib/supabase/client'
 import { defaultDeposit, nights } from '../lib/deal'
-import { paymentReady, STAY_SETTINGS, wisePayMe } from '../lib/config'
+import { MIN_STAY, paymentReady, STAY_SETTINGS, wisePayMe } from '../lib/config'
 import { EVENT_LABEL } from '../lib/event-words'
 import { arrivalToConfirm, BOOKED, EARLY, STAGE_LABEL, STATUS_LABEL, statusOf, type Stage } from '../lib/stages'
 import { campSite } from '../lib/camping-sites'
@@ -185,6 +188,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
         <p className="sty-sub">
           <StatusPill status={statusOf(stay.stage, stay.closed_as, stay.booked_before, stay.arrived_at)} /> <span>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</span> <span className="sty-ref">{stay.ref}</span>
         </p>
+        {shortRequest(MIN_STAY, stay, isCampsite(d.rooms.find(r => r.id === stay.item_id) ?? {})) && <div className="sty-taken"><MinStayNote /></div>}
         {over && access.admin && <p className="sty-sub">Their last night has passed and nobody marked them arrived. If they came, press Confirm arrival (they move to Departed the next morning). If not, choose Cancelled under More (no email is sent).</p>}
         <div className="sty-actions">
           {primary && <Button size="sm" icon={primary.icon} href={primary.href} onClick={primary.onClick} disabled={!!busy}>{primary.label}</Button>}
@@ -520,6 +524,7 @@ function AskedDatesCard({ d, admin, busy, run, error, changeFirst }: { d: StayDe
       <dl className="sty-dl">
         <dt>Now</dt><dd>{dates(s.check_in, s.check_out)}{was ? ` · ${was} nights` : ''}</dd>
         <dt>Asked</dt><dd><b>{dates(asked.checkIn, asked.checkOut)}{now ? ` · ${now} nights` : ''}</b>{asked.at ? <span className="sty-quiet"> · {dayAt(asked.at)}</span> : null}</dd>
+        {was && now && now < was && isShort(MIN_STAY, asked, isCampsite(d.rooms.find(r => r.id === s.item_id) ?? {})) && <><dt>Length</dt><dd>{minStayTeam(MIN_STAY)}</dd></>}
         {asked.note && <><dt>They wrote</dt><dd>“{asked.note}”</dd></>}
         <dt>Price</dt><dd>{change === null ? <span className="sty-quiet">No price list for this place: set the total in Deal and payment</span>
           : change === 0 ? 'The same, by the price list' : `About ${money(Math.abs(change), s.currency)} ${change > 0 ? 'more' : 'less'}, by the price list (the whole stay priced again)`}</dd>
