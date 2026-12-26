@@ -13,7 +13,7 @@ import { apprenticePerMonth, hoursOff, isApprentice, workTradeLength, workTradeO
 import { stayEstimate } from './estimate'
 import { inclVat, moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
 import { clashesWith } from '../lib/clash'
-import { closedWarning } from '../lib/closed-days'
+import { ClosedNote } from './ClosedNote'
 import { StatusPill } from './StatusPill'
 import { createClient } from '@/core/lib/supabase/client'
 import { defaultDeposit, nights } from '../lib/deal'
@@ -422,7 +422,7 @@ function Decide({ d, holdDays, busy, run, error, changeRoom }: { d: StayDetail; 
           <Button size="sm" variant="secondary" icon="bed" onClick={changeRoom}>Change room or dates</Button>
         </p>
       )}
-      {d.closedOn && <p className="sty-taken"><Result tone="attention">{closedWarning(d.closedOn)}</Result></p>}
+      {d.closedOn && <div className="sty-taken"><ClosedNote on={d.closedOn} /></div>}
       {plan?.kind === 'estimate' && suggest !== null && (
         <div className="sty-suggest">
           <p className="sty-quiet">The estimate{wt || est?.hoursOff ? `, with ${s.hours_per_week} hours a week of work-trade` : ''}: {plan.lines.map(l => `${l.minus ? '− ' : ''}${money(Math.round(l.amount), s.currency)} ${l.label.charAt(0).toLowerCase()}${l.label.slice(1)}`).join(', ')} = <b>{money(suggest, s.currency)}</b>{plan.vat ? `, ${plan.vat}` : ''}.</p>
