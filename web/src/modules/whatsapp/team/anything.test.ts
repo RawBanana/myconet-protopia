@@ -78,3 +78,21 @@ test('someone who only shops: other parts are kept to read, in their own prompt'
 test('few enough fields that can be null for the API (16)', () => {
   assert.ok(JSON.stringify(ANYTHING_SCHEMA).split('"anyOf"').length - 1 <= 16)
 })
+test('several things about one person, and what to do with the questions', () => {
+  const several = anythingFrom({ anything: true, person: 'Dana', people: [{ id: 'p1', name: 'Ben Carter' }],
+    gaps: [{ id: 'g1', text: 'what is the email address of Omar?', asked: true }, { id: 'g2', text: 'what does Omar eat?', asked: true }] })!
+  const go = (x: object, c = several) => readAnything(c, { for_guest_services: false, small_talk: false, parts: [], undo: [], confirm: [], questions: '', questions_person: '', say: null, ...x }, 'words', '2026-12-23')
+  assert.deepEqual(go({ parts: [part({ kind: 'answer', gap: 'G1', text: 'om@x.org' }), part({ kind: 'answer', gap: 'G2', text: 'vegan' })], questions: 'next' }).items,
+    [{ kind: 'answer', gap_id: 'g1', text: 'om@x.org' }, { kind: 'answer', gap_id: 'g2', text: 'vegan' }, { kind: 'gaps', do: 'next', person_id: null }])
+  assert.deepEqual(go({ questions: 'person', questions_person: 'p1' }).items, [{ kind: 'gaps', do: 'person', person_id: 'p1' }])
+  // Nobody we know by that key: the message is kept rather than guessed
+  assert.deepEqual(go({ questions: 'person', questions_person: 'P9' }).items, [{ kind: 'unsorted', text: 'words' }])
+  assert.match(go({ questions: 'options' }).say!, /one at a time/)
+  assert.deepEqual(go({ questions: 'next' }, { ...several, shopping_only: true }).items, [{ kind: 'unsorted', text: 'words' }])
+})
+test('the options need no reading', () => {
+  for (const t of ['options', 'What are my options?', '\u{1F3A4} What are my options?']) assert.match(anythingQuick(t)!.say!, /Say "next"/)
+  assert.match(anythingQuick('opciones')!.say!, /Siguiente/)
+  for (const t of ['options', 'opciones']) assert.ok(anythingQuick(t)!.say!.length < 600)
+  assert.equal(anythingQuick('what are my options for the roof?'), null)
+})
