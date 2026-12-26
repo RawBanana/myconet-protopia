@@ -86,3 +86,5 @@
   .shop-add__row .shop-short.shop-short { width: 100%; }
   .shop-icon { min-width: 44px; min-height: 44px; }
 }
+.shop-sending { max-width: 620px; }
+.shop-message { margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; background: var(--bg-2, #f3f4f6); white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }

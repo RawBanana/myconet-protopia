@@ -10,7 +10,8 @@ const WORDS = new Set(['P0001', '42501'])
 
 /**
  * POST /api/shopping { action, … } with the caller's own session: public.supply_act() checks who may and does it.
- * { action: 'send', id } sends a date's list to its buyer on WhatsApp now.
+ * { action: 'send', id } sends a date's list to its buyer on WhatsApp now, once sending is on.
+ * { action: 'sending', buyer_id? } what would go out next, { action: 'switch', on, buyer_id? } turns it on or off (admins).
  */
 export async function POST(req: NextRequest) {
   if (!moduleOn('shopping')) return fail('Not found', 404)
@@ -20,7 +21,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body || typeof body.action !== 'string') return fail('Unknown action.', 400)
   const db = supabase as unknown as SupabaseClient
-  const { data, error } = body.action === 'send' ? await db.rpc('supply_send_list', { p_trip: body.id }) : await db.rpc('supply_act', { b: body })
+  const { data, error } = body.action === 'send' ? await db.rpc('supply_send_list', { p_trip: body.id })
+    : body.action === 'sending' ? await db.rpc('supply_sending', { p_buyer: body.buyer_id || null })
+    : body.action === 'switch' ? await db.rpc('supply_switch', { p_on: body.on === true, p_buyer: body.buyer_id || null })
+    : await db.rpc('supply_act', { b: body })
   if (error) {
     if (!WORDS.has(error.code)) console.error('shopping', body.action, error.code, error.message)
     const known = error.code === '23505' ? 'That number is already someone else’s.' : 'Something in there isn’t right. Check it and try again.'
