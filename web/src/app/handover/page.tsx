@@ -14,7 +14,9 @@ export default async function HandoverRoute() {
   const who = await teamUser()
   if (who === 'signed-out') redirect('/auth/login?next=/handover')
   const db = who === 'not-team' ? await createClient() as unknown as SupabaseClient : who.db
-  const [board, people] = await Promise.all([db.rpc('handover_board'), pickable(db)])
+  const [board, here] = await Promise.all([db.rpc('handover_board'), db.rpc('handover_people')])
+  // Everyone, until 20270324900000_protopia_handover_people.sql has run
+  const people = here.error ? await pickable(db) : (here.data ?? []) as { id: string; name: string }[]
   if (board.error) {
     return (
       <div className="v4-page">

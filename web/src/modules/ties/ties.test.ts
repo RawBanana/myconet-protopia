@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { heldLine, loadTies, nameList, NO_TIES, tieNeeds, type Leaving } from './ties.ts'
+import { comingWord, heldLine, loadTies, nameList, NO_TIES, tieNeeds, type Leaving } from './ties.ts'
 
 const l = (o: Partial<Leaving>): Leaving => ({ id: 'a', name: 'Ada', me: false, leaves_on: '2027-01-02', gone: false, n: 1, ...o })
 
@@ -20,4 +20,8 @@ test('the bell: mine, the team’s, the brain’s and what stopped; nothing when
 })
 test('a database without it yet gives nothing, not an error', async () => {
   assert.deepEqual(await loadTies({ rpc: async () => ({ data: null, error: { message: 'no function' } }) }), NO_TIES)
+})
+test('one person arrives, two arrive', () => {
+  const c = (way: 'in' | 'out', names: string, day = '2027-01-05') => comingWord({ way, names, day }, '2027-01-05')
+  assert.deepEqual([c('in', 'Ada'), c('in', 'Ada and Bo'), c('out', 'Ada'), c('out', 'Ada and Bo'), c('in', 'Ada and Bo', '2027-01-04')], ['Arrives', 'Arrive', 'Leaves', 'Leave', 'Arrived'])
 })

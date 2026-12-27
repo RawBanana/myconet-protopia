@@ -3,7 +3,7 @@
 import { Button, Icon, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import { useTieCall } from './call'
-import type { Coming } from './ties'
+import { comingWord, type Coming } from './ties'
 import './ties.css'
 
 /** Who arrives and who leaves in the next week, and who greets each arrival. Everyone in the community sees it */
@@ -19,7 +19,7 @@ export default function Comings({ comings, today }: { comings: Coming[]; today: 
             <Icon name={c.way === 'in' ? 'home' : 'right'} size={20} className="tie-icon" />
             <span className="tie-main">
               <b>{c.names}</b>
-              <small>{c.way === 'in' ? (c.day < today ? 'Arrived' : 'Arrives') : 'Leaves'} {c.day === today ? 'today' : fmtDate(c.day, 'weekday')}
+              <small>{comingWord(c, today)} {c.day === today ? 'today' : fmtDate(c.day, 'weekday')}
                 {c.way === 'in' && c.host && ` · ${c.mine ? 'You’re welcoming them' : `${c.host} is welcoming them`}`}</small>
             </span>
             {c.way === 'in' && (c.mine

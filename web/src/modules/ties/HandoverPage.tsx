@@ -40,6 +40,11 @@ function PersonCard({ person: b, people }: { person: Handover; people: Person[] 
       <header><h2>{b.me ? 'You' : b.name}</h2><small>{b.gone ? 'Left' : b.me ? 'You leave' : 'Leaves'} {fmtDate(b.leaves_on, 'weekday')}</small></header>
       {can.length > 0 && (
         <>
+          {can.length > 3 && (
+            <div className="tie-other">
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => setOff(picked.length ? can.map(keyOf) : [])}>{picked.length ? 'Select none' : 'Select all'}</Button>
+            </div>
+          )}
           <ul className="tie-items">
             {can.map(i => (
               <li key={keyOf(i)}>
