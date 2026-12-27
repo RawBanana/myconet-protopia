@@ -125,8 +125,8 @@ const ALSO: Record<string, string[]> = {
   '/about': ['/blueprint'],
   '/amenities': ['/accommodation', '/resources', '/map'],
   ...(STAYS_ON
-    ? { '/people': ['/members', '/u/', '/admin/people', '/admin/permissions', '/admin/users', '/admin/questions', '/admin/reports', '/admin/stays'], '/admin/bookings': ['/admin/places'] }
-    : { '/people': ['/members', '/u/'], '/admin/permissions': ['/admin/users', '/admin/questions', '/admin/reports'] }),
+    ? { '/people': ['/handover', '/members', '/u/', '/admin/people', '/admin/permissions', '/admin/users', '/admin/questions', '/admin/reports', '/admin/stays'], '/admin/bookings': ['/admin/places'] }
+    : { '/people': ['/handover', '/members', '/u/'], '/admin/permissions': ['/admin/users', '/admin/questions', '/admin/reports'] }),
 }
 
 export function isMenuActive(href: string, pathname: string): boolean {

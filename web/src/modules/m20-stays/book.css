@@ -24,6 +24,8 @@
 .sb-note a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
 /* A note with an icon: the icon stays beside the first line, never alone on one (the QA pass, 29 Nov) */
 .sb-note--icon, .pl-ok { display: flex; gap: 6px; align-items: flex-start; }
+/* Fewer nights than the shortest stay (lib/min-stay.ts): darker than the other notes */
+.sb-note--short { color: var(--ink); font-weight: 500; }
 .sb-note--icon svg, .pl-ok svg { flex: none; margin-top: 2px; }
 /* The apprentice program (Sonia, 6 Dec: offered, "not too loud"): a plain line on the first screen and the hours step,
    its own screen with three facts and the tracks, and "Back to my booking" on every screen of the application */

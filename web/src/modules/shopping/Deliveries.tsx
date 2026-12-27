@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button, EmptyState, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate, plural } from '@/core/lib/format'
 import { CATEGORIES, catLabel, fmt, fmtMoney, readAmount, spending, total, WEEKDAYS, type Board, type Buyer, type Currency, type Day, type Trip } from './ops'
+import Sending from './Sending'
 import { MoneyInput, tripWhen, type Act } from './ShoppingPage'
 
 /** The dates ahead, the weekly days they come from, and who shops */
@@ -55,7 +56,8 @@ function TripCard({ t, board, act, busy }: { t: Trip; board: Board; act: Act; bu
   const slips = (board.receipts ?? []).filter(r => r.trip_id === t.id)
   const unpriced = got.filter(b => b.cost === null && !b.receipt_id).length
   const spent = spending(got, slips)
-  const reachable = board.buyers?.find(b => b.id === t.buyer_id)?.phone
+  // Only once an admin turned sending on (Sending.tsx)
+  const reachable = board.settings?.send_lists && board.buyers?.find(b => b.id === t.buyer_id)?.phone
   const price = readAmount(amount)
   const skipped = t.status === 'skipped'
   return (
@@ -156,7 +158,7 @@ function Buyers({ board, act, busy }: { board: Board; act: Act; busy: boolean })
       {board.admin && (
         <div className="shop-settings">
           {!edit && <Button size="sm" variant="secondary" icon="plus" onClick={() => setEdit({ language: 'es' })}>Add someone</Button>}
-          <label><input type="checkbox" checked={s.send_lists} disabled={busy} onChange={e => act({ action: 'settings', send_lists: e.target.checked })} /> Send the list on WhatsApp by itself when it closes</label>
+          <Sending board={board} act={act} busy={busy} />
           <label>Prices are usually in <select value={s.currency} disabled={busy} onChange={e => act({ action: 'settings', currency: e.target.value })}><option value="CRC">colones</option><option value="USD">dollars</option></select></label>
           <label>Colones for a dollar <input className="shop-short" inputMode="decimal" placeholder="empty: shown apart" value={rate} onChange={e => setRate(e.target.value)} onBlur={() => { const n = rate.trim() ? readAmount(rate) : null; if ((n ?? null) !== s.crc_per_usd && (n !== null || !rate.trim())) void act({ action: 'settings', crc_per_usd: n === null ? '' : n }) }} /></label>
         </div>

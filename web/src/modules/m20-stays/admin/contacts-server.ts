@@ -17,6 +17,8 @@ import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { EVENT_LABEL } from '../lib/event-words'
 import { clashMap, type Clash } from '../lib/clash'
 import { closedHit, type ClosedDays } from '../lib/closed-days'
+import { MIN_STAY } from '../lib/config'
+import { shortRequest } from '../lib/min-stay'
 import { closedDays } from '../lib/closed-days-server'
 import { statusOf, type Stage, type Status } from '../lib/stages'
 import { PAY_METHOD_LABEL, type StayEventRow, type StayPaymentRow, type StayRow } from '../lib/types'
@@ -61,6 +63,8 @@ export interface ContactRow {
     clash?: Clash[]
     /** Nights of theirs that an event closed to other guests (lib/closed-days.ts): Approve warns */
     closedOn?: ClosedDays | null
+    /** A request for fewer nights than the shortest stay (lib/min-stay.ts) */
+    short?: boolean
     /** The booker agreed in Finish booking, or opened their private link: the link is no longer what's missing */
     agreed: boolean; linkOpened: boolean
   }
@@ -246,6 +250,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
         total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
         canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
         holdUntil: s.hold_until, due, clash: clashes.get(s.id), closedOn: closedHit(closed, { checkIn: s.check_in, checkOut: s.check_out }),
+        short: shortRequest(MIN_STAY, s, !!s.item_id && !!roomTags.get(s.item_id)?.includes('campsite')),
         askedDates: s.asked_check_in && s.asked_check_out ? { checkIn: s.asked_check_in, checkOut: s.asked_check_out } : null,
         agreed: !!s.agreed_at, linkOpened: !!booker?.link_opened_at,
       },

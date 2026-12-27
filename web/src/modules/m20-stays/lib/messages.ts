@@ -10,6 +10,8 @@
  * only say which message and the email can still show the whole stay.
  */
 import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { MIN_STAY } from './config'
+import { isShort, minWords } from './min-stay'
 import { NO_FACTS, type StayFacts } from './email-facts'
 import { dates, day, dayAt, money, startMonth, waHello, whatsappLink } from './show'
 import { fmtDate, fmtDateRange, plural } from '@/core/lib/format'
@@ -124,7 +126,7 @@ function teamCard(f: StayFacts, s?: S, o: { place?: string | null; full?: boolea
     rows: [
       ...(o.extra ?? []),
       { label: 'Who', value: who(f, true) },
-      { label: 'When', value: d.checkIn || d.checkOut ? `${dates(d.checkIn, d.checkOut)}${f.nights ? ` (${plural(f.nights, 'night')})` : ''}` : '' },
+      { label: 'When', value: d.checkIn || d.checkOut ? `${dates(d.checkIn, d.checkOut)}${f.nights ? ` (${plural(f.nights, 'night')}${o.full && isShort(MIN_STAY, { checkIn: d.checkIn ?? null, checkOut: d.checkOut ?? null }, !!f.camping) ? `, under ${minWords(MIN_STAY.nights)}` : ''})` : ''}` : '' },
       { label: 'Where', value: where ?? (f.wish ? `Nothing available. They wished for: ${f.wish}` : 'Nothing they wanted was available') },
       ...(o.full ? [
         { label: 'Work-trade', value: f.hours ? `${f.hours} hours a week` : '' },

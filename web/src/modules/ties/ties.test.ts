@@ -1,0 +1,23 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { heldLine, loadTies, nameList, NO_TIES, tieNeeds, type Leaving } from './ties.ts'
+
+const l = (o: Partial<Leaving>): Leaving => ({ id: 'a', name: 'Ada', me: false, leaves_on: '2027-01-02', gone: false, n: 1, ...o })
+
+test('names read as a sentence, however many', () => {
+  assert.deepEqual([['Ada'], ['Ada', 'Bo'], ['Ada', 'Bo', 'Cy'], ['Ada', 'Bo', 'Cy', 'Dee']].map(nameList), ['Ada', 'Ada and Bo', 'Ada, Bo and Cy', 'Ada, Bo and 2 more'])
+})
+test('people who left come before people who leave soon; my own is not in the team’s line', () => {
+  assert.equal(heldLine([l({ me: true })]), null)
+  assert.deepEqual(heldLine([l({}), l({ id: 'b', name: 'Bo', gone: true, n: 4 })]), { title: '4 things left with nobody here', line: 'Still in the name of Bo, who has left' })
+  assert.deepEqual(heldLine([l({}), l({ id: 'b', name: 'Bo', n: 2 })]), { title: '3 things to pass on', line: 'Ada and Bo leave soon' })
+})
+test('the bell: mine, the team’s, the brain’s and what stopped; nothing when all is well', () => {
+  assert.deepEqual(tieNeeds(NO_TIES), [])
+  const needs = tieNeeds({ comings: [], leaving: [l({ me: true, n: 3 }), l({ id: 'b', gone: true })], asks: 1, broken: [{ key: 'x', means: 'WhatsApp is stuck', since: '' }] })
+  assert.deepEqual(needs.map(n => n.key), ['handover-me', 'handover', 'brain-asks', 'stopped-x'])
+  assert.equal(needs[0].title, 'Pass on 3 things')
+})
+test('a database without it yet gives nothing, not an error', async () => {
+  assert.deepEqual(await loadTies({ rpc: async () => ({ data: null, error: { message: 'no function' } }) }), NO_TIES)
+})

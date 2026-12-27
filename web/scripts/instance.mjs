@@ -63,6 +63,7 @@ export function loadInstance() {
     if (sr.deposit && !(Number(sr.deposit.max) >= 0 && Number(sr.deposit.percent) >= 0 && Number(sr.deposit.percent) <= 100)) problems.push('stays.deposit: { "max": 500, "percent": 50 }')
     if (sr.dailyHour !== undefined && sr.dailyHour !== false && !(Number.isInteger(sr.dailyHour) && sr.dailyHour >= 0 && sr.dailyHour <= 23)) problems.push('stays.dailyHour: the hour of the morning jobs in the community\'s time zone, 0–23 (false = off)')
     if (sr.holdDays !== undefined && !(Number.isInteger(sr.holdDays) && sr.holdDays >= 1 && sr.holdDays <= 30)) problems.push('stays.holdDays: a whole number of days, 1–30')
+    if (sr.minStay !== undefined && !(Number.isInteger(sr.minStay?.nights) && sr.minStay.nights >= 0 && sr.minStay.nights <= 365)) problems.push('stays.minStay: { "nights": 14, "refuse": false } (0 nights = no rule)')
     if (sr.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sr.email.from ?? '')) problems.push('stays.email.from: an email address')
     if (sr.teamEmail !== undefined && !((typeof sr.teamEmail === 'string' || Array.isArray(sr.teamEmail)) && teamEmails(sr).every(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))) problems.push('stays.teamEmail: an email address, or a list of them')
     if (sr.arrivalGuide?.url && !/^https:\/\//.test(sr.arrivalGuide.url)) problems.push('stays.arrivalGuide.url: an https:// link')
@@ -121,6 +122,7 @@ function staysPublic(sr) {
     meetLink: sr.meetLink ?? '',
     deposit: { max: Number(sr.deposit?.max ?? 500), percent: Number(sr.deposit?.percent ?? 50) },
     holdDays: Number(sr.holdDays ?? 3),
+    minStay: { nights: Number(sr.minStay?.nights ?? 0), refuse: sr.minStay?.refuse === true },
     wise: { details, payMe: typeof sr.wise?.payMe === 'string' ? sr.wise.payMe.trim() : '' },
     turnstileSiteKey: sr.turnstileSiteKey ?? '',
     googleAnalyticsId: sr.googleAnalyticsId ?? '',

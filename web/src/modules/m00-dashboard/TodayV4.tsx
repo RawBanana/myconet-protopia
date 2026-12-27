@@ -16,6 +16,9 @@ import { loadCircleRows } from '@/core/lib/circles-server'
 import { fmtDate } from '@/core/lib/format'
 import { todayIn } from '@/modules/schedule/store'
 import type { Db } from '@/core/types/database'
+import Comings from '@/modules/ties/Comings'
+import TiesNotices from '@/modules/ties/TiesNotices'
+import { loadTies } from '@/modules/ties/ties'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
 import { loadMyDay } from './today-server'
@@ -39,7 +42,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -49,6 +52,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     MEMBER_TIERS ? loadTierCounts(supabase) : null,
     loadCircleRows(supabase),
     isMember ? loadToVote(supabase, userId) : [],
+    loadTies(supabase),
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -68,6 +72,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
       <div className="v4-split">
         <div>
           {next && waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
+          <TiesNotices ties={ties} part="now" timeZone={TZ} />
 
           {moduleOn('schedule') && (
             <section aria-label="Your turns">
@@ -95,6 +100,8 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
         <div>
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
           {gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!menu.counts.staysTeam || role === 'admin'} />}
+          <TiesNotices ties={ties} part="team" timeZone={TZ} />
+          <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />
           {eventsToday.length || nextEvent ? (

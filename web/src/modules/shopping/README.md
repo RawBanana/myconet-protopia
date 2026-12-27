@@ -7,4 +7,5 @@
   kind and whose list is still open; an urgent one also goes on a closed list.
 - Money: receipts, plus the own prices of things that aren't on a receipt. Colones and dollars stay apart until a rate is set.
 - WhatsApp: whoever shops (`supply_buyers`) writes to the community's number; `modules/whatsapp/team/anything.ts` reads it.
+- Sending the list has one switch (`supply_switch`, `Sending.tsx`), off until an admin turns it on. Off blocks sending by hand too.
 - `ops.ts` holds the sums, with tests.
