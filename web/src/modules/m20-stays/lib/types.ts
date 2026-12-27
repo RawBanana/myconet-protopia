@@ -41,6 +41,10 @@ export interface StayRow {
   asked_check_out?: string | null
   asked_at?: string | null
   asked_note?: string | null
+  /** Postponed (public.stay_postpone): waiting for new dates since then, the money paid staying with the stay; null
+   *  when not. postponed_from keeps the dates and room it had. Optional: undefined until migration 20270323900000 */
+  dates_pending_since?: string | null
+  postponed_from?: { check_in: string | null; check_out: string | null; item_id: string | null; at?: string } | null
   /** The Wise payment links an admin made for this stay (deposit or whole stay; balance) */
   pay_link: string | null
   balance_link: string | null

@@ -152,6 +152,8 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
   type Primary = { label: string; icon: 'check-circle' | 'chat' | 'check' | 'mail' | 'clock' | 'phone' | 'link'; href?: string; onClick?: () => void }
   const primary: Primary | null =
     toCheck && access.admin ? { label: 'Check payment', icon: 'check-circle', onClick: () => go('sty-pay') }
+    // Postponed: the next thing is their new dates
+    : stay.dates_pending_since && access.admin ? { label: 'Pick their new dates', icon: 'clock', onClick: () => go('sty-postponed') }
     // Arrived?: the daily job moved them On site on their arrival day; the team confirms (public.stay_arrived, logged)
     // Approved and their arrival day came without the deposit (the daily job leaves it; the morning summary says "you
     // decide"): an admin can still say they're here (stay_arrived takes Approved; the review of 9 Dec)
@@ -186,7 +188,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
       <header className="sty-head">
         <h1 className="v4-ph__title">{booker ? fullName(booker) : 'A stay'}{d.people.length > 1 ? ` + ${d.people.length - 1}` : ''}</h1>
         <p className="sty-sub">
-          <StatusPill status={statusOf(stay.stage, stay.closed_as, stay.booked_before, stay.arrived_at)} /> <span>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</span> <span className="sty-ref">{stay.ref}</span>
+          <StatusPill status={statusOf(stay.stage, stay.closed_as, stay.booked_before, stay.arrived_at)} /> <span>{stay.dates_pending_since ? 'Postponed, new dates to pick' : <>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</>}</span> <span className="sty-ref">{stay.ref}</span>
         </p>
         {shortRequest(MIN_STAY, stay, isCampsite(d.rooms.find(r => r.id === stay.item_id) ?? {})) && <div className="sty-taken"><MinStayNote /></div>}
         {over && access.admin && <p className="sty-sub">Their last night has passed and nobody marked them arrived. If they came, press Confirm arrival (they move to Departed the next morning). If not, choose Cancelled under More (no email is sent).</p>}
@@ -207,6 +209,13 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
                   setMoreOpen(false); void run('skip', async () => await supabase.rpc('stay_skip_payment', { p_stay: stay.id }))
                 }}>Skip payment</Button>
               )}
+              {/* Postponed or cancelled with the deposit kept: the room goes, the money stays, new dates later (Alban, 26 Dec) */}
+              {access.admin && POSTPONABLE.includes(stay.stage) && !stay.dates_pending_since && (
+                <Button size="sm" variant="secondary" icon="clock" disabled={!!busy} onClick={() => {
+                  if (!window.confirm('Postpone this stay? Its room is let go and its dates are cleared. What they paid stays with the stay, and you pick new dates later. No email is sent.')) return
+                  setMoreOpen(false); void run('postpone', async () => await supabase.rpc('stay_postpone', { p_stay: stay.id }))
+                }}>Postpone (dates to pick later)</Button>
+              )}
               {meetLink && [...EARLY, 'waiting_list'].includes(stay.stage) && <Button size="sm" variant="secondary" icon="calendar" onClick={() => { void navigator.clipboard?.writeText(meetLink); void supabase.from('stay_events').insert({ stay_id: stay.id, kind: 'call', body: 'Copied the Meet booking link' }) }}>Copy the Meet link</Button>}
               {stages.length > 1 && (
                 <label className="sty-stage">
@@ -221,12 +230,13 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
         </div>
         {emailed && <p className="sty-sub" role="status">Email sent, with a fresh private link.</p>}
         {link && <LinkBox link={link} wa={wa} onClose={() => setLink('')} />}
-        <Oops error={error} at={['link', 'stage', 'copy', 'arrived', 'skip']} />
+        <Oops error={error} at={['link', 'stage', 'copy', 'arrived', 'skip', 'postpone']} />
       </header>
 
       {/* Sections in Sonia's order: About them · Contact · Accommodation · Work-trade · Deal and payment · Next step · Log */}
       <div className="sty-grid">
         <div className="sty-main">
+          {stay.dates_pending_since && <PostponedCard d={d} admin={access.admin} busy={busy} run={run} error={error} />}
           {askedOf(stay) && <AskedDatesCard d={d} admin={access.admin} busy={busy} run={run} error={error}
             changeFirst={() => { setEditingRoom(true); setTimeout(() => go('sty-room'), 50) }} />}
           <Section icon="user" title="About them">
@@ -558,6 +568,47 @@ function AskedDatesCard({ d, admin, busy, run, error, changeFirst }: { d: StayDe
         <p className="sty-quiet">They get an email either way. {change && change < 0 && s.total_amount !== null ? 'Anything they paid over the new total is settled by hand.' : ''}</p>
         <Oops error={error} at={['asked']} />
       </>}
+    </section>
+  )
+}
+
+/* Postponed (public.stay_postpone; Alban, 26 Dec: "move their stay into pending dates, with deposit received"): it keeps
+   its status and what they paid; admins pick new dates and a room (the old one first), which books it again
+   (public.stay_pick_dates). The total stays: change it in Deal and payment if it should */
+const POSTPONABLE: string[] = ['confirmed', 'deposit_paid', 'fully_paid']
+
+function PostponedCard({ d, admin, busy, run, error }: { d: StayDetail; admin: boolean; busy: string; run: Run; error: ActionError | null }) {
+  const s = d.stay
+  const was = s.postponed_from
+  const [inD, setIn] = useState('')
+  const [outD, setOut] = useState('')
+  const [room, setRoom] = useState(s.item_id ?? was?.item_id ?? '')
+  const rooms = d.rooms.filter(r => r.is_active !== false || r.id === room)
+  const roomName = (id: string | null | undefined) => { const r = d.rooms.find(x => x.id === id); return r ? (r.code ? `${r.code} · ${r.name}` : r.name) : null }
+  const n = inD && outD && inD < outD ? nights(inD, outD) : null
+  return (
+    <section id="sty-postponed" className="v4-card sty-block">
+      <h2 className="sty-h2">Postponed: new dates to pick</h2>
+      <p className="sty-quiet">
+        Since {dayAt(s.dates_pending_since!)}.{was?.check_in ? ` It was ${dates(was.check_in, was.check_out ?? null)}${roomName(was.item_id) ? ` in ${roomName(was.item_id)}` : ''}.` : ''} What they paid stays with the stay; the room was let go.
+      </p>
+      {admin && (
+        <div className="sty-form">
+          <label>Arrives<input className="v4-input" type="date" value={inD} onChange={e => setIn(e.target.value)} /></label>
+          <label>Leaves<input className="v4-input" type="date" value={outD} min={inD || undefined} onChange={e => setOut(e.target.value)} /></label>
+          <label className="sty-wide">Room
+            <select className="v4-select" value={room} onChange={e => setRoom(e.target.value)}>
+              <option value="">Pick a room</option>
+              {rooms.map(r => <option key={r.id} value={r.id}>{roomName(r.id)}</option>)}
+            </select>
+          </label>
+          <p className="sty-quiet sty-wide">{n ? `${n} nights. ` : ''}This books the room. If someone already has it on those nights, it says so. The total stays {s.total_amount != null ? money(s.total_amount, s.currency) : 'as it is'}: change it in Deal and payment if it should. No email is sent.</p>
+          <div className="sty-row">
+            <Button size="sm" disabled={!!busy || !inD || !outD || inD >= outD || !room} onClick={() => void run('pick', async () => await createClient().rpc('stay_pick_dates', { p_stay: s.id, p_check_in: inD, p_check_out: outD, p_item: room }))}>{busy === 'pick' ? 'Booking…' : 'Book these dates'}</Button>
+          </div>
+        </div>
+      )}
+      <Oops error={error} at={['pick']} />
     </section>
   )
 }
