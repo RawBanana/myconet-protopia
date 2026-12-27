@@ -28,6 +28,12 @@ export async function loadTies(db: unknown): Promise<Ties> {
   return { ...NO_TIES, ...((data ?? {}) as Partial<Ties>) }
 }
 
+/** "Arrives today", "Arrive Fri 1 Jan" for several people (their names come joined with "and") */
+export function comingWord(c: Pick<Coming, 'way' | 'day' | 'names'>, today: string): string {
+  if (c.way === 'in' && c.day < today) return 'Arrived'
+  return (c.way === 'in' ? 'Arrive' : 'Leave') + (c.names.includes(' and ') ? '' : 's')
+}
+
 const things = (n: number) => (n === 1 ? '1 thing' : `${n} things`)
 
 /** "Ada", "Ada and Bo", "Ada, Bo and 2 more" */
