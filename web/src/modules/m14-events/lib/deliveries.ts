@@ -1,7 +1,7 @@
 /** Deliveries and shopping runs on the calendar (public.supply_calendar), shown here and changed on Shopping */
 import type { CalendarEvent } from '../types'
 
-export interface DeliveryDate { id: string; name: string; kind: 'delivery' | 'run'; starts_at: string; ends_at: string; buyer: string | null; things: number }
+export interface DeliveryDate { id: string; name: string; kind: 'delivery' | 'run' | 'bulk'; starts_at: string; ends_at: string; buyer: string | null; things: number }
 
 export const isDeliveryId = (id: string) => id.startsWith('supply:')
 

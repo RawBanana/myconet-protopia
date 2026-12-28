@@ -12,6 +12,7 @@ const WORDS = new Set(['P0001', '42501'])
  * POST /api/shopping { action, … } with the caller's own session: public.supply_act() checks who may and does it.
  * { action: 'send', id } sends a date's list to its buyer on WhatsApp now, once sending is on.
  * { action: 'sending', buyer_id? } what would go out next, { action: 'switch', on, buyer_id? } turns it on or off (admins).
+ * { action: 'bulk_names' | 'bulk_save' | 'bulk_rename' | 'bulk_stop', … } the dry goods: public.supply_bulk_act().
  */
 export async function POST(req: NextRequest) {
   if (!moduleOn('shopping')) return fail('Not found', 404)
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = body.action === 'send' ? await db.rpc('supply_send_list', { p_trip: body.id })
     : body.action === 'sending' ? await db.rpc('supply_sending', { p_buyer: body.buyer_id || null })
     : body.action === 'switch' ? await db.rpc('supply_switch', { p_on: body.on === true, p_buyer: body.buyer_id || null })
+    : body.action.startsWith('bulk_') ? await db.rpc('supply_bulk_act', { b: { ...body, action: body.action.slice(5) } })
     : await db.rpc('supply_act', { b: body })
   if (error) {
     if (!WORDS.has(error.code)) console.error('shopping', body.action, error.code, error.message)

@@ -5,6 +5,8 @@ import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Result } from '@/c
 import { useServerState } from '@/core/lib/use-server-state'
 import { fmtDate, plural } from '@/core/lib/format'
 import { byTrip, CATEGORIES, catLabel, readAmount, whenWords, type Board, type Category, type Currency, type Needed, type Trip } from './ops'
+import Bulk from './BulkList'
+import { byStore, type Staple } from './bulk'
 import Deliveries from './Deliveries'
 import { Costs, Stock } from './Costs'
 import './shopping.css'
@@ -12,27 +14,29 @@ import './shopping.css'
 /**
  * Shopping (Roux, 23 Dec 2026): what we need, when it is bought or delivered, and what it costs.
  *   List: anyone adds; the team ticks what was bought, with the price
+ *   Bulk: the dry goods from the big shops, counted once a month (28 Dec)
  *   Deliveries: the dates ahead, the weekly days behind them, who shops
  *   Costs, What we have: for the team
  * The database (public.supply_act) decides who may do what; the page follows changes live.
  */
 export type Act = (body: Record<string, unknown>) => Promise<boolean>
-type Lens = 'list' | 'deliveries' | 'costs' | 'stock'
+type Lens = 'list' | 'bulk' | 'deliveries' | 'costs' | 'stock'
 
 export const tripWhen = (t: Trip, today: string) => `${fmtDate(t.on_date, 'weekday')}${whenWords(t.on_date, today) ? ` (${whenWords(t.on_date, today)})` : ''}, ${t.from_time}–${t.to_time}`
 
-export default function ShoppingPage({ initial }: { initial: Board }) {
+export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: Staple[] | null }) {
   const router = useRouter()
   const [board] = useServerState(initial)
+  const [staples] = useServerState(bulk)
   const [lens, setLensState] = useState<Lens>('list')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const team = board.role === 'team'
-  const lenses: { key: Lens; label: string }[] = [{ key: 'list', label: 'List' }, { key: 'deliveries', label: 'Deliveries' }, ...(team ? [{ key: 'costs' as const, label: 'Costs' }, { key: 'stock' as const, label: 'What we have' }] : [])]
+  const lenses: { key: Lens; label: string }[] = [{ key: 'list', label: 'List' }, ...(staples ? [{ key: 'bulk' as const, label: 'Bulk' }] : []), { key: 'deliveries', label: 'Deliveries' }, ...(team ? [{ key: 'costs' as const, label: 'Costs' }, { key: 'stock' as const, label: 'What we have' }] : [])]
 
   useEffect(() => {
     const l = new URLSearchParams(window.location.search).get('view') as Lens | null
-    if (l && ['list', 'deliveries', 'costs', 'stock'].includes(l)) setLensState(l) // eslint-disable-line react-hooks/set-state-in-effect -- read once from the address after hydration
+    if (l && ['list', 'bulk', 'deliveries', 'costs', 'stock'].includes(l)) setLensState(l) // eslint-disable-line react-hooks/set-state-in-effect -- read once from the address after hydration
   }, [])
   const setLens = (l: Lens) => {
     setLensState(l)
@@ -56,7 +60,8 @@ export default function ShoppingPage({ initial }: { initial: Board }) {
         subtitle={next ? <>Next: <b>{next.name}</b>, {tripWhen(next, board.today)}{next.guess && ' (not confirmed yet)'}.</> : 'What we need, when it comes and what it costs.'} />
       <ChipRow>{lenses.map(l => <Chip key={l.key} on={shown === l.key} onClick={() => setLens(l.key)} count={l.key === 'list' ? board.needed.length : undefined}>{l.label}</Chip>)}</ChipRow>
       {error && <p className="shop-error" role="alert">{error}</p>}
-      {shown === 'list' && <ListView board={board} act={act} busy={busy} />}
+      {shown === 'list' && <ListView board={board} staples={staples ?? []} act={act} busy={busy} />}
+      {shown === 'bulk' && staples && <Bulk board={board} staples={staples} act={act} busy={busy} />}
       {shown === 'deliveries' && <Deliveries board={board} act={act} busy={busy} />}
       {shown === 'costs' && <Costs board={board} act={act} busy={busy} />}
       {shown === 'stock' && <Stock board={board} act={act} busy={busy} />}
@@ -73,11 +78,20 @@ export function MoneyInput({ amount, currency, onAmount, onCurrency, label }: { 
   )
 }
 
-function ListView({ board, act, busy }: { board: Board; act: Act; busy: boolean }) {
+function ListView({ board, staples, act, busy }: { board: Board; staples: Staple[]; act: Act; busy: boolean }) {
   const team = board.role === 'team'
   const [picked, setPicked] = useState<string[]>([])
   const [edit, setEdit] = useState<string | null>(null)
-  const groups = useMemo(() => byTrip(board.needed, board.trips.filter(t => t.status === 'planned')), [board])
+  // The bulk list apart, by shop: that's how it's bought and how the receipts come
+  const groups = useMemo(() => {
+    const shop = new Map(staples.flatMap(s => (s.buy ? [[s.buy.id, s.store] as const] : [])))
+    return byTrip(board.needed, board.trips.filter(t => t.status === 'planned')).flatMap(({ trip, items }) => {
+      if (trip && trip.kind !== 'bulk') return [{ key: trip.id, title: trip.name, trip, items }]
+      const rest = items.filter(i => !shop.has(i.id)), bulk = items.filter(i => shop.has(i.id))
+      return [...byStore(bulk, i => shop.get(i.id) ?? null).map(g => ({ key: `${trip?.id ?? 'later'}-${g.store ?? ''}`, title: `${trip?.name ?? 'Bulk trip'}: ${g.store ?? 'any shop'}`, trip, items: g.items })),
+        ...(rest.length ? [{ key: trip?.id ?? 'later', title: trip?.name ?? 'No date yet', trip, items: rest }] : [])]
+    })
+  }, [board, staples])
   const chosen = picked.filter(id => board.needed.some(n => n.id === id))
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
 
@@ -85,12 +99,12 @@ function ListView({ board, act, busy }: { board: Board; act: Act; busy: boolean 
     <>
       <AddItem board={board} act={act} busy={busy} />
       {!groups.length && <EmptyState icon="cart" title="Nothing on the list" text="Add what ran out or what you need for a project. It goes on the next delivery or shopping run by itself." />}
-      {groups.map(({ trip, items }) => (
-        <section key={trip?.id ?? 'later'} className="shop-group">
+      {groups.map(({ key, title, trip, items }) => (
+        <section key={key} className="shop-group">
           <header>
             <div>
-              <h2>{trip ? trip.name : 'No date yet'}</h2>
-              <small>{trip ? <>{tripWhen(trip, board.today)}{trip.buyer && <> · {trip.buyer}</>}{new Date(trip.closes_at) > new Date() ? <> · list closes {fmtDate(trip.closes_at, 'weekdayTime', { timeZone: 'America/Costa_Rica' })}</> : ' · list closed, only urgent things are added'}</> : 'No delivery or shopping run brings these.'}</small>
+              <h2>{title}</h2>
+              <small>{trip ? <>{tripWhen(trip, board.today)}{trip.buyer && <> · {trip.buyer}</>}{new Date(trip.closes_at) > new Date() ? <> · list closes {fmtDate(trip.closes_at, 'weekdayTime', { timeZone: 'America/Costa_Rica' })}</> : ' · list closed, only urgent things are added'}</> : title === 'No date yet' ? 'No delivery or shopping run brings these.' : 'The trip has no date yet.'}</small>
             </div>
             {team && <Button size="sm" variant="quiet" onClick={() => setPicked(p => (items.every(i => p.includes(i.id)) ? p.filter(x => !items.some(i => i.id === x)) : [...new Set([...p, ...items.map(i => i.id)])]))}>{items.every(i => picked.includes(i.id)) ? 'Choose none' : 'Choose all'}</Button>}
           </header>
