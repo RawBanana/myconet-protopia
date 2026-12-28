@@ -18,7 +18,8 @@ import { todayIn } from '@/modules/schedule/store'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
-import { loadTies } from '@/modules/ties/ties'
+import StillComing from '@/modules/ties/StillComing'
+import { loadStillComing, loadTies } from '@/modules/ties/ties'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
 import { loadMyDay } from './today-server'
@@ -42,7 +43,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -53,6 +54,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     loadCircleRows(supabase),
     isMember ? loadToVote(supabase, userId) : [],
     loadTies(supabase),
+    STAYS_ON ? loadStillComing(supabase) : [],
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -101,6 +103,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
           {gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!menu.counts.staysTeam || role === 'admin'} />}
           <TiesNotices ties={ties} part="team" timeZone={TZ} />
+          <StillComing rows={stillComing} today={today} />
           <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />
