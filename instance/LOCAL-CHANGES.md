@@ -411,3 +411,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: it checks Protopia's own WhatsApp messages and Playbook steps.
 - Files: `instance/migrations/20270406900000_protopia_guest_steps.sql`, `web/src/modules/guest-steps/`, `web/src/app/people/checklist/`, one line each in `TodayV4.tsx`, `PersonPage.tsx`, `StayPage.tsx`, `PersonPanel.tsx`, `PeopleTabs.tsx`, `LiveRefresh.tsx`.
 - Core later? No.
+
+## 2026-12-28: Accounts and logins (Roux)
+- What: `/admin/accounts`, the register of the community's accounts elsewhere, and accounts on Hand over.
+- Why only here: asked for by Roux for Protopia's handovers.
+- Files: `web/src/modules/accounts/`, `web/src/app/admin/accounts/`, `PeopleTabs.tsx`, `core/lib/nav.ts`, `LiveRefresh.tsx` (two reads), `modules/ties/`, `LEXICON.md`, `instance/migrations/20270407900000_protopia_accounts.sql`, `supabase/tests/accounts-boundary.sql`.
+- Core later? Could be, once used.
