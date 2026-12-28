@@ -10,6 +10,22 @@ export interface Leaving { id: string; name: string; me: boolean; leaves_on: str
 export interface Stopped { key: string; means: string; since: string }
 export interface Ties { comings: Coming[]; leaving: Leaving[]; asks: number; broken: Stopped[] }
 
+/** An arrival in the next 3 days that the team hasn't checked yet (public.still_coming_list, 20270326900000) */
+export interface StillComing { stay: string; ref: string; day: string; names: string; place: string | null }
+
+/** Never throws: empty for anyone who doesn't host guests, and before the migration */
+export async function loadStillComing(db: unknown): Promise<StillComing[]> {
+  const { data } = await (db as SupabaseClient).rpc('still_coming_list')
+  return Array.isArray(data) ? (data as StillComing[]) : []
+}
+
+/** "Arrives tomorrow · R4" */
+export function stillComingLine(c: StillComing, today: string): string {
+  const days = Math.round((Date.parse(c.day) - Date.parse(today)) / 86400000)
+  const when = days === 1 ? 'tomorrow' : `in ${days} days`
+  return [`Arrives ${when}`, c.place, c.ref].filter(Boolean).join(' · ')
+}
+
 export type HoldKind = 'project' | 'step' | 'date' | 'big_task' | 'task' | 'role' | 'circle'
 /** `act`: can be passed on from the hand-over page. Roles and circles are changed on their own pages */
 export interface Held { kind: HoldKind; id: string | null; title: string; href: string; act: boolean; due: string | null }

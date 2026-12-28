@@ -362,10 +362,16 @@ export interface PlanCrew {
   duty_id: string; name: string; size: number | null; per_day: number; hours: number; days: number[]; note: string | null
   step_id: string | null; step: string | null; state: string | null; initiative_id: string | null; project: string | null; suggested: number
 }
-export interface PlanPerson { profile_id: string; name: string; type: StayType; hours: number; source: 'person' | 'stay' | 'type' | 'none' }
+export interface PlanPerson {
+  profile_id: string; name: string; type: StayType; hours: number; source: 'person' | 'stay' | 'type' | 'none'
+  /** Hours a week on their stay (what they signed up for), and meal and crew hours they already have this week */
+  signed_up?: number | null; given?: number
+}
+/** Which hours the rota plans people at: the fuller of their stay's and their type's (they can ask for less), or what they signed up for */
+export type HoursBasis = 'fuller' | 'signed_up'
 export interface PlanStep { id: string; title: string; state: string; initiative_id: string | null }
 export interface WeekPlan {
-  week: string; status: string | null; people: PlanPerson[]
+  week: string; status: string | null; people: PlanPerson[]; hours_basis?: HoursBasis
   days: PlanDay[]; free_a_day: number; crews: PlanCrew[]; steps: PlanStep[]
 }
 export interface ReviewRow { duty_id: string; name: string; section: string; seats: number; filled: number; hours: number; step: string | null; project: string | null; tasks_done: number | null }
@@ -422,5 +428,10 @@ export function asHours(v: unknown): number | null {
 /** One person's own hours a week for the plan (null: from their stay, else their type) */
 export async function savePersonHours(db: SupabaseClient, profileId: string, hours: number | null, by: string): Promise<void> {
   const { error } = await db.from('schedule_people').upsert({ profile_id: profileId, hours_per_week: hours, updated_at: new Date().toISOString(), updated_by: by }, { onConflict: 'profile_id' })
+  if (error) throw new Error(storeError(error))
+}
+
+export async function saveHoursBasis(db: SupabaseClient, basis: HoursBasis, by: string): Promise<void> {
+  const { error } = await db.from('schedule_settings').update({ hours_basis: basis, updated_at: new Date().toISOString(), updated_by: by }).eq('id', true)
   if (error) throw new Error(storeError(error))
 }

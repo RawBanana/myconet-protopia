@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { comingWord, heldLine, loadTies, nameList, NO_TIES, tieNeeds, type Leaving } from './ties.ts'
+import { comingWord, heldLine, loadTies, nameList, NO_TIES, stillComingLine, tieNeeds, type Leaving } from './ties.ts'
 
 const l = (o: Partial<Leaving>): Leaving => ({ id: 'a', name: 'Ada', me: false, leaves_on: '2027-01-02', gone: false, n: 1, ...o })
 
@@ -24,4 +24,9 @@ test('a database without it yet gives nothing, not an error', async () => {
 test('one person arrives, two arrive', () => {
   const c = (way: 'in' | 'out', names: string, day = '2027-01-05') => comingWord({ way, names, day }, '2027-01-05')
   assert.deepEqual([c('in', 'Ada'), c('in', 'Ada and Bo'), c('out', 'Ada'), c('out', 'Ada and Bo'), c('in', 'Ada and Bo', '2027-01-04')], ['Arrives', 'Arrive', 'Leaves', 'Leave', 'Arrived'])
+})
+test('still coming: when, where and the stay, in one line', () => {
+  const c = { stay: 's', ref: 'PROTO-1', day: '2027-01-04', names: 'Ada', place: 'R1' }
+  assert.equal(stillComingLine(c, '2027-01-03'), 'Arrives tomorrow · R1 · PROTO-1')
+  assert.equal(stillComingLine({ ...c, place: null }, '2027-01-01'), 'Arrives in 3 days · PROTO-1')
 })
