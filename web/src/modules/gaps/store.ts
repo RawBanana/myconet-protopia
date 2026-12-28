@@ -5,12 +5,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * finds them, asks on WhatsApp and fills in the answers; this reads the list and words it. Reads run with the viewer's
  * own session: the team gets everything, anyone else only what is missing about themselves.
  */
-export type GapKind = 'email' | 'phone' | 'leaving' | 'diet' | 'event_lead' | 'event_people' | 'event_price' | 'project_lead' | 'step_lead' | 'other'
+export type GapKind = 'email' | 'phone' | 'leaving' | 'diet' | 'event_lead' | 'event_people' | 'event_price' | 'project_lead' | 'step_lead' | 'stay_price' | 'stay_price_check' | 'stay_paid' | 'other'
 export type GapStatus = 'open' | 'asked' | 'check' | 'answered' | 'skipped' | 'gone'
 
 export interface Gap {
   id: string; kind: GapKind; about: string; question: string | null; priority: number; status: GapStatus
-  profile_id: string | null; year_item_id: string | null; initiative_id: string | null; step_id: string | null
+  profile_id: string | null; year_item_id: string | null; initiative_id: string | null; step_id: string | null; stay_id: string | null
   asked_to: string | null; asked_at: string | null; tries: number
   answer: string | null; answered_by: string | null; answered_at: string | null; via: 'portal' | 'whatsapp' | null
 }
@@ -25,14 +25,14 @@ export interface Capture { id: string; said: string; label: string; place: strin
 export const OPEN: GapStatus[] = ['open', 'asked', 'check']
 
 export const KIND_LABEL: Record<GapKind, string> = {
-  email: 'Email', phone: 'WhatsApp number', leaving: 'Leaving date', diet: 'What they eat', event_lead: 'Lead', event_people: 'Number of people', event_price: 'Price', project_lead: 'Lead', step_lead: 'Lead', other: 'Question',
+  email: 'Email', phone: 'WhatsApp number', leaving: 'Leaving date', diet: 'What they eat', event_lead: 'Lead', event_people: 'Number of people', event_price: 'Price', project_lead: 'Lead', step_lead: 'Lead', stay_price: 'Agreed total', stay_price_check: 'Is the total agreed?', stay_paid: 'Payment', other: 'Question',
 }
 /** "No email", for a badge beside a person's name */
 export const MISSING_LABEL: Record<GapKind, string> = {
-  email: 'No email', phone: 'No WhatsApp number', leaving: 'No leaving date', diet: 'Diet unknown', event_lead: 'No lead', event_people: 'No number of people', event_price: 'No price', project_lead: 'No lead', step_lead: 'No lead', other: 'Question open',
+  email: 'No email', phone: 'No WhatsApp number', leaving: 'No leaving date', diet: 'Diet unknown', event_lead: 'No lead', event_people: 'No number of people', event_price: 'No price', project_lead: 'No lead', step_lead: 'No lead', stay_price: 'No agreed price', stay_price_check: 'Price to confirm', stay_paid: 'Payment not recorded', other: 'Question open',
 }
 export const PLACEHOLDER: Record<GapKind, string> = {
-  email: 'name@example.com', phone: '+506 8888 7777', leaving: '', diet: '', event_lead: 'First name', event_people: '40', event_price: '$450 per person', project_lead: 'First name', step_lead: 'First name', other: 'Your answer',
+  email: 'name@example.com', phone: '+506 8888 7777', leaving: '', diet: '', event_lead: 'First name', event_people: '40', event_price: '$450 per person', project_lead: 'First name', step_lead: 'First name', stay_price: '$450 for the whole stay, or nothing', stay_price_check: 'yes, or the right total', stay_paid: 'yes, no, or how much', other: 'Your answer',
 }
 /** The words data_gap_answer understands for a diet (private.gap_read_diet) */
 export const DIETS = [
@@ -41,12 +41,13 @@ export const DIETS = [
 ]
 
 const GROUPS = [
+  { key: -1, title: 'Prices and payments' },
   { key: 0, title: 'The next steps' },
   { key: 1, title: 'People here now' }, { key: 2, title: 'Arriving in the next two weeks' }, { key: 3, title: 'Events' }, { key: 4, title: 'Projects' }, { key: 5, title: 'Later steps and other questions' },
 ]
-const KIND_ORDER: GapKind[] = ['email', 'leaving', 'diet', 'phone', 'event_lead', 'event_people', 'event_price', 'project_lead', 'step_lead', 'other']
+const KIND_ORDER: GapKind[] = ['stay_paid', 'stay_price_check', 'stay_price', 'email', 'leaving', 'diet', 'phone', 'event_lead', 'event_people', 'event_price', 'project_lead', 'step_lead', 'other']
 // Leads and questions of the order of events come first while their step is next
-const groupOf = (x: Gap) => x.kind === 'step_lead' || x.kind === 'other' ? (x.priority === 1 ? 0 : 5) : Math.min(x.priority, 5)
+const groupOf = (x: Gap) => x.stay_id ? -1 : x.kind === 'step_lead' || x.kind === 'other' ? (x.priority === 1 ? 0 : 5) : Math.min(x.priority, 5)
 
 export interface Subject { key: string; about: string; gaps: Gap[] }
 /** The open gaps as people read them: by where they are, then one block per person or event with all it's missing */
@@ -55,7 +56,7 @@ export function grouped(gaps: Gap[]): { key: number; title: string; subjects: Su
     const bySubject = new Map<string, Subject>()
     for (const x of gaps) {
       if (!OPEN.includes(x.status) || groupOf(x) !== g.key) continue
-      const key = x.profile_id ?? x.year_item_id ?? x.initiative_id ?? x.step_id ?? `${x.kind === 'other' ? x.id : x.about}`
+      const key = x.stay_id ?? x.profile_id ?? x.year_item_id ?? x.initiative_id ?? x.step_id ?? `${x.kind === 'other' ? x.id : x.about}`
       const s = bySubject.get(key) ?? { key, about: x.about, gaps: [] }
       s.gaps.push(x)
       bySubject.set(key, s)
@@ -77,7 +78,7 @@ export function ownQuestion(kind: GapKind): string {
   }
 }
 
-const COLS = 'id, kind, about, question, priority, status, profile_id, year_item_id, initiative_id, step_id, asked_to, asked_at, tries, answer, answered_by, answered_at, via'
+const COLS = 'id, kind, about, question, priority, status, profile_id, year_item_id, initiative_id, step_id, stay_id, asked_to, asked_at, tries, answer, answered_by, answered_at, via'
 
 export async function readGaps(db: SupabaseClient): Promise<Gap[]> {
   // What is still missing, and what was answered or left out lately

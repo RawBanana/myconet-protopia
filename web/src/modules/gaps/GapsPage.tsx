@@ -65,6 +65,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
                     </div>
                     <AnswerField id={x.id} kind={x.kind} label={`${KIND_LABEL[x.kind]}, ${s.about}`} onSaved={() => setGaps(all => all.filter(y => y.id !== x.id))} />
                     <div className="gap-acts">
+                      {x.stay_id && <a href={`/admin/stays/${x.stay_id}`}>Open the stay</a>}
                       {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'ask', id: x.id })}>Ask on WhatsApp</Button>}
                       <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'skip', id: x.id })}>Not needed</Button>
                     </div>
