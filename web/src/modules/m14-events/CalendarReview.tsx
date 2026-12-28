@@ -19,6 +19,7 @@ import type { CalendarEvent, EventKind, EventRsvp, EventsView } from './types'
 import { addDays, COMMUNITY_TZ, dayKey, fmtDayLong, fmtMonthTitle, fmtTime, fmtWeekTitle, groupByDay, isPast, sameDay, startOfDay, wall } from './lib/calendar'
 import { EVENT_KINDS, KIND_META } from './lib/permissions'
 import { categoryColor, eventColor } from './lib/colors'
+import { EveryDay, splitRhythm } from './EveryDay'
 import { fmtDate } from '@/core/lib/format'
 
 /** A tag in an event type's colour (#44: Calendar keeps its colour per event type) */
@@ -282,12 +283,16 @@ export function AgendaView({ anchor, events, rsvps, userId, now, onOpen, onSeeAl
   const done0 = list0.filter(e => isPast(e, now))
   const left0 = list0.filter(e => !isPast(e, now))
   const list1 = byDay.get(dayKey(day1)) ?? []
-  const rest = Array.from({ length: 5 }, (_, i) => addDays(day0, i + 2)).map(d => ({ day: d, items: byDay.get(dayKey(d)) ?? [] }))
+  // Today and tomorrow in full; after that the daily rhythm is said once, and the days show what is special
+  const week = Array.from({ length: 7 }, (_, i) => addDays(day0, i))
+  const { daily, rest: special } = splitRhythm(events, week)
+  const specialByDay = groupByDay(special)
+  const rest = week.slice(2).map(d => ({ day: d, items: specialByDay.get(dayKey(d)) ?? [] }))
   const restCount = rest.reduce((n, r) => n + r.items.length, 0)
   const card = (e: CalendarEvent, extra?: { dim?: boolean }) => <EventCard key={e.id} event={e} rsvps={rsvps} userId={userId} onOpen={onOpen} dim={extra?.dim} />
   // After this stretch, the next day that has something (for an empty agenda)
   const after = addDays(day0, 7).getTime()
-  const next = restCount + list0.length + list1.length === 0
+  const next = daily.length + restCount + list0.length + list1.length === 0
     ? events.filter(e => wall(e.starts_at).getTime() >= after).sort((a, b) => +wall(a.starts_at) - +wall(b.starts_at))[0]
     : undefined
 
@@ -317,13 +322,14 @@ export function AgendaView({ anchor, events, rsvps, userId, now, onOpen, onSeeAl
       </section>
       <section aria-label="This week">
         <h2 className="evr-day">{sameDay(day0, today) ? 'This week' : `Until ${fmtDayLong(rest[4].day)}`}{restCount > 0 && <small>{restCount}</small>}</h2>
+        <EveryDay daily={daily} now={now} onOpen={onOpen} />
         {rest.filter(r => r.items.length).map(r => (
           <div key={dayKey(r.day)} className="evr-sub">
             <h3>{fmtDate(r.day, 'long')}</h3>
             <div className="evr-cards">{r.items.map(e => card(e, { dim: isPast(e, now) }))}</div>
           </div>
         ))}
-        {restCount === 0 && <p className="evr-none">Nothing on yet.</p>}
+        {restCount === 0 && !daily.length && <p className="evr-none">Nothing on yet.</p>}
       </section>
       {next && (
         <button type="button" className="evr-next" onClick={() => onPickDay(startOfDay(wall(next.starts_at)))}>

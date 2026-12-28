@@ -1,7 +1,8 @@
 # Order of events (`/order`) and living brain (`/brain`), team only
 
-`/order` is the primary page: what we do now, what it unlocks, how it's measured, and the whole order in one line. `/brain` is the
-loop that keeps it honest: what the portal noticed, what it knows, and the numbers. The dashboard shows now and next on top.
+`/order` is the primary page: what we do now, what it unlocks, how it's measured, and the whole order in one line. What the
+portal suggests is answered there too, and only there (`Answers`, `/order#answers`). `/brain` is the loop that keeps it honest: what it
+knows, and the numbers. The dashboard shows now and next on top.
 
 - **Steps** (`brain_steps`, `brain_checks`) in three layers: `path` (one after another), `base` (what always has to hold) and
   `goal` (where it leads). A check is something to `do` or a `result`. "Now" is the first step on the path with something

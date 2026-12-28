@@ -19,11 +19,12 @@ export default async function OrderPage() {
   if (who === 'not-team') redirect('/dashboard')
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.COMMUNITY_TIME_ZONE || 'America/Costa_Rica' }).format(new Date())
-  const [steps, checks, now, open, projects, people, tasks, subtasks, dates, sessions] = await Promise.all([
+  const [steps, checks, now, open, answered, projects, people, tasks, subtasks, dates, sessions] = await Promise.all([
     who.db.from('brain_steps').select(STEP_COLUMNS),
     who.db.from('brain_checks').select(CHECK_COLUMNS),
     who.db.rpc('brain_now'),
-    who.db.from('brain_signals').select(SIGNAL_COLUMNS, { count: 'exact' }).eq('status', 'open').order('created_at', { ascending: false }).limit(1),
+    who.db.from('brain_signals').select(SIGNAL_COLUMNS).eq('status', 'open').order('created_at', { ascending: false }).limit(60),
+    who.db.from('brain_signals').select(SIGNAL_COLUMNS).in('status', ['yes', 'no']).order('decided_at', { ascending: false }).limit(15),
     who.db.from('initiatives').select('id, title, lead_user_id, target_date').order('title'),
     pickable(who.db),
     who.db.from('projects').select('id, title, status, circle, deadline, lead_user_id, people, initiative_id').not('initiative_id', 'is', null),
@@ -61,7 +62,7 @@ export default async function OrderPage() {
       sessions={held} chosen={held.flatMap(s => s.brain_choices).filter(c => !c.undone_at).sort((a, b) => b.decided_at.localeCompare(a.decided_at))}
       work={work} dates={(dates.data ?? []) as Dated[]} people={people} projects={(projects.data ?? []) as { id: string; title: string }[]}
       steps={path((steps.data ?? []) as Step[], ((checks.data ?? []) as Check[]).map(c => ({ ...c, target: c.target == null ? null : Number(c.target) })), new Map(measures.map(m => [m.key, m])))}
-      measures={measures} signal={((open.data ?? []) as Signal[])[0] ?? null} waiting={open.count ?? 0}
+      measures={measures} signals={(open.data ?? []) as Signal[]} answered={(answered.data ?? []) as Signal[]}
     />
   )
 }

@@ -79,7 +79,7 @@ export function tieNeeds(t: Ties): TieNeed[] {
   if (me) needs.push({ key: 'handover-me', icon: 'handshake', title: `Pass on ${things(me.n)}`, line: me.gone ? 'You’ve left' : 'Before you leave', href: '/handover' })
   const held = heldLine(t.leaving)
   if (held) needs.push({ key: 'handover', icon: 'handshake', title: held.title, line: held.line, href: '/handover' })
-  if (t.asks) needs.push({ key: 'brain-asks', icon: 'flag', title: t.asks === 1 ? '1 suggestion waits for an answer' : `${t.asks} suggestions wait for an answer`, line: 'From the living brain', href: '/brain' })
+  if (t.asks) needs.push({ key: 'brain-asks', icon: 'flag', title: t.asks === 1 ? '1 suggestion waits for an answer' : `${t.asks} suggestions wait for an answer`, line: 'A yes or a no is enough', href: '/order#answers' })
   for (const b of t.broken) needs.push({ key: `stopped-${b.key}`, icon: 'alert', title: b.means, line: 'Admins', href: '/dashboard' })
   return needs
 }

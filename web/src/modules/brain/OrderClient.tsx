@@ -7,7 +7,7 @@ import { Button, EmptyState, Icon, PageHeader } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Check, type Measure, type PathStep, type Signal, type StepWork } from './lib'
-import { SignalCard, StepCard, useRun } from './parts'
+import { Answers, StepCard, useRun } from './parts'
 import StepModal from './StepModal'
 import { Decided } from './SessionClient'
 import type { Chosen, Session } from './session'
@@ -17,9 +17,9 @@ const db = () => createClient() as unknown as SupabaseClient
 export interface Dated { id: string; title: string; status: string; starts_on: string; ends_on: string | null }
 
 /** Rows come from the server and follow it live (LiveRefresh), so nothing here copies them into state */
-export default function OrderClient({ people, projects, steps, work, dates, measures, signal, waiting, sessions, chosen }: {
+export default function OrderClient({ people, projects, steps, work, dates, measures, signals, answered, sessions, chosen }: {
   people: { id: string; name: string }[]; projects: { id: string; title: string }[]; steps: PathStep[]; work: Record<string, StepWork>; dates: Dated[]
-  measures: Measure[]; signal: Signal | null; waiting: number; sessions: Session[]; chosen: Chosen[]
+  measures: Measure[]; signals: Signal[]; answered: Signal[]; sessions: Session[]; chosen: Chosen[]
 }) {
   const { busy, error, run } = useRun()
   const [edit, setEdit] = useState<PathStep | 'new' | null>(null)
@@ -74,12 +74,7 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
         <div>{front.length > 0 && <section><ol className="brn-path">{front.map(s => card(s, order))}</ol></section>}</div>
 
         <div className="brn-beside">
-          {signal && (
-            <section>
-              <div className="brn-head"><h2>Waiting for one answer</h2>{waiting > 1 && <Link className="brn-link" href="/brain">All {waiting}</Link>}</div>
-              <SignalCard signal={signal} busy={busy} run={run} />
-            </section>
-          )}
+          {(signals.length > 0 || answered.length > 0) && <Answers signals={signals} answered={answered} name={name} busy={busy} run={run} />}
           {dates.length > 0 && (
             <section>
               <div className="brn-head"><h2>On the timeline</h2><Link className="brn-link" href="/calendar/year">The year</Link></div>

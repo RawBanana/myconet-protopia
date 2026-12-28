@@ -4,67 +4,37 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Button, Chip, ChipRow, EmptyState, PageHeader, Tag } from '@/core/components/v4'
+import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Tag } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
-import { fmtDate } from '@/core/lib/format'
-import { change, KIND_LABEL, KINDS_LABEL, SORTED_KINDS, withUnit, type Measure, type Note, type Rule, type Signal, type SortedKind } from './lib'
-import { SignalCard, useRun, type Run } from './parts'
+import { fmtDate, plural } from '@/core/lib/format'
+import { change, KIND_LABEL, KINDS_LABEL, SORTED_KINDS, withUnit, type Measure, type Note, type Rule, type SortedKind } from './lib'
+import { useRun, type Run } from './parts'
 import './brain.css'
 
 const db = () => createClient() as unknown as SupabaseClient
-type Named = { id: string; name: string }
 
-const MADE: Record<string, { href: string; label: string }> = {
-  deliverables: { href: '/operations', label: 'Task added' },
-  schedule_duties: { href: '/schedule', label: 'Added to the schedule' },
-  brain_steps: { href: '/order', label: 'Step added' },
-  brain_notes: { href: '#knows', label: 'Kept' },
-}
 /** Rows come from the server and follow it live (LiveRefresh), so nothing here copies them into state */
-export default function BrainClient({ admin, people, measures, signals, answered, notes, rules }: {
-  admin: boolean; people: Named[]; measures: Measure[]; signals: Signal[]; answered: Signal[]; notes: Note[]; rules: Rule[]
+export default function BrainClient({ admin, measures, waiting, notes, rules }: {
+  admin: boolean; measures: Measure[]; waiting: number; notes: Note[]; rules: Rule[]
 }) {
   const { busy, error, run } = useRun()
-  const name = (id: string | null) => people.find(p => p.id === id)?.name
 
   return (
     <div className="v4-page brn">
       <PageHeader title="Living brain"
-        subtitle="What the portal noticed, what it learned, and the numbers behind the order of events. Only the team sees this page."
+        subtitle="What the portal learned, and the numbers behind the order of events. Only the team sees this page."
         actions={<><Button href="/order">Order of events</Button><Button variant="secondary" disabled={busy === 'think'} onClick={() => void run('think', () => db().rpc('brain_think_now'))}>{busy === 'think' ? 'Looking…' : 'Look again now'}</Button></>} />
       {error && <p className="brn-error" role="alert">{error}</p>}
 
+      <Link href="/order#answers" className="v4-card brn-asks"><Icon name="flag" size={20} /><span><b>{waiting ? `${plural(waiting, 'suggestion')} ${waiting === 1 ? 'waits' : 'wait'} for an answer` : 'Nothing waits for an answer'}</b><small>What it suggests is answered in Order of events</small></span><Icon name="right" size={16} /></Link>
+
       <div className="brn-cols">
-        <div>
-          <section>
-            <div className="brn-head"><h2>What it noticed</h2></div>
-            {!signals.length && <p className="v4-hint">Nothing needs an answer right now.</p>}
-            <div className="brn-signals">
-              {signals.map(g => (
-                <SignalCard key={g.id} signal={g} busy={busy} run={run} />
-              ))}
-            </div>
-            {answered.length > 0 && (
-              <details className="brn-more">
-                <summary>Answered lately</summary>
-                {answered.map(g => (
-                  <div className="brn-line" key={g.id}>
-                    <span>{g.title}<small>{g.status === 'yes' ? 'Yes' : 'No'}{name(g.decided_by) ? `, ${name(g.decided_by)}` : ''}{g.decided_at ? `, ${fmtDate(g.decided_at)}` : ''}
-                      {g.made_table && MADE[g.made_table] && <> · <Link href={MADE[g.made_table].href}>{MADE[g.made_table].label}</Link></>}</small></span>
-                    <Button size="sm" variant="quiet" disabled={!!busy} aria-label={`Undo the answer to “${g.title}”`} onClick={() => void run(g.id, () => db().rpc('brain_undo', { p_id: g.id }))}>Undo</Button>
-                  </div>
-                ))}
-              </details>
-            )}
-          </section>
-        </div>
+        <Knows notes={notes} busy={busy} run={run} />
         <div>
           <Tell />
           <Numbers measures={measures} rules={rules} admin={admin} busy={busy} run={run} />
         </div>
       </div>
-
-      <Knows notes={notes} busy={busy} run={run} />
     </div>
   )
 }
@@ -81,7 +51,7 @@ function Tell() {
       const r = await res.json() as { error?: string; sorted?: boolean; notes?: number; proposals?: number }
       if (!res.ok) throw new Error(r.error)
       setText('')
-      const got = [r.notes && `${r.notes} to remember`, r.proposals && `${r.proposals} to answer`].filter(Boolean).join(', ')
+      const got = [r.notes && `${r.notes} to remember`, r.proposals && `${r.proposals} to answer in Order of events`].filter(Boolean).join(', ')
       setSaid({ ok: true, text: !r.sorted ? 'Saved. It will be sorted tomorrow morning.' : got ? `Sorted: ${got}.` : 'Read. There was nothing new in it.' })
       router.refresh()
     } catch (e) { setSaid({ ok: false, text: e instanceof TypeError || !(e as Error).message ? 'That didn’t send. Your words are still here: try again.' : (e as Error).message }) }
