@@ -88,3 +88,22 @@
 }
 .shop-sending { max-width: 620px; }
 .shop-message { margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; background: var(--bg-2, #f3f4f6); white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
+
+.shop-intro { margin: 12px 0; font-size: 15px; max-width: 68ch; }
+.bulk-trip { margin-top: 14px; }
+.bulk-trip .shop-form { margin-top: 10px; max-width: 520px; }
+.bulk-row > span:first-child small.shop-bad { color: var(--rv-bad, #b91c1c); }
+.bulk-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.bulk-fields label { display: grid; gap: 2px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.bulk-fields label > span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2, #3a3f4a); font-size: 14px; }
+.bulk-fields input { width: 120px; color: var(--ink, #111317); }
+.bulk-fields label > span input { width: 84px; }
+.bulk-edit { flex-basis: 100%; }
+@media (max-width: 640px) {
+  .bulk-row > span:first-child { flex-basis: 100%; }
+  .bulk-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; width: 100%; }
+  .bulk-fields label { min-width: 0; }
+  .bulk-fields .shop-icon { grid-column: 3; grid-row: 1; }
+  .bulk-fields input { width: 100%; min-height: 44px; font-size: 16px; }
+  .bulk-fields label > span input { width: 0; flex: 1; }
+}

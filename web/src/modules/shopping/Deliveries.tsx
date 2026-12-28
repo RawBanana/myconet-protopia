@@ -65,7 +65,7 @@ function TripCard({ t, board, act, busy }: { t: Trip; board: Board; act: Act; bu
       <h3>{t.name} {skipped && <Result tone="neutral">Skipped</Result>}{t.status === 'done' && <Result tone="good">Done</Result>}{t.guess && !skipped && t.status === 'planned' && <Result tone="attention" icon={null}>First guess</Result>}</h3>
       <p>{tripWhen(t, board.today)}</p>
       <small>
-        {[t.buyer ?? (t.kind === 'run' ? 'nobody shops yet' : ''), waiting.length ? `${plural(waiting.length, 'thing')} to get` : '', got.length ? `${plural(got.length, 'thing')} bought` : '',
+        {[t.buyer ?? (t.kind !== 'delivery' ? 'nobody shops yet' : ''), waiting.length ? `${plural(waiting.length, 'thing')} to get` : '', got.length ? `${plural(got.length, 'thing')} bought` : '',
           board.settings && spent.length ? fmtMoney(total(spent), board.settings) : '', unpriced ? `${unpriced} without a price` : '', t.sent_at ? `list sent ${fmtDate(t.sent_at, 'dayTime', { timeZone: 'America/Costa_Rica' })}` : ''].filter(Boolean).join(' · ') || 'Nothing on it yet'}
       </small>
       {slips.length > 0 && <ul className="shop-slips">{slips.map(r => <li key={r.id}>Receipt {fmt(r.amount, r.currency)} <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: 'receipt', id: r.id })}>Remove</Button></li>)}</ul>}

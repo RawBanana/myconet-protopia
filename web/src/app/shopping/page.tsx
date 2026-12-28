@@ -4,6 +4,7 @@ import { createClient } from '@/core/lib/supabase/server'
 import { moduleOn } from '@/core/lib/modules'
 import { EmptyState, PageHeader } from '@/core/components/v4'
 import ShoppingPage from '@/modules/shopping/ShoppingPage'
+import type { Staple } from '@/modules/shopping/bulk'
 import type { Board } from '@/modules/shopping/ops'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +15,9 @@ export default async function Shopping() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/auth/login?next=/shopping')
-  const { data, error } = await (supabase as unknown as SupabaseClient).rpc('supply_board')
+  const db = supabase as unknown as SupabaseClient
+  // Without its migration (20270404900000) the bulk list is left out and the rest works
+  const [{ data, error }, bulk] = await Promise.all([db.rpc('supply_board'), db.rpc('supply_bulk')])
   if (error || !data) {
     return (
       <div className="v4-page">
@@ -23,5 +26,5 @@ export default async function Shopping() {
       </div>
     )
   }
-  return <ShoppingPage initial={data as Board} />
+  return <ShoppingPage initial={data as Board} bulk={bulk.error ? null : bulk.data as Staple[]} />
 }

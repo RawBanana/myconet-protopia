@@ -15,6 +15,11 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-28 — Shopping: the bulk list and the monthly stock count (Claude, for Roux)
+- What: `/shopping?view=bulk`, the dry goods from the big shops: what's left, what to buy, what gets used between counts.
+- Files: `web/src/modules/shopping/`, `web/src/app/shopping/page.tsx`, `web/src/app/api/shopping/route.ts`, `web/src/modules/m14-events/lib/deliveries.ts`,
+  `instance/migrations/20270404900000_protopia_stock_count.sql`
+
 ## 2026-12-28 — Bookings by drag and drop, one stay in several rooms (Claude, for Roux)
 - What: drag, confirm and undo on the calendar; add someone there, on the portal or not; the same on a person's page and on WhatsApp.
 - Files: `web/src/modules/m20-stays/` (`lib/rooms.ts`, `admin/CalendarBoard.tsx`, `admin/RoomPlan.tsx`, `admin/AddPerson.tsx`, `rooms.css`),
