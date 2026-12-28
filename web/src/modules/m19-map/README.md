@@ -36,5 +36,20 @@ Since v4.110.0 there can be more photos after the cover (`photos`, text[]): show
 - **Trails** (`trails`, `trail_stops`): the team joins finds and places. The first stop shows, the next ones show their
   clue until someone taps "Show me where it is". How far someone got stays on their phone. Saved with `save_trail()`.
 - **The public website** shows only what an admin ticked (`on_website` on finds, trails and places; WebsiteModal.tsx). A
-  change by anyone else unticks it. `website_map()` gives the website's server the picture, the spots and the trails,
-  without anyone's name. A trail shows once two of its stops are ticked.
+  change by anyone else unticks it. `website_map()` gives the website's server its picture, the spots and the trails,
+  without anyone's name, coordinates or places people sleep in (kind `stay`). A trail shows once two of its stops are ticked.
+
+## From the air, with GPS
+
+- **Pictures** (`map_setup`, one row; SetupModal.tsx, admins): one from the air for people here and another for the
+  website. Both show the same view as the drawn map, so a pin's percent fits all three. Without them the drawn map shows,
+  and the website shows no map.
+- **Lining up** (`lib/geo.ts`): an admin stands at two or more spots at least 60 m apart that can be seen in the picture,
+  and taps each one. That gives the turn, scale and shift between coordinates and the picture (`fit`). `private.on_picture()`
+  does the same sum for the website: change both together.
+- **A find's coordinates** (`finds.lat/lng`) come from "I'm standing there". Its pin follows from them; a tap on the picture
+  clears them.
+- **A trail's path** is walked (`trails.walked`, coordinates: recorded in the page or from a GPX file) or drawn
+  (`trails.drawn`, percent). It shows only as far as the last stop someone found. Recording needs the page open and the
+  screen on, because browsers stop giving a location otherwise (`gps.ts`); a walking app with GPX export has no such limit.
+- The location is asked for only after a tap. `Permissions-Policy` allows it for this site's own pages.

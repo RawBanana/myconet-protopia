@@ -11,7 +11,10 @@ import PlaceFormModal, { type PlacePayload } from './PlaceFormModal'
 import FindFormModal, { type FindPayload } from './FindFormModal'
 import TrailFormModal, { type Spot } from './TrailFormModal'
 import WebsiteModal, { type WebsiteRow } from './WebsiteModal'
-import { FIND_KINDS, FIND_META, FIND_PIN, FIND_SELECT, finderName, isFindKind, isMapTeam, keepStopsSeen, photoUrl, stopPin, stopsSeen, type Find, type FindKind, type Trail, type TrailStop } from './lib/finds'
+import { FIND_KINDS, FIND_META, FIND_PIN, FIND_SELECT, finderName, isFindKind, isMapTeam, keepStopsSeen, photoUrl, SETUP_SELECT, stopPin, stopsSeen, type Find, type FindKind, type MapSetup, type Trail, type TrailStop } from './lib/finds'
+import SetupModal, { type PictureKey } from './SetupModal'
+import { fitMarks, inPicture, pathLength, pathUntil, readGpx, roundPath, thin, toPicture, type Mark, type Pair } from './lib/geo'
+import { readHere, unsavedWalk, useHere, useRecorder, type Here } from './gps'
 import { useServerState } from '@/core/lib/use-server-state'
 import './finds.css'
 import { SPACE_PURPOSE, SPACE_TITLE, SpaceBar, type SpaceView } from '@/modules/m15-bookings/SpaceReview'
@@ -25,9 +28,12 @@ const CATEGORY_LABEL: Record<MapBookable['category'], string> = { accommodation:
 const bookHref = (id: string) => `/amenities?item=${encodeURIComponent(id)}`
 const B = 'b:' // pin ids of bookable things, so they never clash with a place's id
 
-export default function MapV4({ communityName, mapUrl, initialPlaces, bookables, tasks, taskOptions, role, leadCircles, initialPlace, initialKind, placesReady, userId, initialFinds, initialTrails, canAddFinds, placesOnWebsite }: {
+export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, initialPlaces, bookables, tasks, taskOptions, role, leadCircles, initialPlace, initialKind, placesReady, userId, initialFinds, initialTrails, canAddFinds, placesOnWebsite }: {
   communityName: string
+  /** The drawn map (community_settings.site_map_url) */
   mapUrl: string | null
+  /** The pictures from the air and how they line up with GPS; null for someone who isn't accepted */
+  initialSetup: MapSetup | null
   initialPlaces: Place[]
   bookables: MapBookable[]
   tasks: { id: string; title: string }[]
@@ -59,7 +65,7 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
   const [toast, setToast] = useState<string | null>(null)
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t) }, [toast])
 
-  const [finds, setFinds] = useServerState(initialFinds)
+  const [storedFinds, setFinds] = useServerState(initialFinds)
   const [trails, setTrails] = useServerState(initialTrails)
   const [publicPlaces, setPublicPlaces] = useServerState(placesOnWebsite)
   const [findForm, setFindForm] = useState<Find | 'new' | null>(null)
@@ -68,7 +74,36 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
   const [websiteOpen, setWebsiteOpen] = useState(false)
   // The trail being walked, and how many of its stops show
   const [walk, setWalk] = useState<{ id: string; seen: number } | null>(null)
+  const [setup, setSetup] = useServerState(initialSetup)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [drawnMap, setDrawnMap] = useState(false)
+  const mapUrl = (!drawnMap && setup?.aerial_url) || drawnUrl || setup?.aerial_url || null
+  const fit = setup?.fit ?? null
+  // The picture's width over its height, for lining it up
+  const [ratio, setRatio] = useState<number | null>(null)
+  useEffect(() => {
+    if (!setupOpen || !mapUrl) return
+    const img = new Image()
+    img.onload = () => setRatio(img.naturalWidth / img.naturalHeight)
+    img.src = mapUrl
+  }, [setupOpen, mapUrl])
+  const [following, setFollowing] = useState(false)
+  const lost = (text: string) => { setFollowing(false); setToast(text) }
+  const followed = useHere(following, lost)
+  const recorder = useRecorder(lost)
+  const recording = recorder.walk
+  // Standing somewhere to line the map up: reading GPS, then waiting for the tap on the picture
+  const [marking, setMarking] = useState<'reading' | Here | null>(null)
+  const [reading, setReading] = useState(false)
+  // A path being drawn on the picture, for a trail
+  const [drawing, setDrawing] = useState<Pair[] | null>(null)
   const team = isMapTeam(role)
+  // A find added on the spot sits where its coordinates are, also after the picture is lined up better
+  const finds = useMemo(() => storedFinds.map(f => {
+    if (!fit || f.lat == null || f.lng == null) return f
+    const p = toPicture(fit, f.lat, f.lng)
+    return inPicture(p) ? { ...f, map_x: p.x, map_y: p.y } : f
+  }), [storedFinds, fit])
   const canEditFind = (f: Find) => canAddFinds && (team || f.created_by === userId)
 
   const canAdd = placesReady && canEditPlace(null, role, leadCircles)
@@ -119,6 +154,13 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     const at = spotOf(s)
     return at ? [{ id: stopPin(s), name: `${i + 1}. ${at.name}`, x: at.x, y: at.y, icon: at.icon, tone: at.tone }] : []
   })
+  const onMap = (path: Pair[]) => fit ? path.map(([lat, lng]) => toPicture(fit, lat, lng)).filter(inPicture) : []
+  const trailPath = !trail ? [] : trail.drawn ? trail.drawn.map(([x, y]) => ({ x, y })) : onMap(trail.walked ?? [])
+  const path = drawing ? drawing.map(([x, y]) => ({ x, y })) : recording ? onMap(recording.path)
+    : trail ? pathUntil(trailPath, stops.flatMap(s => spotOf(s) ?? []), seen) : []
+  const here = recorder.now ?? followed
+  const meAt = here && fit ? toPicture(fit, here.lat, here.lng) : null
+  const me = here && fit && meAt && inPicture(meAt) ? { ...meAt, r: here.acc * Math.hypot(fit.xe, fit.xn) } : null
   const openId = initialPlace ? places.find(p => p.slug === initialPlace || p.id === initialPlace)?.id ?? null : null
 
   function renderCard(id: string) {
@@ -267,9 +309,9 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function placeFind(f: Find, x: number, y: number) {
+  async function placeFind(f: Find, x: number, y: number, at: Here | null = null) {
     const [{ data, error }] = await Promise.all([
-      supabase.from('finds').update({ map_x: Math.round(x * 10) / 10, map_y: Math.round(y * 10) / 10 }).eq('id', f.id).select(FIND_SELECT),
+      supabase.from('finds').update({ map_x: Math.round(x * 10) / 10, map_y: Math.round(y * 10) / 10, lat: at?.lat ?? null, lng: at?.lng ?? null }).eq('id', f.id).select(FIND_SELECT),
       // The map moves up when the bar above it goes. Sooner than this, a phone's click after the tap lands on another pin
       new Promise(done => setTimeout(done, 400)),
     ])
@@ -277,6 +319,93 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     if (error || !data?.length) { setToast('That didn’t save.'); return }
     setFinds(list => list.map(q => q.id === f.id ? data[0] as Find : q))
     setToast(`${f.name} is on the map`)
+  }
+
+  /** The find is where the phone is: its coordinates are kept, and its pin follows from them */
+  async function placeFindHere(f: Find) {
+    if (!fit) return
+    setReading(true)
+    const at = await readHere()
+    setReading(false)
+    if (typeof at === 'string') { setToast(at); return }
+    const p = toPicture(fit, at.lat, at.lng)
+    if (!inPicture(p)) { setToast('You’re outside the picture. Tap the spot on the map instead.'); return }
+    if (at.acc > 25) { setToast(`Your phone is only sure within ${at.acc} m. Try again with more open sky, or tap the spot.`); return }
+    await placeFind(f, p.x, p.y, at)
+  }
+
+  async function saveSetup(change: Partial<MapSetup>): Promise<string | null> {
+    const { data, error } = await supabase.from('map_setup').update({ ...change, updated_at: new Date().toISOString() } as never).eq('id', true).select(SETUP_SELECT)
+    if (error || !data?.length) return error?.message ?? 'That didn’t save. Only admins set up the map.'
+    setSetup(data[0] as unknown as MapSetup)
+    return null
+  }
+
+  async function savePicture(key: PictureKey, file: File | null): Promise<string | null> {
+    const old = setup?.[key]?.split('/object/public/branding/')[1] ?? null
+    let url: string | null = null, added: string | null = null
+    if (file) {
+      const ext = { 'image/png': 'png', 'image/webp': 'webp' }[file.type] ?? 'jpg'
+      const path = added = `land-${crypto.randomUUID()}.${ext}`
+      const { error } = await supabase.storage.from('branding').upload(path, file, { contentType: file.type })
+      if (error) return `The picture didn’t upload: ${error.message}`
+      url = supabase.storage.from('branding').getPublicUrl(path).data.publicUrl
+    }
+    const err = await saveSetup({ [key]: url })
+    // The picture it replaces, or the new one when saving failed
+    const left = err ? added : old
+    if (left) await supabase.storage.from('branding').remove([left])
+    return err
+  }
+
+  const saveMarks = (marks: Mark[]) => saveSetup({ marks, fit: ratio ? fitMarks(marks, ratio) : null })
+
+  async function startMark() {
+    setSetupOpen(false); setEditing(false); setWalk(null); setKind(null); setQuery('')
+    setMarking('reading')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const at = await readHere()
+    if (typeof at === 'string' || at.acc > 20) {
+      setMarking(null)
+      setToast(typeof at === 'string' ? at : `Your phone is only sure within ${at.acc} m. Find more open sky and try again.`)
+      return
+    }
+    setMarking(m => m === 'reading' ? at : m)
+  }
+
+  async function placeMark(at: Here, x: number, y: number) {
+    const [err] = await Promise.all([
+      saveMarks([...(setup?.marks ?? []), { ...at, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }]),
+      new Promise(done => setTimeout(done, 400)), // as in placeFind
+    ])
+    setMarking(null)
+    setToast(err ?? 'Spot marked')
+    setSetupOpen(true)
+  }
+
+  async function savePath(id: string, change: { walked: Pair[] | null; drawn: Pair[] | null }, said: string): Promise<boolean> {
+    const { data, error } = await supabase.from('trails').update(change).eq('id', id).select('on_website')
+    if (error || !data?.length) { setToast(error?.message ?? 'That didn’t save.'); return false }
+    setTrails(list => list.map(t => t.id === id ? { ...t, ...change, on_website: data[0].on_website } : t))
+    setToast(said)
+    return true
+  }
+  /** Kept small, and rounded to about 10 cm */
+  async function saveWalked(id: string, walked: Pair[]): Promise<boolean> {
+    let small = thin(walked)
+    for (let off = 4; small.length > 3000; off *= 2) small = thin(walked, off)
+    return savePath(id, { walked: roundPath(small, 6), drawn: null }, fit ? 'The path is saved' : 'The path is saved. It shows once an admin lines the map up with GPS.')
+  }
+  async function finishWalk() {
+    if (!recording) return
+    if (recording.path.length < 2) { recorder.stop(); setToast('There’s no path yet: walk a little farther with the page open.'); return }
+    if (await saveWalked(recording.trail, recording.path)) { recorder.stop(); recorder.forget() }
+  }
+  async function addGpx(t: Trail, file: File) {
+    const walked = file.size < 20_000_000 ? readGpx(await file.text()) : null
+    if (!walked) { setToast('There’s no path in that file. Export the walk as GPX and try again.'); return }
+    if (fit && !walked.some(([lat, lng]) => inPicture(toPicture(fit, lat, lng)))) { setToast('That walk is somewhere else: none of it is on this map.'); return }
+    await saveWalked(t.id, walked)
   }
 
   async function removeFind(f: Find) {
@@ -294,7 +423,7 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     const { data, error } = await supabase.rpc('save_trail', { p_id: existing?.id ?? null, p_name: t.name, p_note: t.note, p_stops: t.stops.map(s => ({ ...s })) })
     if (error || !data) return error?.message ?? 'That didn’t save.'
     // Someone who isn't an admin takes it off the website by changing it (the database does the same)
-    const row: Trail = { id: data, name: t.name, note: t.note || null, stops: t.stops, on_website: role === 'admin' && !!existing?.on_website }
+    const row: Trail = { id: data, name: t.name, note: t.note || null, stops: t.stops, walked: existing?.walked ?? null, drawn: existing?.drawn ?? null, on_website: role === 'admin' && !!existing?.on_website }
     setTrails(list => existing ? list.map(x => x.id === row.id ? row : x) : [...list, row])
     setTrailForm(null)
     setToast('Saved')
@@ -319,6 +448,9 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     return true
   }
 
+  // Read when a trail opens; the recorder keeps it up to date
+  const unsaved = trail && team && !recording ? unsavedWalk() : null
+
   function show(n: number) {
     if (!walk) return
     keepStopsSeen(walk.id, n)
@@ -326,18 +458,26 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
   }
 
   const placingFind = finds.find(f => f.id === placingFindId) ?? null
+  // One thing at a time: while something is being put on the map, the rest of the page's tools are away
+  const busy = !!placingFind || !!marking || !!drawing || !!recording
+  const placingNow = placingFind ?? (marking && marking !== 'reading' ? { name: 'you' } : drawing ? { name: 'the path' } : null)
+  function place(x: number, y: number) {
+    if (placingFind) void placeFind(placingFind, x, y)
+    else if (marking && marking !== 'reading') void placeMark(marking, x, y)
+    else if (drawing && drawing.length < 300) setDrawing([...drawing, [Math.round(x * 10) / 10, Math.round(y * 10) / 10]])
+  }
   const unplacedFinds = finds.filter(f => f.map_x == null && canEditFind(f))
   const websiteRows: WebsiteRow[] = !websiteOpen ? [] : [
     ...trails.map(t => ({ table: 'trails' as const, id: t.id, name: t.name, on: t.on_website, note: `${stopsOf(t).length} stops` })),
     ...findPins.filter(f => !f.hidden).map(f => ({ table: 'finds' as const, id: f.id, name: f.name, on: f.on_website, note: FIND_META[f.kind].label })),
-    ...pinned.map(p => ({ table: 'places' as const, id: p.id, name: p.name, on: publicPlaces.includes(p.id), note: KIND_META[p.kind].label })),
+    ...pinned.filter(p => p.kind !== 'stay').map(p => ({ table: 'places' as const, id: p.id, name: p.name, on: publicPlaces.includes(p.id), note: KIND_META[p.kind].label })),
   ]
 
   const placing = places.find(p => p.id === placingId) ?? null
   const mine = places.filter(canEdit).sort((a, b) => Number(a.map_x != null) - Number(b.map_x != null) || a.sort_order - b.sort_order || a.name.localeCompare(b.name))
   const unplaced = places.filter(p => p.map_x == null)
 
-  const headerActions = (canAdd || canAddFinds) && !placingFind && (
+  const headerActions = (canAdd || canAddFinds) && !busy && (
     editing
       ? <><Button variant="secondary" onClick={() => setForm('new')} icon="plus">Add a place</Button><Button onClick={() => { setEditing(false); setPlacingId(null) }}>Done</Button></>
       : <>
@@ -358,8 +498,8 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
             actions={headerActions} />
         </div>
         <SpaceBar on="map" views={views}
-          search={mapUrl && !editing && !placingFind && !trail ? { value: query, onChange: setQuery, placeholder: 'Find a place', label: 'Find a place on the map' } : undefined}
-          filter={mapUrl && !editing && !placingFind && !trail && kindsHere.length + findKindsHere.length > 1 ? {
+          search={mapUrl && !editing && !busy && !trail ? { value: query, onChange: setQuery, placeholder: 'Find a place', label: 'Find a place on the map' } : undefined}
+          filter={mapUrl && !editing && !busy && !trail && kindsHere.length + findKindsHere.length > 1 ? {
             label: 'Filter the map',
             groups: [{
               legend: 'Kind',
@@ -382,20 +522,49 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
           {placingFind && (
             <div className="fnd-bar" role="status">
               <span><b>Tap where {placingFind.name} is</b>Zoom in and drag the map to get close.</span>
+              {fit && <Button onClick={() => void placeFindHere(placingFind)} disabled={reading}>{reading ? 'Finding you…' : 'I’m standing there'}</Button>}
               <Button variant="secondary" onClick={() => setPlacingFindId(null)}>Later</Button>
             </div>
           )}
-          {trail && (
+          {marking && (
+            <div className="fnd-bar" role="status">
+              <span>{marking === 'reading' ? <><b>Finding where you are…</b>Stand still for a few seconds.</> : <><b>Tap where you’re standing</b>Your phone is sure within {marking.acc} m. Zoom in to get it right.</>}</span>
+              <Button variant="secondary" onClick={() => setMarking(null)}>Cancel</Button>
+            </div>
+          )}
+          {drawing && trail && (
+            <div className="fnd-bar" role="status">
+              <span><b>Tap along the path</b>{drawing.length === 0 ? 'Start at the first stop.' : `${drawing.length} points`}</span>
+              <Button variant="secondary" onClick={() => setDrawing(drawing.slice(0, -1))} disabled={drawing.length === 0}>Undo</Button>
+              <Button variant="secondary" onClick={() => setDrawing(null)}>Cancel</Button>
+              <Button disabled={drawing.length < 2} onClick={async () => { if (await savePath(trail.id, { drawn: drawing, walked: null }, 'The path is saved')) setDrawing(null) }}>Save</Button>
+            </div>
+          )}
+          {recording && (
+            <div className="fnd-bar" role="status">
+              <span><b>Recording: {Math.round(pathLength(recording.path))} m</b>Keep this page open and the screen on until you’re done.{here ? ` Your phone is sure within ${here.acc} m.` : ' Waiting for GPS…'}</span>
+              <Button variant="secondary" onClick={() => { if (recording.path.length < 2 || confirm('Throw this walk away?')) { recorder.stop(); recorder.forget() } }}>Cancel</Button>
+              <Button onClick={() => void finishWalk()}>Done</Button>
+            </div>
+          )}
+          {trail && !drawing && !recording && (
             <div className="fnd-bar">
               <span><b>{trail.name}</b>{trail.note}</span>
               <Button variant="secondary" onClick={() => setWalk(null)}>Close</Button>
             </div>
           )}
-          {!editing && !placingFind && !trail && (trails.length > 0 || (team && spots.length > 1)) && (
+          {!editing && !busy && !trail && (trails.length > 0 || (team && spots.length > 1)) && (
             <div className="fnd-trails">
               <b>Trails</b>
               {trails.filter(t => stopsOf(t).length > 0).map(t => <Chip key={t.id} count={stopsOf(t).length} onClick={() => setWalk({ id: t.id, seen: stopsSeen(t.id) })}>{t.name}</Chip>)}
               {team && <Button size="sm" variant="quiet" onClick={() => setTrailForm('new')}>Make a trail</Button>}
+            </div>
+          )}
+
+          {!editing && !busy && ((fit && canAddFinds) || (setup?.aerial_url && drawnUrl)) && (
+            <div className="fnd-trails">
+              {fit && canAddFinds && <Button variant="secondary" icon="pin" aria-pressed={following} onClick={() => setFollowing(!following)}>{following ? (here && !me ? 'You’re outside the picture' : here ? 'Stop following me' : 'Finding you…') : 'Where am I?'}</Button>}
+              {setup?.aerial_url && drawnUrl && <Button variant="secondary" icon="map" onClick={() => setDrawnMap(!drawnMap)}>{drawnMap ? 'See it from the air' : 'See the drawn map'}</Button>}
             </div>
           )}
 
@@ -427,18 +596,18 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
                 </List>
               </div>
             </>
-          ) : pins.length === 0 && q && !placingFind ? (
+          ) : pins.length === 0 && q && !busy ? (
             <EmptyState icon="search" title="No place by that name" text="Try another word, or clear the search." />
-          ) : pins.length === 0 && !placingFind ? (
+          ) : pins.length === 0 && !busy ? (
             <EmptyState icon="map" title="Nothing on the map yet"
               text={canAdd ? 'Add the houses, gardens, spaces and meeting spots with “Edit places”.' : 'Admins and circle leads put the places on the map.'} />
           ) : (
-            <SiteMap url={mapUrl} alt={`Map of ${communityName}`} pins={pins} renderCard={renderCard} showList={!trail && !placingFind} wideCard
-              placing={placingFind} onPlace={(x, y) => { if (placingFind) void placeFind(placingFind, x, y) }}
+            <SiteMap url={mapUrl} alt={`Map of ${communityName}`} pins={drawing ? [] : pins} renderCard={renderCard} showList={!trail && !busy} wideCard
+              placing={placingNow} onPlace={place} path={path} me={me}
               listLabel="Places on the map" initialOpen={openId} key={trail?.id ?? kind ?? 'all'} />
           )}
 
-          {trail && (
+          {trail && !drawing && !recording && (
             <>
               <ol className="fnd-walk">
                 {stops.map((s, i) => {
@@ -458,19 +627,34 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
                 {seen > 1 && <Button variant="secondary" onClick={() => show(1)}>Start again</Button>}
                 {team && <Button variant="secondary" onClick={() => setTrailForm(trail)}>Edit this trail</Button>}
               </div>
+              {team && (
+                <div className="fnd-foot">
+                  <span className="v4-hint">{trail.walked ? `Path: ${Math.round(pathLength(trail.walked))} m, walked${fit ? '' : '. It shows once the map is lined up with GPS'}` : trail.drawn ? 'Path: drawn on the map' : 'No path yet:'}</span>
+                  {unsaved?.trail === trail.id && <Button onClick={() => recorder.start(trail.id, unsaved.path)}>Go on with the last walk</Button>}
+                  <Button variant="secondary" icon="pin" onClick={() => { setFollowing(false); recorder.start(trail.id) }}>Walk it and record</Button>
+                  <Button variant="secondary" icon="pencil" onClick={() => { setDrawing([]); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Draw it</Button>
+                  <label className="v4-btn v4-btn--secondary fnd-filebtn">Add a GPX file<input type="file" accept=".gpx,application/gpx+xml,text/xml" className="fnd-file" onChange={e => {
+                    const f = e.target.files?.[0]
+                    if (f) void addGpx(trail, f)
+                    e.target.value = ''
+                  }} /></label>
+                  {(trail.walked || trail.drawn) && <Button variant="quiet" onClick={() => { if (confirm('Remove the path? The stops stay.')) void savePath(trail.id, { walked: null, drawn: null }, 'The path is removed') }}>Remove the path</Button>}
+                </div>
+              )}
             </>
           )}
-          {!editing && !placingFind && !trail && unplacedFinds.length > 0 && (
+          {!editing && !busy && !trail && unplacedFinds.length > 0 && (
             <div className="fnd-foot">
               <span className="v4-hint">Finds without a spot:</span>
               {unplacedFinds.map(f => <Button key={f.id} variant="secondary" icon="pin" onClick={() => startPlacing(f.id)}>{f.name}</Button>)}
             </div>
           )}
-          {role === 'admin' && canAddFinds && !editing && !placingFind && !trail && (
-            <div className="fnd-foot"><Button variant="secondary" icon="globe" onClick={() => setWebsiteOpen(true)}>What the website shows</Button></div>
+          {role === 'admin' && canAddFinds && !editing && !busy && !trail && (
+            <div className="fnd-foot"><Button variant="secondary" icon="globe" onClick={() => setWebsiteOpen(true)}>What the website shows</Button>
+              {setup && <Button variant="secondary" icon="map" onClick={() => setSetupOpen(true)}>Set up the map</Button>}</div>
           )}
 
-          {!editing && !placingFind && !trail && unplaced.length > 0 && canAdd && (
+          {!editing && !busy && !trail && unplaced.length > 0 && canAdd && (
             <p className="v4-hint v4-map__rest">Not on the map yet: {unplaced.map(p => p.name).join(', ')}. Put them on with “Edit places”.</p>
           )}
           {!placesReady && role === 'admin' && (
@@ -512,7 +696,11 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
           onRemove={() => { if (trailForm !== 'new') void removeTrail(trailForm) }}
         />
       )}
-      {websiteOpen && <WebsiteModal rows={websiteRows} onSet={setOnWebsite} onClose={() => setWebsiteOpen(false)} />}
+      {setupOpen && setup && (
+        <SetupModal setup={setup} ratio={ratio} onPicture={savePicture} onMark={() => void startMark()} onClose={() => setSetupOpen(false)}
+          onRemoveMark={at => saveMarks(setup.marks.filter((_, i) => i !== at))} />
+      )}
+      {websiteOpen && <WebsiteModal hasPicture={!!setup?.website_url} rows={websiteRows} onSet={setOnWebsite} onClose={() => setWebsiteOpen(false)} />}
       {toast && <div role="status" className="v4-toast">{toast}</div>}
     </div>
   )
