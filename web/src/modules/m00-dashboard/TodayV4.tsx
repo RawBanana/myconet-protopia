@@ -14,6 +14,7 @@ import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadCircleRows } from '@/core/lib/circles-server'
 import { fmtDate } from '@/core/lib/format'
+import { cardFor } from '@/modules/info/lib'
 import { todayIn } from '@/modules/schedule/store'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
@@ -151,9 +152,11 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   )
 }
 
+/** One turn; a role with a card opens it: what it asks for, step by step */
 function TurnRow({ turn: t }: { turn: Turn }) {
-  return (
-    <div className="tdy-row">
+  const card = cardFor(t.name)
+  const inside = (
+    <>
       <span className="tdy-lead"><Icon name={t.section === 'meal' ? 'bowl' : t.section === 'crew' ? 'users' : 'clock'} size={20} /></span>
       <span className="tdy-main">
         <b>{t.name}</b>
@@ -161,8 +164,10 @@ function TurnRow({ turn: t }: { turn: Turn }) {
         {t.for && <em>This week: {t.for}</em>}
         <small>{t.with.length ? `With ${t.with.join(', ')}` : t.note}</small>
       </span>
-    </div>
+      {card && <span className="tdy-end"><small>What to do</small><Icon name="right" size={16} /></span>}
+    </>
   )
+  return card ? <Link href={`/playbook/${card}`} prefetch={false} className="tdy-row">{inside}</Link> : <div className="tdy-row">{inside}</div>
 }
 
 /** Open proposals this person hasn't voted on: voting time not over, and not yet approved by its checks (as Governance lists them) */

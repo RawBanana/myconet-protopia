@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { fmtDate } from '@/core/lib/format'
 import { Icon } from '@/core/components/v4'
+import { cardFor } from '@/modules/info/lib'
 import { DAY_SHORT, dietLine, isOff, seatsOf, SECTION_LABEL, type DayOff, type Duty, type Headcount, type Here, type Regular, type Section, type Slot } from './store'
 
 const SECTIONS: Section[] = ['meal', 'crew', 'role']
@@ -63,7 +64,7 @@ export function DayView({ team, days, today, duties, regulars, slots, sizes, onS
               return (
                 <div key={duty.id} className="sched-duty-card">
                   <div className="sched-duty-card__head">
-                    <div><b>{duty.name}</b>{(duty.times || (!duty.days.length && regs)) && <span>{duty.times || regs}</span>}</div>
+                    <div><b><DutyName name={duty.name} /></b>{(duty.times || (!duty.days.length && regs)) && <span>{duty.times || regs}</span>}</div>
                     {team && on.length > 0 && <button type="button" className="sched-more" disabled={busy || extra === duty.id} onClick={() => setExtra(duty.id)} aria-label={`Add someone to ${duty.name}`}><Icon name="plus" size={16} />Add</button>}
                   </div>
                   {team ? seats.map((v, i) => (
@@ -101,4 +102,10 @@ export function DayView({ team, days, today, duties, regulars, slots, sizes, onS
       </section>
     </div>
   )
+}
+
+/** A duty's name; with a role card, a link to what it asks for */
+export function DutyName({ name }: { name: string }) {
+  const card = cardFor(name)
+  return card ? <Link href={`/playbook/${card}`} prefetch={false} className="sched-card" title="What this role does">{name}<Icon name="info" size={16} /></Link> : <>{name}</>
 }

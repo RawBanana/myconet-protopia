@@ -86,7 +86,12 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "check-circle": { means: "Confirmed, all done", verdict: 'keep' },
   "image": { means: "A picture, the look", verdict: 'keep' },
   "bowl": { means: "Food", verdict: 'keep' },
-  "info": { means: "Good to know", verdict: 'keep' },
+  "info": { means: "Info (menu), good to know", verdict: 'keep' },
+  "broom": { means: "A sweeping role", verdict: 'keep' },
+  "spray": { means: "Wiping surfaces, a cleaning role", verdict: 'keep' },
+  "toilet": { means: "Toilets", verdict: 'keep' },
+  "shower": { means: "Bathrooms, showers", verdict: 'keep' },
+  "yoga": { means: "Yoga, the shala", verdict: 'keep' },
   "list": { means: "List view", verdict: 'keep' },
   "key": { means: "Who owns it, access", verdict: 'keep' },
 }

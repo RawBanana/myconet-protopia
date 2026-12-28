@@ -10,7 +10,7 @@ import {
   addDays, crewHours, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
   type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew, type HoursBasis,
 } from './store'
-import { DayView } from './DayView'
+import { DayView, DutyName } from './DayView'
 import { VoiceBox } from './VoiceBox'
 import type { VoiceChange } from './voice'
 import './schedule.css'
@@ -155,7 +155,7 @@ export default function SchedulePage(props: {
                     return (
                       <tr key={duty.id}>
                         <th className="sched-duty">
-                          <b>{sec === 'role' ? `${n + 1}. ` : ''}{duty.name}</b>
+                          <b>{sec === 'role' ? `${n + 1}. ` : ''}<DutyName name={duty.name} /></b>
                           {duty.times && <span>{duty.times}</span>}
                           {!duty.days.length && regs.length > 0 && <span>{regs.map(r => r.name).join(', ')}</span>}
                         </th>

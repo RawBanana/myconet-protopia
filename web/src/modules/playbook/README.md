@@ -18,6 +18,7 @@ security on `playbook_pages`): every read goes through the person's own session,
   text stays there too.
 - `[[slug]]` in a page links another page. Text is rendered by m17-org's `GuideText` (React elements only, no HTML).
 - The portal assistant answers from the pages the person asking may read.
+- The section "Role cards" holds the volunteer role cards; `/info` lists them and answers everyday questions from these pages (`modules/info`).
 - A circle's own roles and guides stay in Circles › Roles & guides; the Playbook links there.
 
 **The pages' text is not in this repo, which is public.** Migration: `instance/migrations/20270213900000_protopia_playbook.sql`.

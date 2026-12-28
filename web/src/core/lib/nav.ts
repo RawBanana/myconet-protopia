@@ -15,7 +15,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info'
 
 export interface MenuItem {
   key: string
@@ -71,6 +71,9 @@ export function menuGroups(communityName: string): MenuGroup[] {
     { label: 'You', items: [
       // Each person's own day: their turns, tasks and circles' tasks (Roux, 25 Dec 2026; "Dashboard" until then, decision #83)
       { key: 'dashboard', name: 'Today', href: '/dashboard', icon: 'home' },
+      // The info sheet (Roux, 28 Dec 2026: "one of the bottom menu items needs to literally be like an info sheet"): emergencies, role
+      // cards, what to do when, and the most used links. Its words are Playbook pages, so it needs the module
+      ...(moduleOn('playbook') ? [{ key: 'info', name: 'Info', href: '/info', icon: 'info' as const }] : []),
       // The order of events (Roux, 24 Dec 2026: "make it a primary page on the platform"): what we do now, next, and what it unlocks. Team only
       { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
       // The community chat (module 'chat', Roux and Alban 22 Dec); the page says how to get in when someone isn't yet
@@ -107,16 +110,18 @@ export function menuGroups(communityName: string): MenuGroup[] {
 }
 
 /**
- * The phone tab bar: four pages and Menu, by what someone does here (Roux, 25 Dec 2026). People living at the place get
- * their day, the schedule, the chat and the calendar; leads the board instead of the calendar; admins the Inbox instead
- * of the schedule. Before joining: About and People, as before (O8). A module that's off leaves its place to the next page.
+ * The phone tab bar: four pages and Menu, by what someone does here (Roux, 25 Dec 2026), with Info always one of them
+ * (Roux, 28 Dec 2026). People living at the place get their day, the schedule, the chat and Info; leads the board instead of
+ * the schedule; admins the Inbox and the board (new chat messages then show on Menu). Before joining: About first, as before
+ * (O8). A module that's off leaves its place to the next page.
  */
 export function tabKeys(role: string, signedIn = true): string[] {
-  const order = !signedIn || !isJoiningOrAbove(role) ? ['dashboard', 'about', 'calendar', 'people']
-    : isAdmin(role) ? ['dashboard', 'inbox', 'operations', 'chat']
-    : isCircleAdmin(role) || role === 'project_lead' ? ['dashboard', 'operations', 'schedule', 'chat']
-    : ['dashboard', 'schedule', 'chat', 'calendar']
-  const on: Record<string, boolean> = { inbox: moduleOn('whatsapp'), chat: moduleOn('chat'), schedule: moduleOn('schedule') }
+  const order = !signedIn ? ['about', 'calendar', 'people', 'info']
+    : !isJoiningOrAbove(role) ? ['dashboard', 'about', 'calendar', 'info']
+    : isAdmin(role) ? ['dashboard', 'inbox', 'operations', 'info']
+    : isCircleAdmin(role) || role === 'project_lead' ? ['dashboard', 'operations', 'chat', 'info']
+    : ['dashboard', 'schedule', 'chat', 'info']
+  const on: Record<string, boolean> = { inbox: moduleOn('whatsapp'), chat: moduleOn('chat'), schedule: moduleOn('schedule'), info: moduleOn('playbook') }
   return [...new Set([...order, 'operations', 'calendar', 'people'])].filter(k => on[k] !== false).slice(0, 4)
 }
 
@@ -131,5 +136,7 @@ const ALSO: Record<string, string[]> = {
 
 export function isMenuActive(href: string, pathname: string): boolean {
   if (href === '/dashboard') return pathname === '/dashboard'
+  // A role card is a Playbook page people open from Info
+  if (pathname.startsWith('/playbook/role-')) return href === '/info'
   return [href, ...(ALSO[href] ?? [])].some(p => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))
 }
