@@ -1725,6 +1725,149 @@ export type Database = {
           },
         ]
       }
+      finds: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          hidden: boolean
+          id: string
+          kind: string
+          map_x: number | null
+          map_y: number | null
+          name: string
+          note: string | null
+          on_website: boolean
+          photo_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          hidden?: boolean
+          id?: string
+          kind?: string
+          map_x?: number | null
+          map_y?: number | null
+          name: string
+          note?: string | null
+          on_website?: boolean
+          photo_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          hidden?: boolean
+          id?: string
+          kind?: string
+          map_x?: number | null
+          map_y?: number | null
+          name?: string
+          note?: string | null
+          on_website?: boolean
+          photo_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finds_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trail_stops: {
+        Row: {
+          clue: string | null
+          find_id: string | null
+          id: string
+          place_id: string | null
+          position: number
+          trail_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clue?: string | null
+          find_id?: string | null
+          id?: string
+          place_id?: string | null
+          position: number
+          trail_id: string
+        }
+        Update: {
+          clue?: string | null
+          find_id?: string | null
+          id?: string
+          place_id?: string | null
+          position?: number
+          trail_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trail_stops_find_id_fkey"
+            columns: ["find_id"]
+            isOneToOne: false
+            referencedRelation: "finds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trail_stops_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trail_stops_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trails: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          note: string | null
+          on_website: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          on_website?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          on_website?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trails_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       places: {
         Row: {
           circle: string | null
@@ -1736,6 +1879,7 @@ export type Database = {
           map_x: number | null
           map_y: number | null
           name: string
+          on_website: boolean
           photo_drawn: boolean
           photo_url: string | null
           photos: string[]
@@ -1755,6 +1899,7 @@ export type Database = {
           map_x?: number | null
           map_y?: number | null
           name: string
+          on_website?: boolean
           photo_drawn?: boolean
           photo_url?: string | null
           photos?: string[]
@@ -1773,6 +1918,7 @@ export type Database = {
           map_x?: number | null
           map_y?: number | null
           name?: string
+          on_website?: boolean
           photo_drawn?: boolean
           photo_url?: string | null
           photos?: string[]
@@ -3623,6 +3769,11 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+      }
+      can_add_finds: { Args: never; Returns: boolean }
+      save_trail: {
+        Args: { p_id: string | null; p_name: string; p_note: string | null; p_stops: Json }
+        Returns: string
       }
       can_add_events_from_photo: {
         Args: Record<PropertyKey, never>

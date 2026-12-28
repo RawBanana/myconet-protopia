@@ -144,4 +144,4 @@ function isWrite(input: RequestInfo | URL, init?: RequestInit): boolean {
   return url.pathname.startsWith('/rest/v1/') && !READS.test(url.pathname)
 }
 /** Database functions the browser calls only to read, and the chat's, which keeps itself live (modules/chat/live.ts) */
-const READS = /\/rpc\/(profile_details|profile_sections|pill_counts|public_circle_directory|tier_counts|my_tier|chat_[a-z_]+|people_on_site|stayed_months|stay_volunteers|open_proposal_voter_roles|ties_now|handover_board|handover_people)$/
+const READS = /\/rpc\/(profile_details|profile_sections|pill_counts|public_circle_directory|tier_counts|my_tier|chat_[a-z_]+|people_on_site|stayed_months|stay_volunteers|open_proposal_voter_roles|ties_now|handover_board|handover_people|can_add_finds)$/

@@ -27,3 +27,14 @@ The map itself (zoom, drag, pinch, the card, the list beside it) is the shared
 (front matter: kind, circle, visibility `members`, a link to `/map?place=<slug>`), updated in place.
 
 Since v4.110.0 there can be more photos after the cover (`photos`, text[]): shown as a swipe strip (`core/components/PhotoStrip.tsx`). Editing them in the forms is still to do.
+
+## Finds and trails
+
+- **Finds** (`finds`): Find, Art or Special place, with a photo, a story and a spot. Accepted people read and add them
+  (`private.i_am_accepted()`); whoever added one and the team (admins, circle leads) change it; the team hides it.
+  Photos go to the bucket `finds`, redrawn on the phone first (`lib/finds.ts › smallPhoto`), so no location goes with them.
+- **Trails** (`trails`, `trail_stops`): the team joins finds and places. The first stop shows, the next ones show their
+  clue until someone taps "Show me where it is". How far someone got stays on their phone. Saved with `save_trail()`.
+- **The public website** shows only what an admin ticked (`on_website` on finds, trails and places; WebsiteModal.tsx). A
+  change by anyone else unticks it. `website_map()` gives the website's server the picture, the spots and the trails,
+  without anyone's name. A trail shows once two of its stops are ticked.
