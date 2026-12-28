@@ -41,7 +41,8 @@ export interface BookingItem {
 export interface Booking {
   id: string
   item_id: string
-  user_id: string
+  /** Empty: someone who isn't on the portal yet holds it (a stay the team added by name) */
+  user_id: string | null
   starts_at: string
   ends_at: string
   status: BookingStatus

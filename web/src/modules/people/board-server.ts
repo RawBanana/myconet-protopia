@@ -82,7 +82,7 @@ async function loadShared(supabase: Db, today: string, access: PeopleAccess) {
   const dutiesOf = new Map<string, BoardDuty[]>()
   for (const s of (slots.data ?? []) as Slot[]) {
     const d = duty.get(s.duty_id)
-    if (s.profile_id && d) dutiesOf.set(s.profile_id, [...(dutiesOf.get(s.profile_id) ?? []), { day: s.day, name: d.name, section: d.section }])
+    if (s.profile_id && d) dutiesOf.set(s.profile_id, [...(dutiesOf.get(s.profile_id) ?? []), { day: s.day, name: d.name, section: d.section, dutyId: s.duty_id }])
   }
   const circleName = new Map((circles.data ?? []).map(c => [c.slug, c.name]))
   const circlesOf = new Map<string, string[]>()

@@ -205,3 +205,27 @@ button.sh-type--btn:hover, button.sh-type--btn:focus-visible { box-shadow: inset
 .mg-says .mg-said { padding: 8px 14px; border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 12px 32px -8px rgba(17,19,23,.35); }
 .mg-said__x { border: 0; background: none; padding: 4px; cursor: pointer; color: var(--ink-3); }
 .mg .mg-bar--open { box-shadow: 0 0 0 2px var(--ink, #111317); }
+
+/* Moving a bar (Roux, 28 Dec 2026). Press and hold on a touch screen: until then the finger scrolls the calendar */
+.mg .mg-bar--move { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.mg--lifting, .mg--lifting .mg-bar { cursor: grabbing; }
+.mg .mg-bar--lifted { opacity: .45; }
+.mg-row--over { background: var(--yellow, #fff0b3); }
+.mg-row--over .mg-room { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+.mg-ghost { position: fixed; z-index: 950; top: 0; left: 0; pointer-events: none; padding: 6px 12px; border-radius: 10px; background: var(--st-bg, #fff); color: var(--st-ink, var(--ink)); font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px -8px rgba(17,19,23,.45); white-space: nowrap; }
+.mg-ghost small { display: block; font-weight: 500; }
+/* A stay that goes on in another room: straight at that end, with a line in its colour */
+.mg .mg-bar--on { border-top-right-radius: 0; border-bottom-right-radius: 0; box-shadow: inset -3px 0 0 var(--st-dot, currentColor); }
+.mg .mg-bar--came { border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: inset 3px 0 0 var(--st-dot, currentColor); }
+.mg .mg-bar--on.mg-bar--came { box-shadow: inset -3px 0 0 var(--st-dot, currentColor), inset 3px 0 0 var(--st-dot, currentColor); }
+/* On a phone the line stands clear of the tabs, and on top while a bar is up: the rows are under the finger */
+@media (max-width: 800px) {
+  .mg .mg-says { bottom: calc(76px + env(safe-area-inset-bottom)); width: max-content; }
+  .mg--lifting .mg-says { bottom: auto; top: calc(12px + env(safe-area-inset-top)); pointer-events: none; }
+}
+/* A free night adds someone */
+.mg-row--add { cursor: cell; }
+.mg-row--add .mg-room { cursor: default; }
+@media (hover: hover) { .mg-row--add:hover:not(.mg-row--over) { background: var(--bg-2, #f6f8fd); } }
+.mg-row--none { min-height: 26px; }
+@media (max-width: 640px) { .mg .mg-add { height: 44px; padding: 0 16px; font-size: 14px; } }

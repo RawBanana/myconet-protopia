@@ -1,0 +1,35 @@
+/* The window that confirms a move and the one that adds a person (admin/RoomPlan.tsx, AddPerson.tsx). Fields are at
+   least 44px high: both are used on a phone */
+.rp { display: grid; gap: 14px; font-size: 15px; color: var(--ink); }
+.rp p { margin: 0; }
+.rp-l { display: grid; gap: 5px; font-size: 13px; color: var(--ink-3); min-width: 0; }
+.rp .v4-input, .rp .v4-select { width: 100%; min-height: 44px; font-size: 16px; }
+.rp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.rp-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-pick button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bg-2, #f1f4fc); color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.rp-pick button[aria-checked="true"] { background: var(--ink); color: #fff; }
+.rp-plan { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--bg-2, #f1f4fc); }
+.rp-plan li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.rp-plan li + li { border-top: 1px solid var(--rule-soft); }
+.rp-plan b { font-weight: 600; }
+.rp-plan small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.rp-plan li > span:last-child { color: var(--ink-2); white-space: nowrap; }
+.rp-plan .was { color: var(--ink-3); text-decoration: line-through; }
+.rp-note { padding: 10px 14px; border-radius: 12px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+.rp-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 500; color: inherit; cursor: pointer; }
+.rp-check input { width: 20px; height: 20px; flex: none; accent-color: var(--ink); }
+.rp-bad { color: var(--red-ink, #a3321f); }
+.rp-quiet { color: var(--ink-3); font-size: 13px; }
+.rp-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.rp-acts .v4-btn { min-height: 44px; }
+.rp-found { list-style: none; margin: 0; padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--rule-soft); }
+.rp-found button { width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: var(--surface, #fff); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.rp-found li + li { border-top: 1px solid var(--rule-soft); }
+.rp-found button:hover, .rp-found button:focus-visible { background: var(--bg-2, #f1f4fc); }
+.rp-found small { color: var(--ink-3); margin-left: 8px; }
+.rp-who { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 12px; background: var(--bg-2, #f1f4fc); font-weight: 600; }
+.rp-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; color: var(--ink-2); }
+.rp-btn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rp-btn .rp-quiet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rp-undo { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.pp-legs { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }

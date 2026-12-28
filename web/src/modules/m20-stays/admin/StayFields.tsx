@@ -28,6 +28,7 @@ import type { StayDetail } from './admin-server'
 import type { Ctx } from './ContactsTable'
 import { stayEstimate } from './estimate'
 import { Inline, type Option } from './Inline'
+import { MoveButton } from './RoomPlan'
 import { linkStatus } from './link-status'
 import { askBeforeMove, stageChoices } from './stage-moves'
 import { diff, EMAIL, logChange, PeopleEditor, PHONE, type ActionError, type Run } from './StayEditors'
@@ -136,31 +137,10 @@ export function StayFields({ d, ctx, actions, reload }: { d: StayDetail; ctx: Ct
     ...(asking || !stay.item_id ? [{ value: '', label: stay.nothing_free ? 'Nothing they wanted was available' : 'No room yet' }] : []),
     ...d.rooms.filter(r => r.is_active !== false || r.id === stay.item_id)
       .sort((x, y) => ROOM_GROUPS.indexOf(roomGroup(x)) - ROOM_GROUPS.indexOf(roomGroup(y)) || x.name.localeCompare(y.name, undefined, { numeric: true }))
-      .map(r => ({ value: r.id, group: roomGroup(r), off: booked && taken.has(r.id) && r.id !== stay.item_id, label: `${placeName(r.id)}${taken.has(r.id) && r.id !== stay.item_id ? ' (booked)' : ''}` })),
+      .map(r => ({ value: r.id, group: roomGroup(r), label: `${placeName(r.id)}${taken.has(r.id) && r.id !== stay.item_id ? ' (booked)' : ''}` })),
   ]
   async function moveRoom(to: string) {
-    if (!booked) return put('Room', { item_id: to || null, nothing_free: to ? false : stay.nothing_free }, placeName(stay.item_id), placeName(to))
-    if (!to) return 'A booked stay needs a place: pick one.'
-    const sharing = d.sameRoom.filter(o => o.booking_id && o.booking_id === stay.booking_id)
-    if (sharing.length && !window.confirm(`${sharing.map(o => o.ref).join(', ')} ${sharing.length > 1 ? 'share' : 'shares'} this room, on the same booking. Move them all?`)) return ''
-    return change(async () => {
-      // The bed on the calendar moves, and the stay follows it (private.stays_follow_booking)
-      const moved = stay.booking_id
-        ? await db.from('bookings').update({ item_id: to }).eq('id', stay.booking_id).in('status', ['pending', 'confirmed']).select('id, status')
-        : null
-      if (moved?.error) return moved.error
-      if (!moved?.data?.length) {
-        // No bed held yet (added by hand, or its booking was cancelled): book this one
-        const r = await db.rpc('stay_assign_bed', { p_stay: stay.id, p_item: to })
-        return r.error
-      }
-      // The stay only follows a confirmed booking
-      if (moved.data[0].status === 'pending') {
-        const e = await patch({ item_id: to })
-        if (e) return e
-      }
-      await log('Room', placeName(stay.item_id), placeName(to))
-    })
+    return put('Room', { item_id: to || null, nothing_free: to ? false : stay.nothing_free }, placeName(stay.item_id), placeName(to))
   }
 
   // ── Work-trade and money ──
@@ -219,8 +199,14 @@ export function StayFields({ d, ctx, actions, reload }: { d: StayDetail; ctx: Ct
       </Sec>
 
       <Sec icon="bed" title="Accommodation">
-        <Inline label="Room" kind="select" value={stay.item_id ?? ''} options={roomOptions} can={admin && (asking || booked)} show={room ? placeName(room.id) : null} save={moveRoom}
-          hint={booked && admin ? 'Moves their bed on the calendar. The total stays the same.' : undefined} />
+        {/* Before Approve the room is only wished for; after it, moving asks first and can be for a part of the stay */}
+        {booked && d.legs.length > 0 ? <>
+          <dt>{d.legs.length > 1 ? 'Rooms' : 'Room'}</dt>
+          <dd>
+            {d.legs.length > 1 ? <ul className="pp-legs">{d.legs.map(l => <li key={l.from}>{placeName(l.item) ?? 'No room'} <span className="sty-quiet">{dates(l.from, l.to)}</span></li>)}</ul> : placeName(d.legs[0].item) ?? quiet('No room yet')}
+            {admin && <div><MoveButton who={{ stayId: stay.id, name: booker ? fullName(booker) : stay.ref, stage: stay.stage, legs: d.legs }} today={today} reload={reload} /></div>}
+          </dd>
+        </> : <Inline label="Room" kind="select" value={stay.item_id ?? ''} options={roomOptions} can={admin && asking} show={room ? placeName(room.id) : null} save={moveRoom} />}
         <dt>Dates</dt><dd><StayDates stay={stay} n={n} can={admin && (asking || booked)} booked={booked} today={today}
           save={(checkIn, checkOut) => (booked ? change(() => post('dates', { checkIn, checkOut })) : put('Dates', { check_in: checkIn, check_out: checkOut }, dates(stay.check_in, stay.check_out), dates(checkIn, checkOut)))} /></dd>
         {stay.hold_until && stay.stage === 'confirmed' && (

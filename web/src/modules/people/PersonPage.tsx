@@ -2,21 +2,21 @@ import Link from 'next/link'
 import { Button, Icon, type IconName } from '@/core/components/v4'
 import { colorForId, fmtDate, initialForName } from '@/core/lib/format'
 import { ROLE_LABELS } from '@/core/lib/roles'
-import { StatusPill } from '@/modules/m20-stays/admin/StatusPill'
-import { COMMUNITY_TZ, dates, whatsappLink } from '@/modules/m20-stays/lib/show'
-import type { Status } from '@/modules/m20-stays/lib/stages'
+import { COMMUNITY_TZ, whatsappLink } from '@/modules/m20-stays/lib/show'
 import { STATUS_LABEL as LAUNDRY_LABEL, type LaundryStatus } from '@/modules/laundry/parse'
 import { amount, hasAllergy, laundryOpen, WHERE_LABEL } from './lenses'
+import { ContactEdit, DutyList, FoodEdit, StayList, TaskList } from './PersonCards'
 import type { PersonRecord } from './person-server'
-import { agoWords, dietWords, offWords, weekday, whenWords } from './words'
+import { agoWords, dietWords, offWords, whenWords } from './words'
 import './people.css'
 
 /**
- * One person's page for the team (/people/<id>): what every part of the portal knows about them, each card with a link to
- * the page where it's changed, and one history under it. Values nobody has given say so; parts the viewer may not read
+ * One person's page for the team (/people/<id>): what every part of the portal knows about them, each card changed where
+ * it stands (PersonCards.tsx) with a link to its own page, and one history under it. Values nobody has given say so; parts the viewer may not read
  * (laundry for a hospitality lead) aren't there.
  */
 export default function PersonPage({ r }: { r: PersonRecord }) {
+  const who = { profileId: r.person.profileId, personId: r.personId, name: r.person.name }
   const p = r.person, today = r.today, when = whenWords(p, today)
   const wa = p.contact?.noWhatsapp ? null : whatsappLink(p.contact?.phone)
   const quiet = (t: string) => <span className="ppl-none">{t}</span>
@@ -42,7 +42,7 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
         <Fact label="When" late={when.late}>{when.main || quiet('No stay')}{when.sub && <small>{when.sub}</small>}</Fact>
         <Fact label="Bed" late={!p.bed && p.where === 'coming'}>{p.bed ?? quiet(p.where === 'coming' ? 'No bed yet' : 'None')}</Fact>
         {p.food && <Fact label="Eats" late={!p.food.answered && p.where === 'here'}>{dietWords(p.food)}{hasAllergy(p) && <small className="ppl-allergy">Allergic: {p.food.allergies}</small>}</Fact>}
-        {p.money && <Fact label="To pay">{p.money.elsewhere ? 'In the team’s sheet' : p.money.due ? `${p.money.estimate ? 'About ' : ''}${amount(p.money.due, p.money.currency)}` : p.money.total !== null ? 'Paid' : quiet('No price agreed')}{p.laundry?.owed ? <small>plus {amount(p.laundry.owed, p.laundry.currency)} laundry</small> : null}</Fact>}
+        {p.money && <Fact label="To pay">{p.money.elsewhere ? 'In the team’s sheet' : p.money.due ? <>{p.money.estimate ? 'About ' : ''}{amount(p.money.due, p.money.currency)}{p.money.estimate && <small>From the price list, not agreed yet</small>}</> : p.money.total !== null ? 'Paid' : quiet('No price agreed')}{p.laundry?.owed ? <small>plus {amount(p.laundry.owed, p.laundry.currency)} laundry</small> : null}</Fact>}
       </div>
 
       {r.gaps.length > 0 && <p className="ppl-note"><Icon name="alert" size={16} /> Still to find out: {r.gaps.map(g => g.label).join(', ')}. <Link href="/data-gaps">Answer</Link></p>}
@@ -50,23 +50,17 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
 
       <div className="ppl-cards">
         <Card icon="bed" title={r.stays.length > 1 ? `${r.stays.length} stays` : 'Stay'} link={{ href: '/admin/bookings', label: 'Bookings' }}>
-          {r.stays.length === 0 ? <p className="ppl-none">{p.where === 'here' ? 'Lives here: no stay booked.' : 'No stay yet.'}</p> : (
-            <ul>{r.stays.map(s => <li key={s.id}><Link href={`/admin/stays/${s.id}`}><b>{dates(s.from, s.to)}</b><small>{[s.place, s.ref, s.booker ? null : 'booked by someone else'].filter(Boolean).join(' · ')}</small></Link><StatusPill status={s.status as Status} /></li>)}</ul>
-          )}
+          <StayList who={who} stays={r.stays} today={today} admin={r.admin} here={p.where === 'here'} />
           {r.with.length > 0 && <p>With {r.with.map((w, i) => <span key={i}>{i > 0 && ', '}{w.href ? <Link href={w.href}>{w.name}</Link> : w.name}{w.child ? ' (child)' : ''}</span>)}</p>}
         </Card>
 
         {p.duties && <Card icon="calendar" title="This week" link={{ href: '/schedule', label: 'Schedule' }}>
-          {p.duties.length === 0 ? <p className="ppl-none">{p.rota?.on === false ? 'Not on the rota.' : 'Nothing on the schedule in the next 7 days.'}</p>
-            : <ul>{p.duties.map((d, i) => <li key={i}><b>{d.name}</b><span>{d.day === today ? 'Today' : weekday(d.day)}</span></li>)}</ul>}
+          <DutyList who={who} duties={p.duties} today={today} rotaOff={p.rota?.on === false} />
           {p.off && <p>{offWords(p.off)}</p>}
         </Card>}
 
         <Card icon="board" title={r.tasks.length ? `${r.tasks.length} open ${r.tasks.length === 1 ? 'task' : 'tasks'}` : 'Tasks'} link={{ href: '/operations', label: 'Operations' }}>
-          {r.tasks.length === 0 ? <p className="ppl-none">No open tasks.</p> : (
-            <ul>{r.tasks.slice(0, 6).map(t => <li key={t.id}><Link href={t.projectId ? `/operations/${t.projectId}?task=${t.id}` : `/operations?task=${t.id}`}><b>{t.title}</b></Link>{t.due && <span className={t.due < today ? 'ppl-late' : undefined}>{agoWords(t.due, today)}</span>}</li>)}</ul>
-          )}
-          {r.tasks.length > 6 && <p className="ppl-none">and {r.tasks.length - 6} more</p>}
+          <TaskList who={who} tasks={r.tasks} today={today} />
         </Card>
 
         {p.laundry && <Card icon="drop" title="Laundry" link={{ href: '/laundry', label: 'Laundry' }}>
@@ -76,11 +70,13 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
         </Card>}
 
         <Card icon="phone" title="Contact" link={{ href: '/admin/inbox', label: 'Inbox' }}>
-          <dl>
-            <dt>Phone</dt><dd>{p.contact?.phone ? <>{p.contact.phone}{p.contact.noWhatsapp ? ' (no WhatsApp)' : ''}</> : quiet('Not given')}</dd>
-            <dt>Email</dt><dd>{p.contact?.email ?? quiet('Not given')}</dd>
-          </dl>
+          <ContactEdit who={who} contact={p.contact ?? { phone: null, email: null, noWhatsapp: false }} />
         </Card>
+
+        {/* Kept on a profile: a guest without one tells the kitchen on their stay */}
+        {p.food && p.profileId && <Card icon="bowl" title="Food" link={{ href: '/people', label: 'Kitchen list' }}>
+          <FoodEdit who={who} food={p.food} />
+        </Card>}
       </div>
 
       <section className="ppl-history">

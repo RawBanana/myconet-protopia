@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventBody, eventLabel } from '@/modules/m20-stays/lib/event-words'
-import { statusOf, type Status } from '@/modules/m20-stays/lib/stages'
+import { statusOf, type Stage, type Status } from '@/modules/m20-stays/lib/stages'
+import { legsOf, type Leg } from '@/modules/m20-stays/lib/rooms'
 import type { Db } from '@/core/types/database'
 import { loadBoard, type LaundryRow, type PeopleAccess } from './board-server'
 import { amount, type BoardPerson } from './lenses'
@@ -10,12 +11,18 @@ import { amount, type BoardPerson } from './lenses'
  * open gaps, the last messages, and one history made from all of it. Read with the viewer's own session, for the stays team.
  */
 
-export interface PersonStay { id: string; ref: string; status: Status; from: string | null; to: string | null; place: string | null; booker: boolean }
+export interface PersonStay { id: string; ref: string; status: Status; from: string | null; to: string | null; place: string | null; booker: boolean; stage: Stage
+  /** Their room, or the rooms they go through, as the move window needs them and by name */
+  legs: Leg[]; rooms: { name: string; from: string; to: string }[] }
 export interface PersonTask { id: string; title: string; status: string; due: string | null; projectId: string | null }
 export interface Happened { at: string; what: string; detail: string | null; href: string | null; kind: 'stay' | 'laundry' | 'message' | 'portal' }
 export interface PersonRecord {
   person: BoardPerson
   today: string
+  /** May change stays and rooms */
+  admin: boolean
+  /** The guest behind them when they have no profile (stay_people) */
+  personId: string | null
   realName: string | null
   role: string | null
   joined: string | null
@@ -74,10 +81,10 @@ export async function loadPerson(supabase: Db, access: PeopleAccess, id: string)
   const real_ = real.data as { first_name: string | null; last_name: string | null } | null
   const realName = [real_?.first_name, real_?.last_name].filter(Boolean).join(' ')
   return {
-    person, today: board.today,
+    person, today: board.today, admin: access.admin, personId: person.profileId ? null : me[0]?.id ?? null,
     realName: realName && realName !== person.name ? realName : null,
     role: prof.data?.role ?? null, joined: prof.data?.created_at ?? null,
-    stays: stays.map(s => ({ id: s.id, ref: s.ref, status: statusOf(s.stage, s.closed_as, s.booked_before, s.arrived_at), from: s.check_in, to: s.check_out, place: s.item_id ? place.get(s.item_id) ?? null : null, booker: mine.some(p => p.stay_id === s.id && p.is_booker) })),
+    stays: stays.map(s => ({ id: s.id, stage: s.stage, legs: legsOf(s, board.stays!.plans), rooms: legsOf(s, board.stays!.plans).map(l => ({ name: (l.item && place.get(l.item)) || 'No room', from: l.from, to: l.to })), ref: s.ref, status: statusOf(s.stage, s.closed_as, s.booked_before, s.arrived_at), from: s.check_in, to: s.check_out, place: s.item_id ? place.get(s.item_id) ?? null : null, booker: mine.some(p => p.stay_id === s.id && p.is_booker) })),
     with: person.stayId ? people.filter(p => p.stay_id === person.stayId && !mine.includes(p)).map(p => ({ name: [p.first_name, p.last_name].filter(Boolean).join(' '), href: p.is_child ? null : `/people/${p.profile_id ?? `s-${p.id}`}`, child: p.is_child })) : [],
     tasks: (tasks.data ?? []).map(t => ({ id: t.id, title: t.title, status: t.status, due: t.due_date, projectId: t.project_id })),
     laundry,
