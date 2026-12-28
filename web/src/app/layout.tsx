@@ -46,7 +46,11 @@ export async function generateMetadata(): Promise<Metadata> {
       ...(image ? { images: [{ url: image, width: 1200, height: 630, alt: COMMUNITY_NAME }] } : {}),
     },
     twitter: { card: image ? 'summary_large_image' : 'summary', title: TITLE, description: DESCRIPTION, ...(image ? { images: [image] } : {}) },
-    icons: { icon: branding.logo_url || '/app/icon-192.png', apple: '/app/icon-192.png' },
+    // The community's own small icon, not its logo: a logo with the name in it can't be read in a tab
+    icons: {
+      icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48', type: 'image/x-icon' }, { url: '/app/favicon-96.png', sizes: '96x96', type: 'image/png' }],
+      apple: { url: '/app/apple-touch-icon.png', sizes: '180x180' },
+    },
     appleWebApp: { capable: true, title: COMMUNITY_NAME, statusBarStyle: 'default' },
   }
 }
