@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -45,6 +45,50 @@ export function SignalCard({ signal: g, busy, run }: { signal: Signal; busy: str
         <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => decide(false)}>No</Button>
       </div>
     </article>
+  )
+}
+
+const MADE: Record<string, { href: string; label: string }> = {
+  deliverables: { href: '/operations', label: 'Task added' },
+  schedule_duties: { href: '/schedule', label: 'Added to the schedule' },
+  brain_steps: { href: '/order', label: 'Step added' },
+  brain_notes: { href: '/brain#knows', label: 'Kept' },
+}
+
+/** Everything that waits for a yes or a no, in the one place it's answered: the newest open, the rest a tap away, then what was answered lately with Undo */
+export function Answers({ signals, answered, name, busy, run }: { signals: Signal[]; answered: Signal[]; name: (id: string | null) => string | undefined; busy: string; run: Run }) {
+  const more = useRef<HTMLDetailsElement>(null)
+  // Someone who came to answer (from Today or the bell) sees them all
+  useEffect(() => {
+    const open = () => { if (window.location.hash === '#answers' && more.current) more.current.open = true }
+    open()
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+  const [first, ...rest] = signals
+  return (
+    <section id="answers" className="brn-answers">
+      <div className="brn-head"><h2>Waiting for an answer</h2>{signals.length > 1 && <Tag>{signals.length}</Tag>}</div>
+      {first ? <SignalCard signal={first} busy={busy} run={run} /> : <p className="v4-hint">Nothing needs an answer right now.</p>}
+      {rest.length > 0 && (
+        <details className="brn-more" ref={more}>
+          <summary>{rest.length} more</summary>
+          <div className="brn-signals">{rest.map(g => <SignalCard key={g.id} signal={g} busy={busy} run={run} />)}</div>
+        </details>
+      )}
+      {answered.length > 0 && (
+        <details className="brn-more">
+          <summary>Answered lately</summary>
+          {answered.map(g => (
+            <div className="brn-line" key={g.id}>
+              <span>{g.title}<small>{g.status === 'yes' ? 'Yes' : 'No'}{name(g.decided_by) ? `, ${name(g.decided_by)}` : ''}{g.decided_at ? `, ${fmtDate(g.decided_at)}` : ''}
+                {g.made_table && MADE[g.made_table] && <> · <Link href={MADE[g.made_table].href}>{MADE[g.made_table].label}</Link></>}</small></span>
+              <Button size="sm" variant="quiet" disabled={!!busy} aria-label={`Undo the answer to “${g.title}”`} onClick={() => void run(g.id, () => (createClient() as unknown as SupabaseClient).rpc('brain_undo', { p_id: g.id }))}>Undo</Button>
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
   )
 }
 

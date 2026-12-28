@@ -18,7 +18,7 @@ export default function TiesNotices({ ties, part, timeZone }: { ties: Ties; part
   return (
     <>
       {held && <Notice icon="handshake" href="/handover" title={held.title} line={held.line} />}
-      {ties.asks > 0 && <Notice icon="flag" href="/brain" title={ties.asks === 1 ? '1 suggestion waits for an answer' : `${ties.asks} suggestions wait for an answer`} line="From the living brain. A yes or a no is enough" />}
+      {ties.asks > 0 && <Notice icon="flag" href="/order#answers" title={ties.asks === 1 ? '1 suggestion waits for an answer' : `${ties.asks} suggestions wait for an answer`} line="A yes or a no is enough" />}
     </>
   )
 }

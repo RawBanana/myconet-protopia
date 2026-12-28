@@ -1,13 +1,14 @@
 'use client'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CalendarEvent, EventRsvp } from './types'
 import {
   DAY_LABELS, WEEK_LABELS, addDays, dayKey, fmtDayLong, fmtEventWhen, fmtTime, groupByDay, isPast,
   monthGrid, sameDay, startOfDay, wall, weekDays,
 } from './lib/calendar'
 import { EventCard } from './CalendarReview'
+import { EveryDay, splitRhythm } from './EveryDay'
 import { InlineIcon } from '@/core/components/v4'
 
 // Moved to lib/colors.ts so the design-review cards can share them; re-exported for the existing imports
@@ -157,10 +158,16 @@ function placeDay(events: CalendarEvent[], day: Date): Placed[] {
 
 /** Google-style week on wider screens: hours down the side, one column per day, events at their times; day cards on phones */
 export function WeekView(props: { anchor: Date; events: CalendarEvent[]; now: Date; onOpen: (id: string) => void }) {
+  // The daily rhythm stands once above the week, so the days have room for what is special; the browser remembers a choice
+  const [spread, setSpread] = useState(() => { try { return localStorage.getItem('week-every-day') === 'spread' } catch { return false } })
+  const choose = (v: boolean) => { setSpread(v); try { localStorage.setItem('week-every-day', v ? 'spread' : 'once') } catch { /* private window */ } }
+  const { daily, rest } = splitRhythm(props.events, weekDays(props.anchor))
+  const week = { ...props, events: spread ? props.events : rest }
   return (
     <>
-      <div className="ev-week-grid"><WeekGrid {...props} /></div>
-      <div className="ev-week-cards"><WeekCards {...props} /></div>
+      <EveryDay daily={daily} now={props.now} onOpen={props.onOpen} spread={spread} onSpread={choose} />
+      <div className="ev-week-grid"><WeekGrid {...week} /></div>
+      <div className="ev-week-cards"><WeekCards {...week} /></div>
     </>
   )
 }
@@ -173,7 +180,7 @@ function WeekGrid({ anchor, events, now, onOpen }: {
   const scroller = useRef<HTMLDivElement>(null)
   // All-day and multi-day events go in the strip at the top; the rest on the grid
   const isBanner = (e: CalendarEvent) => e.all_day || (!!e.ends_at && wall(e.ends_at).getTime() - wall(e.starts_at).getTime() >= 24 * 3600_000)
-  const firstHour = Math.min(7, ...days.flatMap(d => (byDay.get(dayKey(d)) ?? []).filter(e => !isBanner(e) && sameDay(wall(e.starts_at), d)).map(e => wall(e.starts_at).getHours()).filter(h => h >= 5)))
+  const firstHour = Math.min(9, ...days.flatMap(d => (byDay.get(dayKey(d)) ?? []).filter(e => !isBanner(e) && sameDay(wall(e.starts_at), d)).map(e => wall(e.starts_at).getHours()).filter(h => h >= 5)))
 
   // Open scrolled to the morning (or the week's earliest event)
   useEffect(() => {
