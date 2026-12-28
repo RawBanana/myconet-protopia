@@ -70,6 +70,9 @@ export function heldLine(leaving: Leaving[]): { title: string; line: string } | 
     : { title: `${things(n)} to pass on`, line: `${who} ${list.length === 1 ? 'leaves' : 'leave'} soon` }
 }
 
+/** One line for what the living brain asks the team */
+export const asksLine = (n: number) => ({ title: n === 1 ? '1 suggestion waits for an answer' : `${n} suggestions wait for an answer`, line: 'A yes or a no is enough' })
+
 export interface TieNeed { key: string; icon: 'handshake' | 'flag' | 'alert'; title: string; line: string; href: string }
 
 /** What the bell says needs this person */
@@ -79,7 +82,7 @@ export function tieNeeds(t: Ties): TieNeed[] {
   if (me) needs.push({ key: 'handover-me', icon: 'handshake', title: `Pass on ${things(me.n)}`, line: me.gone ? 'You’ve left' : 'Before you leave', href: '/handover' })
   const held = heldLine(t.leaving)
   if (held) needs.push({ key: 'handover', icon: 'handshake', title: held.title, line: held.line, href: '/handover' })
-  if (t.asks) needs.push({ key: 'brain-asks', icon: 'flag', title: t.asks === 1 ? '1 suggestion waits for an answer' : `${t.asks} suggestions wait for an answer`, line: 'A yes or a no is enough', href: '/order#answers' })
+  if (t.asks) needs.push({ key: 'brain-asks', icon: 'flag', ...asksLine(t.asks), href: '/order#answers' })
   for (const b of t.broken) needs.push({ key: `stopped-${b.key}`, icon: 'alert', title: b.means, line: 'Admins', href: '/dashboard' })
   return needs
 }

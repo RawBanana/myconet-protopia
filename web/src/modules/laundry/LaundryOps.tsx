@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, EmptyState, PageHeader, Result } from '@/core/components/v4'
+import { Button, EmptyState, Icon, PageHeader, Result } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import { useServerState } from '@/core/lib/use-server-state'
 import { fmtKg, fmtMoney, STATUS_LABEL, type LaundryRequest, type LaundrySettings, type LaundryStatus } from './parse'
@@ -143,14 +143,14 @@ export default function LaundryOps({ me, admin, initial, settings: initialSettin
         onDone={(r, note) => { put([r]); setError(note ?? '') }} />}
 
       {lens === 'desk' && <>
-        <div className="lo-kpis">
-          <Kpi label="To collect" value={k.toCollect} onClick={() => setFocus(live.filter(r => r.status === 'requested').map(r => r.id))} />
-          <Kpi label="At the laundry" value={k.out} sub={k.outLate ? `${k.outLate} over 2 days` : undefined} tone={k.outLate ? 'warn' : undefined} />
-          <Kpi label="Owed" value={money(k.owed)} sub={`${k.owedCount} bag${k.owedCount === 1 ? '' : 's'}`} tone={k.owed ? 'bad' : undefined} />
-          <Kpi label="Leaving and owing" value={money(k.leavingOwed)} tone={k.leavingOwed ? 'bad' : undefined} sub="in the next 2 days" />
-          <Kpi label="This week" value={fmtKg(k.kgWeek)} sub={`${k.bagsWeek} bag${k.bagsWeek === 1 ? '' : 's'} washed`} />
-          <Kpi label="Turnaround" value={k.turnaround === null ? '–' : `${Math.round(k.turnaround)}h`} sub="ask to back, median" />
-        </div>
+        <Numbers focus={focus} onFocus={setFocus} items={[
+          { label: 'To collect', value: k.toCollect, ids: live.filter(r => r.status === 'requested').map(r => r.id) },
+          { label: 'At the laundry', value: k.out, sub: k.outLate ? `${k.outLate} over 2 days` : undefined, tone: k.outLate ? 'warn' : undefined, ids: live.filter(r => r.status === 'out').map(r => r.id) },
+          { label: 'Owed', value: money(k.owed), sub: bagsOf(k.owedCount), tone: k.owed ? 'bad' : undefined, ids: live.filter(r => r.status === 'owed').map(r => r.id) },
+          { label: 'Leaving and owing', value: money(k.leavingOwed), sub: 'next 2 days', tone: k.leavingOwed ? 'bad' : undefined, ids: k.leavingIds },
+          { label: 'Washed this week', value: fmtKg(k.kgWeek), sub: bagsOf(k.bagsWeek) },
+          { label: 'Usual time back', value: k.turnaround === null ? '–' : `${Math.round(k.turnaround)}h`, sub: 'from asking' },
+        ]} />
         <Alerts list={todo} onPick={setFocus} />
         <Board rows={rows} stays={stays} focus={focus} money={money} placeOf={placeOf} failedFor={failedFor} onOpen={setOpen}
           onQuick={(r) => r.status === 'requested' ? act(r.id, { action: 'collect' }) : setOpen(r.id)} />
@@ -173,10 +173,23 @@ export default function LaundryOps({ me, admin, initial, settings: initialSettin
 
 /* ─── Small parts ─── */
 
-function Kpi({ label, value, sub, tone, onClick }: { label: string; value: React.ReactNode; sub?: string; tone?: 'bad' | 'warn'; onClick?: () => void }) {
-  const cls = `lo-kpi${tone ? ` lo-kpi--${tone}` : ''}`
-  const inner = <><small>{label}</small><b>{value}</b>{sub && <span>{sub}</span>}</>
-  return onClick ? <button className={cls} onClick={onClick}>{inner}</button> : <div className={cls}>{inner}</div>
+const bagsOf = (n: number) => `${n} bag${n === 1 ? '' : 's'}`
+
+interface Num { label: string; value: React.ReactNode; sub?: string; tone?: 'bad' | 'warn'; ids?: string[] }
+
+/** The numbers in one line. One that stands for bags shows only those bags; tapped again, everything */
+function Numbers({ items, focus, onFocus }: { items: Num[]; focus: string[] | null; onFocus: (ids: string[] | null) => void }) {
+  return (
+    <div className="lo-nums" role="group" aria-label="The numbers">
+      {items.map(n => {
+        const cls = `lo-num1${n.tone ? ` lo-num1--${n.tone}` : ''}`
+        const inner = <><small>{n.label}</small><span><b>{n.value}</b>{n.sub && <em>{n.sub}</em>}</span></>
+        if (!n.ids?.length) return <div key={n.label} className={cls}>{inner}</div>
+        const on = !!focus && focus.length === n.ids.length && n.ids.every(id => focus.includes(id))
+        return <button key={n.label} className={cls} aria-pressed={on} onClick={() => onFocus(on ? null : n.ids!)}>{inner}</button>
+      })}
+    </div>
+  )
 }
 
 function Menu({ items }: { items: { label: string; onClick: () => void }[] }) {
@@ -196,11 +209,20 @@ function Menu({ items }: { items: { label: string; onClick: () => void }[] }) {
   )
 }
 
+/** What needs someone: the most urgent in full, the others one tap away and counted (alerts() puts "Now" first) */
 function Alerts({ list, onPick }: { list: ReturnType<typeof alerts>; onPick: (ids: string[]) => void }) {
+  const [all, setAll] = useState(false)
   if (!list.length) return null
+  const rest = list.length - 1, now = list.slice(1).filter(a => a.tone === 'bad').length
   return (
     <div className="lo-alerts">
-      {list.map(a => <button key={a.text} className={`lo-alert${a.tone === 'bad' ? ' lo-alert--bad' : ''}`} onClick={() => onPick(a.ids)}><b>{a.tone === 'bad' ? 'Now' : 'Today'}</b>{a.text}</button>)}
+      {(all ? list : list.slice(0, 1)).map((a, i) => (
+        <div key={a.text} className={`lo-alert${a.tone === 'bad' ? ' lo-alert--bad' : ''}`}>
+          <button onClick={() => onPick(a.ids)}><b>{a.tone === 'bad' ? 'Now' : 'Today'}</b><span>{a.text}</span></button>
+          {i === 0 && rest > 0 && <button className="lo-alert__more" aria-expanded={all} onClick={() => setAll(x => !x)}>
+            {all ? 'Show one' : [now && `${now} more now`, rest > now && `${rest - now}${now ? '' : ' more'} today`].filter(Boolean).join(', ')}<Icon name={all ? 'up' : 'down'} size={16} /></button>}
+        </div>
+      ))}
     </div>
   )
 }
@@ -340,7 +362,7 @@ function WeighRow({ r, s, place, settings, money, onWeigh, onOpen }: {
 
 function Money({ rows, stays, focus, money, k, onOpen, onFocus, onPaid, onExport }: {
   rows: LaundryRequest[]; stays: StayLite[]; focus: string[] | null; money: (n: number) => string; k: ReturnType<typeof kpis>
-  onOpen: (id: string) => void; onFocus: (ids: string[]) => void; onPaid: (ids: string[]) => void; onExport: () => void
+  onOpen: (id: string) => void; onFocus: (ids: string[] | null) => void; onPaid: (ids: string[]) => void; onExport: () => void
 }) {
   const [status, setStatus] = useState<'all' | LaundryStatus>('all')
   const [period, setPeriod] = useState<'7' | '30' | '90' | 'all'>('30')
@@ -353,13 +375,13 @@ function Money({ rows, stays, focus, money, k, onOpen, onFocus, onPaid, onExport
   const ledger = rows.filter(r => (!focus || focus.includes(r.id)) && (status === 'all' || r.status === status) && Date.parse(r.requested_at) >= since && matches(r, stayFor(r, stays), q))
   const ledgerSum = ledger.reduce((s, r) => s + (r.status !== 'cancelled' ? r.amount ?? 0 : 0), 0)
   return <>
-    <div className="lo-kpis">
-      <Kpi label="Owed now" value={money(k.owed)} sub={`${k.owedCount} bag${k.owedCount === 1 ? '' : 's'}`} tone={k.owed ? 'bad' : undefined} onClick={() => onFocus(rows.filter(r => r.status === 'owed').map(r => r.id))} />
-      <Kpi label="Owed over a week" value={money(k.owedOld)} tone={k.owedOld ? 'warn' : undefined} />
-      <Kpi label="Paid, 7 days" value={money(k.paidWeek)} />
-      <Kpi label="Paid, 30 days" value={money(k.paidMonth)} />
-      <Kpi label="On stay bills, 30 days" value={money(k.billedMonth)} />
-    </div>
+    <Numbers focus={focus} onFocus={onFocus} items={[
+      { label: 'Owed now', value: money(k.owed), sub: bagsOf(k.owedCount), tone: k.owed ? 'bad' : undefined, ids: rows.filter(r => r.status === 'owed').map(r => r.id) },
+      { label: 'Owed over a week', value: money(k.owedOld), tone: k.owedOld ? 'warn' : undefined },
+      { label: 'Paid, 7 days', value: money(k.paidWeek) },
+      { label: 'Paid, 30 days', value: money(k.paidMonth) },
+      { label: 'On stay bills, 30 days', value: money(k.billedMonth) },
+    ]} />
 
     <div className="lo-grid2">
       <div>
@@ -422,7 +444,7 @@ function Money({ rows, stays, focus, money, k, onOpen, onFocus, onPaid, onExport
   </>
 }
 
-function BalanceRow({ b, money, rows, onFocus, onPaid }: { b: Balance; money: (n: number) => string; rows: LaundryRequest[]; onFocus: (ids: string[]) => void; onPaid: (ids: string[]) => void }) {
+function BalanceRow({ b, money, rows, onFocus, onPaid }: { b: Balance; money: (n: number) => string; rows: LaundryRequest[]; onFocus: (ids: string[] | null) => void; onPaid: (ids: string[]) => void }) {
   const owedIds = rows.filter(r => b.ids.includes(r.id) && r.status === 'owed').map(r => r.id)
   const leaving = b.checkOut && Date.parse(b.checkOut) - Date.now() <= 2 * 86_400_000
   return (

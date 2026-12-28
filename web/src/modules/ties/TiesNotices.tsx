@@ -1,24 +1,17 @@
 import Link from 'next/link'
 import { Icon, type IconName } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
-import { heldLine, type Ties } from './ties'
+import type { Ties } from './ties'
 import './ties.css'
 
-/** On Today. `now`: what stopped and what you hold before you leave, above the day's work. `team`: what others left behind and what the brain asks, beside it */
-export default function TiesNotices({ ties, part, timeZone }: { ties: Ties; part: 'now' | 'team'; timeZone: string }) {
+/** On Today, above the day's work: what stopped, and what you hold before you leave. What waits for the team is in NeedsTeam */
+export default function TiesNotices({ ties, timeZone }: { ties: Ties; timeZone: string }) {
   const me = ties.leaving.find(l => l.me)
-  const held = heldLine(ties.leaving)
-  if (part === 'now') return (
+  return (
     <>
       {ties.broken.map(b => <Notice key={b.key} icon="alert" bad title={b.means} line={`Last worked ${fmtDate(b.since, 'weekdayTime', { timeZone })}`} />)}
       {me && <Notice icon="handshake" href="/handover" title={me.gone ? 'You left something open' : `You leave ${fmtDate(me.leaves_on, 'weekday')}`}
         line={`Pass on what’s in your name (${me.n}), or say you’ll keep it from afar`} />}
-    </>
-  )
-  return (
-    <>
-      {held && <Notice icon="handshake" href="/handover" title={held.title} line={held.line} />}
-      {ties.asks > 0 && <Notice icon="flag" href="/order#answers" title={ties.asks === 1 ? '1 suggestion waits for an answer' : `${ties.asks} suggestions wait for an answer`} line="A yes or a no is enough" />}
     </>
   )
 }

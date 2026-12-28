@@ -19,10 +19,10 @@ import { todayIn } from '@/modules/schedule/store'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
-import StillComing from '@/modules/ties/StillComing'
 import { loadStillComing, loadTies } from '@/modules/ties/ties'
 import GuestTurns from '@/modules/guest-steps/GuestTurns'
 import { loadGuestTurns } from '@/modules/guest-steps/lib'
+import NeedsTeam from './NeedsTeam'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
 import { loadMyDay } from './today-server'
@@ -78,7 +78,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
       <div className="v4-split">
         <div>
           {next && waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
-          <TiesNotices ties={ties} part="now" timeZone={TZ} />
+          <TiesNotices ties={ties} timeZone={TZ} />
 
           {moduleOn('schedule') && (
             <section aria-label="Your turns">
@@ -107,9 +107,8 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
 
         <div>
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
-          {gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={!!menu.counts.staysTeam || role === 'admin'} />}
-          <TiesNotices ties={ties} part="team" timeZone={TZ} />
-          <StillComing rows={stillComing} today={today} />
+          <GapsNotice gaps={gaps} userId={userId} />
+          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} ties={ties} arrivals={stillComing} today={today} />
           <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />
