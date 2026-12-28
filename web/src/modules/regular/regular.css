@@ -1,6 +1,6 @@
 /* The regular week (/calendar/regular). Calendar is the named exception to "colour = status" (decision #44): a bar keeps
    the colour of what it is. Phones get the same picture as computers, with narrower days. */
-.rw { --rw-name: minmax(0, 1fr); --rw-day: 26px; --rw-move: #7c3aed; --rw-work: #1d4ed8; --rw-together: #db2777; --rw-land: #15803d; --rw-food: #b9b3a6; }
+.rw { --rw-name: minmax(0, 1fr); --rw-day: 26px; --rw-move: #7c3aed; --rw-work: #1d4ed8; --rw-together: #db2777; --rw-land: #15803d; --rw-food: #b45309; }
 @media (min-width: 720px) { .rw { --rw-name: 330px; --rw-day: minmax(0, 1fr); } }
 
 .rw-when { margin-bottom: 4px; }
@@ -25,14 +25,10 @@ button.rw-row:hover b { text-decoration: underline; }
 .rw-what b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .rw-what small { display: block; font-size: 12px; color: var(--ink-3, #6b7180); }
 .rw-what em { display: inline-block; margin-top: 2px; padding: 0 7px; border: 1px dashed var(--ink-3, #6b7180); border-radius: 999px; font-size: 11px; font-style: normal; line-height: 17px; color: var(--ink-2, #3a3f4a); }
-.rw-time { display: block; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-3, #6b7180); }
-/* Meals hold the day together but aren't what you look for: one slim line */
-.rw-row.is-food .rw-what { padding: 5px 10px 5px 0; }
-.rw-row.is-food b { font-weight: 400; color: var(--ink-2, #3a3f4a); }
+.rw-time { display: block; white-space: nowrap; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink, #111317); }
 @media (max-width: 719px) { .rw-row:not(.is-day) .rw-about { display: none; } }
 @media (min-width: 720px) {
   .rw-what { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; }
-  .rw-time { font-size: 13px; }
   .rw-what > :not(.rw-time) { grid-column: 2; justify-self: start; }
   .rw-time + b { grid-row: 1; }
 }
@@ -41,7 +37,6 @@ button.rw-row:hover b { text-decoration: underline; }
 .rw-cell { grid-row: 1; align-self: stretch; border-left: 1px solid var(--rule-soft, rgba(17,19,23,.06)); }
 .rw-cell.is-today { background: var(--bg-2, #f6f7fa); }
 .rw-bar { display: block; grid-row: 1; height: 18px; margin: 0 3px; border-radius: 6px; box-sizing: border-box; z-index: 1; }
-.is-food .rw-bar { height: 5px; }
 .rw-bar.is-move { background: var(--rw-move); }
 .rw-bar.is-work { background: var(--rw-work); }
 .rw-bar.is-together { background: var(--rw-together); }
