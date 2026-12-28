@@ -16,6 +16,7 @@ import { stayPrice, workTradeOf, type PricedRoom } from '../lib/work-trade'
 import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { EVENT_LABEL } from '../lib/event-words'
 import { clashMap, type Clash } from '../lib/clash'
+import { byRoom } from '../lib/rooms'
 import { closedHit, type ClosedDays } from '../lib/closed-days'
 import { MIN_STAY } from '../lib/config'
 import { shortRequest } from '../lib/min-stay'
@@ -131,7 +132,7 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
   const today = todayKey()
   const stayIds = data.stays.map(s => s.id)
   // The stay page's rule (lib/clash.ts): same place, same nights, asking or booked, not a room shared on purpose
-  const clashes = clashMap(data.stays)
+  const clashes = clashMap(byRoom(data.stays, data.plans))
   const bookerIds = data.people.filter(p => p.is_booker).map(p => p.id)
   // Profiles of everyone on a stay (photo, shown to members), and with "Everyone" the rest of the portal
   const pids = [...new Set(data.people.map(p => p.profile_id).filter(Boolean))] as string[]

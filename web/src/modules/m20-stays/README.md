@@ -295,6 +295,15 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
 - **Calendar** (`StayTimeline`): the next 8 weeks by room: booked, confirmed and held until paid, and requests (which
   hold nothing); two requests for the same nights are outlined in red. Every room and the inventory: Places.
 
+## One stay, several rooms (decision #162; Roux, 28 Dec 2026)
+
+`stay_rooms` holds one row per room **only when a stay has more than one**; a stay in one room is `stays.item_id` as before, and
+`private.stay_beds` reads both. Every row of a booked stay has its own booking, so `bookings_no_overlap` still guards each night.
+`stays.item_id` is the room of today (a nightly job turns it). Change it through `stay_rooms_set` (the whole plan), `stay_move` (a room, from
+a day, to a day) or `stay_add`; never by writing the table. They refuse a taken room unless `p_share`, and never touch the price.
+`lib/rooms.ts` works out the plan on screen (tested), `admin/RoomPlan.tsx` is the window, `admin/AddPerson.tsx` adds someone.
+A booking made here for someone without an account has no `bookings.user_id`. Rules: `supabase/tests/stay-rooms-boundary.sql`.
+
 ## The look (decision #116)
 
 One colour per status (`admin/status-ui.ts`, `status.css`) in pills, chips (the legend, grouped Asking · Booked · Here ·

@@ -108,3 +108,26 @@
   .ppl-acts a { width: 44px; height: 44px; }
   .ppl-note button, .ppl-note a { min-height: 44px; display: inline-flex; align-items: center; }
 }
+/* What can be changed on a person's page (PersonCards.tsx) */
+.ppl-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ppl-card li.ppl-stay { flex-wrap: wrap; }
+.ppl-stay > a { flex: 1; }
+.ppl-stay .ppl-does { flex: 1 1 100%; margin: 2px 0 6px; }
+.ppl-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ppl-form .v4-input, .ppl-form .v4-select { flex: 1 1 130px; min-width: 0; min-height: 44px; font-size: 16px; }
+.ppl-form .v4-btn { min-height: 44px; }
+.ppl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ppl-chips button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
+.ppl-chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.ppl-card dl.ppl-edits { grid-template-columns: 76px minmax(0, 1fr); }
+.ppl-x, .ppl-tick { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); cursor: pointer; vertical-align: middle; margin-left: 4px; }
+.ppl-x:hover { background: var(--bg-3); color: var(--ink); }
+.ppl-tick { margin: 0; flex: none; box-shadow: inset 0 0 0 1.5px var(--ink-4); color: transparent; }
+.ppl-tick:hover, .ppl-tick:focus-visible { color: var(--ink); }
+.ppl-card li a.ppl-task { flex: 1; }
+.ppl-card li small.ppl-late { color: var(--red-ink); }
+@media (max-width: 640px) {
+  .ppl-chips button, .ppl-does .v4-btn { min-height: 44px; }
+  .ppl-x, .ppl-tick { width: 44px; height: 44px; }
+}
+.ppl-form .ppl-form__all { flex: 1 1 100%; }

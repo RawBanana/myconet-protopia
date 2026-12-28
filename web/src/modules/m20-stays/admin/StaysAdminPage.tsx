@@ -234,14 +234,14 @@ async function looseBookings(supabase: Db, data: StaysData, tests?: Set<string>)
   const ids = data.rooms.map(r => r.id)
   if (!ids.length) return []
   // Every stay's bed, test stays' too (pass the data before withoutTests), so a test stay's bed isn't drawn as a booking with no stay
-  const linked = new Set(data.stays.map(s => s.booking_id).filter(Boolean))
+  const linked = new Set([...data.stays, ...data.plans].map(s => s.booking_id).filter(Boolean))
   const { data: rows } = await supabase.from('bookings').select('id, item_id, starts_at, ends_at, status, user_id')
     .in('item_id', ids).in('status', ['pending', 'confirmed']).limit(3000)
   const loose = (rows ?? []).filter(b => !linked.has(b.id) && !(b.user_id && tests?.has(b.user_id)))
   const users = [...new Set(loose.map(b => b.user_id).filter(Boolean))] as string[]
   const { data: profs } = users.length ? await supabase.from('user_profiles').select('id, first_name, last_name').in('id', users) : { data: [] }
   const name = new Map((profs ?? []).map(p => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(' ')]))
-  return loose.map(b => ({ id: b.id, item_id: b.item_id, starts_at: b.starts_at, ends_at: b.ends_at, status: b.status, name: name.get(b.user_id) || 'Booked' }))
+  return loose.map(b => ({ id: b.id, item_id: b.item_id, starts_at: b.starts_at, ends_at: b.ends_at, status: b.status, name: (b.user_id && name.get(b.user_id)) || 'Booked' }))
 }
 
 /** Everyone who gives hours, for Work-trade */

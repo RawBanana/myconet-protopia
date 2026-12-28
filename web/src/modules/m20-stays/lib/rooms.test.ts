@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { byRoom, legsOf, othersIn, planEdge, planEnds, planMove, planShift, type Leg } from './rooms.ts'
+
+const one: Leg[] = [{ item: 'A', from: '2027-03-01', to: '2027-03-20' }]
+const say = (p: Leg[]) => p.map(l => `${l.item ?? '-'} ${Number(l.from.slice(8))}-${Number(l.to.slice(8))}`).join(', ')
+
+test('room, then room, then room', () => {
+  const two = planMove(one, 'B', '2027-03-05', '2027-03-20')
+  assert.equal(say(two), 'A 1-5, B 5-20')
+  assert.equal(say(planMove(two, 'C', '2027-03-12', '2027-03-20')), 'A 1-5, B 5-12, C 12-20')
+  assert.equal(say(planMove(two, 'C', '2027-03-08', '2027-03-10')), 'A 1-5, B 5-8, C 8-10, B 10-20')
+  assert.equal(say(planMove(two, 'A', '2027-03-05', '2027-03-20')), 'A 1-20')
+  assert.equal(say(planMove(two, 'C', '2027-03-01', '2027-03-20')), 'C 1-20')
+  assert.equal(say(planMove(one, null, '2027-03-18', '2027-03-20')), 'A 1-18, - 18-20')
+})
+
+test('dates: the ends follow, a room outside them goes', () => {
+  const p = planMove(planMove(one, 'B', '2027-03-05', '2027-03-20'), 'C', '2027-03-12', '2027-03-20')
+  assert.equal(say(planEnds(p, '2027-03-06', '2027-03-11')), 'B 6-11')
+  assert.equal(say(planEnds(p, '2027-03-02', '2027-03-25')), 'A 2-5, B 5-12, C 12-25')
+  assert.equal(say(planEnds(p, '2027-03-22', '2027-03-25')), 'A 22-25')
+  assert.equal(say(planShift(one, 3)), 'A 4-23')
+})
+
+test('an end between two rooms moves the day they change', () => {
+  const p = planMove(one, 'B', '2027-03-05', '2027-03-20')
+  assert.equal(say(planEdge(p, 0, 'to', '2027-03-08')), 'A 1-8, B 8-20')
+  assert.equal(say(planEdge(p, 1, 'from', '2027-03-03')), 'A 1-3, B 3-20')
+  assert.equal(say(planEdge(p, 1, 'from', '2027-02-10')), 'A 1-2, B 2-20')
+  assert.equal(say(planEdge(p, 0, 'to', '2027-04-10')), 'A 1-19, B 19-20')
+  assert.equal(say(planEdge(p, 0, 'from', '2027-03-04', '2027-03-02')), 'A 2-5, B 5-20')
+  assert.equal(say(planEdge(one, 0, 'to', '2027-02-01')), 'A 1-2')
+})
+
+test('who is there then; leaving the day someone arrives is fine', () => {
+  const beds = [{ item: 'B', from: '2027-03-10', to: '2027-03-12', stayId: 's2', name: 'Oli' }, { item: 'B', from: '2027-03-20', to: '2027-03-22', stayId: 's3', name: 'Gus' }]
+  assert.deepEqual(othersIn([{ item: 'B', from: '2027-03-05', to: '2027-03-20' }], 's1', beds).map(x => x.people.map(p => p.name)), [['Oli']])
+  assert.deepEqual(othersIn([{ item: 'B', from: '2027-03-05', to: '2027-03-20' }], 's2', beds), [])
+})
+
+test('several rooms are several places for the clash rule, one room stays as it is', () => {
+  const s = { id: 's1', ref: 'X', item_id: 'A', check_in: '2027-03-01', check_out: '2027-03-20', stage: 'confirmed' as const, booking_id: 'k1' }
+  const rows = [{ stay_id: 's1', starts_on: '2027-03-01', ends_on: '2027-03-05', item_id: 'A', booking_id: 'k1' }, { stay_id: 's1', starts_on: '2027-03-05', ends_on: '2027-03-20', item_id: 'B', booking_id: 'k2' }]
+  assert.deepEqual(byRoom([s], rows).map(x => [x.item_id, x.check_in, x.booking_id]), [['A', '2027-03-01', 'k1'], ['B', '2027-03-05', 'k2']])
+  assert.equal(say(legsOf(s, rows)), 'A 1-5, B 5-20')
+  assert.equal(say(legsOf(s, [])), 'A 1-20')
+})

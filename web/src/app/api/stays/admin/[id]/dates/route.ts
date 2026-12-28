@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { error } = await gate.mine.rpc('stay_change_dates', { p_stay: id, p_check_in: b.checkIn!, p_check_out: b.checkOut! })
   if (error) {
     const taken = error.code === '23P01'
-    return NextResponse.json({ error: taken ? 'The room is already booked on some of those nights. Move the other booking first, or pick other days.' : error.message }, { status: taken ? 409 : 400 })
+    return NextResponse.json({ error: error.message.includes(' is taken: ') ? `${error.message}. Move that one first, or pick other days.` : taken ? 'The room is already booked on some of those nights. Move the other booking first, or pick other days.' : error.message }, { status: taken ? 409 : 400 })
   }
   if (b.tell && before) {
     await tellBooker(createServiceClient(), id, link => toGuest.datesChanged({ check_in: b.checkIn!, check_out: b.checkOut! }, before, link))

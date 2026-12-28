@@ -11,6 +11,8 @@ import type { Stage } from '../lib/stages'
 import type { StayAccess, StayChargeRow, StayEventRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
 import type { Unmatched } from './UnmatchedMoney'
 import type { Db } from '@/core/types/database'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { legsOf, type StayRoomRow } from '../lib/rooms'
 
 export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
 export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown
@@ -27,6 +29,8 @@ export interface StaysData {
   /** Extra charges (food, laundry, other), counted in what's still to pay */
   charges: StayChargeRow[]
   rooms: RoomRow[]
+  /** The rooms of the stays that go through more than one (public.stay_rooms); a stay with one room has it on itself */
+  plans: StayRoomRow[]
   profiles: ProfileLite[]
   /** What Wise says came in that names no stay (step 7), waiting for an admin */
   unmatched: Unmatched[]
@@ -53,7 +57,7 @@ export async function requireStaysTeam(here = '/admin/people'): Promise<{ supaba
 export async function loadStays(supabase: Db): Promise<StaysData> {
   // Asked for now, used at the end (withAccounts)
   void signInList().catch(() => {})
-  const [stays, people, staff, payments, rooms, unmatched, charges] = await Promise.all([
+  const [stays, people, staff, payments, rooms, unmatched, charges, plans] = await Promise.all([
     supabase.from('stays').select('*').order('created_at', { ascending: false }).limit(2000),
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').order('sort_order'),
     supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role'),
@@ -62,6 +66,8 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
     supabase.from('stay_incoming_payments').select('id, received_at, created_at, amount, currency, sender, reference').is('stay_id', null).is('set_aside_at', null).order('created_at').limit(50),
     // Empty until the stay_charges migration is applied (the read errors and gives no rows)
     supabase.from('stay_charges').select('*').order('created_at'),
+    // Empty until 20270330900000_protopia_stay_rooms.sql is applied
+    (supabase as unknown as SupabaseClient).from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').limit(3000),
   ])
   const ids = [...new Set((people.data ?? []).map(p => p.profile_id).filter(Boolean))] as string[]
   const [{ data: profiles }, photos] = await Promise.all([
@@ -77,6 +83,7 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
     payments: (payments.data ?? []) as StayPaymentRow[],
     charges: (charges.data ?? []) as StayChargeRow[],
     rooms: (rooms.data ?? []),
+    plans: (plans.data ?? []) as StayRoomRow[],
     profiles: await withAccounts((profiles ?? []) as Omit<ProfileLite, 'account'>[]),
     unmatched: (unmatched.data ?? []),
   }
@@ -86,7 +93,7 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
 export async function loadStay(supabase: Db, id: string) {
   const { data: stay } = await supabase.from('stays').select('*').eq('id', id).maybeSingle()
   if (!stay) return null
-  const [people, staff, payments, events, rooms, charges, closed] = await Promise.all([
+  const [people, staff, payments, events, rooms, charges, closed, plan] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').eq('stay_id', id).order('sort_order'),
     supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role').eq('stay_id', id).maybeSingle(),
     supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
@@ -96,11 +103,14 @@ export async function loadStay(supabase: Db, id: string) {
     supabase.from('booking_items').select('*').eq('category', 'accommodation').order('name'),
     supabase.from('stay_charges').select('*').eq('stay_id', id).order('created_at'),
     closedDays(supabase),
+    (supabase as unknown as SupabaseClient).from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').eq('stay_id', id),
   ])
+  const plans = (plan.data ?? []) as StayRoomRow[]
   const personIds = (people.data ?? []).map(p => p.id)
   const profileIds = (people.data ?? []).map(p => p.profile_id).filter(Boolean) as string[]
   const authorIds = [...new Set((events.data ?? []).map(e => e.by).concat(stay.decided_by).filter(Boolean))] as string[]
-  const placed = !!(stay.item_id && stay.check_in && stay.check_out)
+  // With several rooms the database has booked each one already: the checks below are for a stay with one
+  const placed = !plans.length && !!(stay.item_id && stay.check_in && stay.check_out)
   const none = Promise.resolve({ data: [] as never[] })
   // Everything below depends only on the stay and its people: one round of reads at once, not ten in a row (Approve
   // took 5–20 s on dev, mostly this page read twice, one query after another)
@@ -144,6 +154,8 @@ export async function loadStay(supabase: Db, id: string) {
     /** Nights of theirs that an event closed to other guests: Approve warns, and still works */
     closedOn: closedHit(closed, { checkIn: stay.check_in, checkOut: stay.check_out }),
     stay: stay as StayRow,
+    /** Its rooms in order: one, or more when they move during the stay */
+    legs: legsOf(stay, plans),
     people: (people.data ?? []),
     staff: (staff.data ?? null),
     payments: (payments.data ?? []) as StayPaymentRow[],

@@ -24,7 +24,8 @@ import { MIN_STAY, paymentReady, STAY_SETTINGS, wisePayMe } from '../lib/config'
 import { EVENT_LABEL } from '../lib/event-words'
 import { arrivalToConfirm, BOOKED, EARLY, STAGE_LABEL, STATUS_LABEL, statusOf, type Stage } from '../lib/stages'
 import { campSite } from '../lib/camping-sites'
-import { dates, day, fullName, money, sourceLabel, smsLink, telLink, waHello, whatsappLink, dayAt, when } from '../lib/show'
+import { COMMUNITY_TZ, dates, day, fullName, money, partyName, sourceLabel, smsLink, telLink, todayKey, waHello, whatsappLink, dayAt, when } from '../lib/show'
+import { MoveButton } from './RoomPlan'
 import { showPhone } from '../book/PhoneField'
 import { PAY_METHOD_LABEL, PAY_METHODS, type PayMethod, type StayAccess, type StayChargeRow, type StayEventRow } from '../lib/types'
 import type { StayDetail } from './admin-server'
@@ -279,6 +280,9 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
                 {stay.wish && <small>They&apos;d like: {stay.wish}</small>}
               </span>
             </div>
+            {/* Several rooms, one after the other; moving asks first and can start on any day of the stay */}
+            {d.legs.length > 1 && <ul className="pp-legs">{d.legs.map(l => { const x = d.rooms.find(q => q.id === l.item); return <li key={l.from}>{x ? `${x.code ? `${x.code} · ` : ''}${x.name}` : 'No room'} <span className="sty-quiet">{dates(l.from, l.to)}</span></li> })}</ul>}
+            {access.admin && BOOKED.includes(stay.stage) && <div className="sty-row"><MoveButton who={{ stayId: stay.id, name: partyName(d.people) || stay.ref, stage: stay.stage, legs: d.legs }} today={todayKey(COMMUNITY_TZ)} /></div>}
             {clash.length > 0 && !closed && (
               <p className="sty-clash"><Result tone="attention">{clash.some(c => c.holds) ? 'Already booked' : 'Also wanted'}</Result>{' '}
                 {'on some of these nights by '}
@@ -486,7 +490,8 @@ function RoomEditor({ d, busy, run, open, setOpen }: { d: StayDetail; busy: stri
   const [item, setItem] = useState(s.item_id ?? '')
   const [inD, setIn] = useState(s.check_in ?? '')
   const [outD, setOut] = useState(s.check_out ?? '')
-  if (PAID_ON.includes(s.stage)) return <DatesEditor d={d} busy={busy} run={run} open={open} setOpen={setOpen} />
+  // Approved with dates too: its room is booked, so both move together (the room has its own button)
+  if (PAID_ON.includes(s.stage) || (s.stage === 'confirmed' && s.check_in)) return <DatesEditor d={d} busy={busy} run={run} open={open} setOpen={setOpen} />
   // A lead too: Approve asks for a room and dates first (the review of 9 Dec: the form pointed here and nothing showed)
   if (!['lead', 'new', 'talking', 'call_booked', 'waiting_list', 'confirmed'].includes(s.stage)) return null
   if (!open) return <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>Change room or dates</Button>

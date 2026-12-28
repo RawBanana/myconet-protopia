@@ -9,7 +9,7 @@
 
 export type Where = 'here' | 'coming' | 'asking' | 'left' | 'none'
 
-export interface BoardDuty { day: string; name: string; section: 'meal' | 'crew' | 'role' }
+export interface BoardDuty { day: string; name: string; section: 'meal' | 'crew' | 'role'; dutyId?: string }
 
 export interface BoardPerson {
   /** In the address of their page: the profile's id, or `s-<stay_people.id>` for someone with no profile yet */
