@@ -1,3 +1,4 @@
+import { WholePicture } from '@/core/components/WholePicture'
 import { Button, Card, Icon, IconTile, Tag, type IconName } from '@/core/components/v4'
 import { loadBranding } from '@/core/lib/branding-server'
 import { roleAtLeast } from '@/core/lib/roles'
@@ -104,7 +105,9 @@ function Chapter({ id, eyebrow, title, lead, photo, side, children }: {
         {lead && <Short text={lead} max={300} lead />}
         {photo && (
           <figure className="ab-ch__photo">
-            {photo.href ? <a href={photo.href} style={{ backgroundImage: `url(${photo.url})` }} aria-label={photo.caption} /> : <div style={{ backgroundImage: `url(${photo.url})` }} role="img" aria-label={photo.caption} />}
+            {photo.href
+              ? <a href={photo.href} className="has-cover" aria-label={photo.caption}><WholePicture cover src={photo.url} sizes="(min-width: 960px) 420px, 100vw" loading="lazy" /></a>
+              : <div className="has-cover"><WholePicture cover src={photo.url} alt={photo.caption} sizes="(min-width: 960px) 420px, 100vw" loading="lazy" /></div>}
             <figcaption>{photo.caption}</figcaption>
           </figure>
         )}
@@ -269,7 +272,8 @@ export default async function AboutV4({ supabase, communityName, role, canEdit, 
 
   return (
     <div className="v4-page v4-about">
-      <header id="top" className="ab-hero" style={branding.banner_url ? { backgroundImage: `url(${branding.banner_url})` } : undefined}>
+      <header id="top" className={`ab-hero${branding.banner_url ? ' has-cover has-cover--dark' : ''}`}>
+        {branding.banner_url && <WholePicture cover src={branding.banner_url} sizes="(min-width: 640px) 1100px, 220vw" fetchPriority="high" />}
         <div className="ab-hero-in">
           {where && <span className="ab-place"><Icon name="pin" size={14} />{where}</span>}
           <h1>{name}</h1>

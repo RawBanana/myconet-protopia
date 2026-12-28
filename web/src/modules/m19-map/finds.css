@@ -43,7 +43,7 @@
 .fnd-walk li > div { flex: 1; min-width: 0; }
 .fnd-walk p { margin: 2px 0 0; color: var(--ink-2, #3a3f4a); overflow-wrap: anywhere; }
 .fnd-walk .v4-btn { margin-top: 10px; min-height: 44px; }
-.fnd-walk img { display: block; width: 100%; max-width: 360px; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 10px; }
+.fnd-walk img { display: block; width: 100%; max-width: 360px; aspect-ratio: 18 / 11; object-fit: cover; border-radius: 12px; margin-top: 10px; }
 .fnd-walk .fnd-walk--later { background: none; color: var(--ink-3, #6b7180); padding-block: 6px; align-items: center; }
 .fnd-walk .fnd-walk--later > span { background: var(--ctl, #e3e8f4); color: var(--ink-3, #6b7180); }
 .fnd-foot { margin: 16px 2px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

@@ -1,4 +1,5 @@
 'use client'
+import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -235,7 +236,9 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
         {/* 0 · Welcome: what the community and its portal are, in two lines, and three ways on */}
         {screen === 'welcome' && (
           <>
-            <div className="jn-hero" style={banner ? { backgroundImage: `url(${banner})` } : undefined} aria-hidden="true" />
+            <div className="jn-hero has-cover" aria-hidden="true">
+              {banner && <WholePicture cover src={banner} sizes="(min-width: 640px) 440px, 100vw" fetchPriority="high" />}
+            </div>
             <main className="jn-body jn-body--welcome">
               <span className="jn-brand">{BRAND_MARK ? <img src={BRAND_MARK} alt="" /> : <Icon name="sprout" size={20} />}{PORTAL}</span>
               <h1 className="jn-title jn-title--big">Welcome to {COMMUNITY_NAME}</h1>

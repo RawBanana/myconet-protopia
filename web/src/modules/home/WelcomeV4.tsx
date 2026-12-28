@@ -1,3 +1,4 @@
+import { WholePicture } from '@/core/components/WholePicture'
 import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/server'
 import { loadBranding } from '@/core/lib/branding-server'
@@ -20,7 +21,8 @@ export default async function WelcomeV4() {
 
   return (
     <div className="v4-page wl">
-      <header className="wl-hero" style={branding.banner_url ? { backgroundImage: `url(${branding.banner_url})` } : undefined}>
+      <header className={`wl-hero${branding.banner_url ? ' has-cover has-cover--dark' : ''}`}>
+        {branding.banner_url && <WholePicture cover src={branding.banner_url} sizes="(min-width: 640px) 1100px, 170vw" fetchPriority="high" />}
         <div className="wl-hero-in">
           <span className="wl-eyebrow">Welcome to</span>
           <h1>{name}</h1>

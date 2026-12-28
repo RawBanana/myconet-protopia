@@ -1,5 +1,6 @@
 'use client'
 
+import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -242,7 +243,7 @@ function ItemMedia({ photo, category, badge, busy }: { photo: string | null; cat
   return (
     <span className="v4-item__media">
       {photo
-        ? <img src={photo} alt="" loading="lazy" />
+        ? <WholePicture src={photo} sizes="(min-width: 640px) 360px, 100vw" loading="lazy" />
         : <span className={`v4-item__ph v4-tile--${ci.tone}`}><Icon name={ci.icon} size={34} /></span>}
       {badge && <span className={`v4-item__badge${busy ? ' v4-item__badge--busy' : ''}`}>{badge}</span>}
     </span>
@@ -357,7 +358,7 @@ function Browse({ vm, review = false }: { vm: BookingsV4Model; review?: boolean 
       <Link key={p.slug} href={`/map?place=${encodeURIComponent(p.slug)}`} className="v4-card v4-card--link v4-item">
         <span className="v4-item__media">
           {p.photo_url
-            ? <img src={p.photo_url} alt="" loading="lazy" />
+            ? <WholePicture src={p.photo_url} sizes="(min-width: 640px) 360px, 100vw" loading="lazy" />
             : <span className={`v4-item__ph v4-tile--${meta.tone}`}><Icon name={meta.icon} size={34} /></span>}
         </span>
         <span className="v4-item__body">

@@ -1482,3 +1482,10 @@ img.v4-avatar { object-fit: cover; padding: 0; }
   html[data-review] .v4-main { overflow-x: hidden; overscroll-behavior-x: none; }
   html[data-review] .v4-chiprow, html[data-review] .v4-strip__track { overscroll-behavior-x: contain; }
 }
+
+/* ─── Whole pictures: a photo shows once it is complete (core/lib/whole-picture.ts) ─── */
+html[data-pictures] img[data-whole]:not([data-shown]) { opacity: 0 !important; }
+.whole-cover { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; z-index: -1; }
+/* The box behind it: white text on it stays readable while the photo loads */
+.has-cover { position: relative; isolation: isolate; overflow: hidden; }
+html .has-cover--dark { background-color: #26352b !important; }
