@@ -12,6 +12,7 @@ import { Icon, type IconName } from './index'
  * - A pin opens a card (`renderCard`); the list beside the map lights up its pin, and clicking a name
  *   flies to it.
  * - With `placing`, a click on the picture says where that thing goes.
+ * - `path` draws a line over the picture, `me` a dot where the person stands.
  */
 export type PinTone = 'yellow' | 'blue' | 'violet' | 'green' | 'red' | 'grey'
 
@@ -30,7 +31,7 @@ export interface SitePin {
 const MIN = 1
 const MAX = 5
 
-export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard, placing, onPlace, selectedId, showList = false, wideCard = false, listLabel = 'On the map', initialOpen = null }: {
+export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard, placing, onPlace, selectedId, showList = false, wideCard = false, listLabel = 'On the map', initialOpen = null, path, me }: {
   url: string
   alt?: string
   pins: SitePin[]
@@ -44,6 +45,10 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
   listLabel?: string
   /** A pin whose card is open when the map loads (a link like /map?place=honey-house) */
   initialOpen?: string | null
+  /** A path over the picture, in percent */
+  path?: { x: number; y: number }[]
+  /** Where the person stands, and how sure the phone is (a radius in percent of the width) */
+  me?: { x: number; y: number; r: number } | null
 }) {
   const viewport = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
@@ -186,6 +191,16 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
       >
         <div className="v4-map__stage" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}>
           <img ref={img} src={url} alt={alt} className="v4-map__img" draggable={false} />
+          {path && path.length > 1 && (
+            <svg className="v4-map__path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+              {['under', 'over'].map(k => <polyline key={k} className={k} points={path.map(p => `${p.x},${p.y}`).join(' ')} />)}
+            </svg>
+          )}
+          {me && (
+            <span className="v4-map__me" role="img" aria-label="You are here" style={{ left: `${me.x}%`, top: `${me.y}%`, ['--k' as string]: 1 / view.s }}>
+              <i style={{ width: (me.r / 100) * 2 * box.w }} />
+            </span>
+          )}
           {pins.map(p => (
             <button
               key={p.id} type="button"

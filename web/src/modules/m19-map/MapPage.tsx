@@ -3,14 +3,14 @@ import Link from 'next/link'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { PageHeader } from '@/core/components/v4'
 import MapV4, { type MapBookable } from './MapV4'
-import { FIND_SELECT, TRAIL_SELECT, type Find, type Trail } from './lib/finds'
+import { FIND_SELECT, SETUP_SELECT, TRAIL_SELECT, type Find, type MapSetup, type Trail } from './lib/finds'
 import { canEditPlace, isKind, PLACE_SELECT, type Place } from './lib/places'
 
 /**
  * M19 Map (v4.70.0): the picture of the land with every place on it. Signed-in people only (the
  * `places` table is readable by authenticated users). Reads places, the bookable things that have a pin
  * (booking_items.map_x/map_y, the Amenities map) and the picture (community_settings.site_map_url), plus the
- * community's finds and trails: empty for someone who isn't accepted yet, or before their migration.
+ * community's finds and trails, the pictures from the air and how they line up with GPS (map_setup): empty for someone who isn't accepted yet, or before their migration.
  */
 export default async function MapPage({ searchParams }: { searchParams: Promise<{ place?: string; kind?: string }> }) {
   const sp = await searchParams
@@ -26,7 +26,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
     )
   }
 
-  const [profileRes, placesRes, itemsRes, mapRes, morePhotosRes, findsRes, trailsRes, mayAddRes, websiteRes] = await Promise.all([
+  const [profileRes, placesRes, itemsRes, mapRes, morePhotosRes, findsRes, trailsRes, mayAddRes, websiteRes, setupRes] = await Promise.all([
     supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle(),
     supabase.from('places').select(PLACE_SELECT).order('sort_order').order('name'),
     supabase.from('booking_items').select('id, name, category, map_x, map_y').eq('is_active', true).not('map_x', 'is', null),
@@ -36,6 +36,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
     supabase.from('trails').select(TRAIL_SELECT).order('name').order('position', { referencedTable: 'trail_stops' }),
     supabase.rpc('can_add_finds'),
     supabase.from('places').select('id').eq('on_website', true),
+    supabase.from('map_setup').select(SETUP_SELECT).maybeSingle(),
   ])
   const role = (profileRes.data?.role) ?? 'explorer'
   const leadCircles = (profileRes.data?.lead_circles as string[] | null) ?? []
@@ -71,7 +72,8 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
       placesReady={!placesRes.error}
       userId={user.id}
       initialFinds={(findsRes.data ?? []) as Find[]}
-      initialTrails={(trailsRes.data ?? []) as Trail[]}
+      initialTrails={(trailsRes.data ?? []) as unknown as Trail[]}
+      initialSetup={(setupRes.data ?? null) as unknown as MapSetup | null}
       canAddFinds={mayAddRes.data === true}
       placesOnWebsite={(websiteRes.data ?? []).map(p => p.id)}
     />

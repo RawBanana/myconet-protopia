@@ -24,6 +24,9 @@
 /* Above the map: what's being placed, or the trail being walked */
 .fnd-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 0 0 12px; padding: 12px 16px; border-radius: 16px; background: var(--surface, #fff); font-size: 15px; line-height: 1.4; }
 .fnd-bar b { display: block; font-weight: 600; }
+.fnd-bar { flex-wrap: wrap; }
+.fnd-bar > span { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 640px) { .fnd-bar:has(.v4-btn + .v4-btn) { justify-content: flex-start; } .fnd-bar:has(.v4-btn + .v4-btn) > span { flex-basis: 100%; } }
 .fnd-bar .v4-btn { flex: none; min-height: 44px; }
 
 /* The bar says it, so the map doesn't repeat it over the picture; a pin under the finger doesn't swallow the tap */
@@ -32,7 +35,7 @@
 
 .fnd-trails { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .fnd-trails > b { font-size: 13px; font-weight: 600; margin-right: 4px; }
-.fnd-trails .v4-chip { min-height: 44px; }
+.fnd-trails .v4-chip, .fnd-trails .v4-btn { min-height: 44px; }
 
 .fnd-walk { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .fnd-walk li { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface, #fff); font-size: 15px; line-height: 1.45; }
@@ -44,3 +47,6 @@
 .fnd-walk .fnd-walk--later { background: none; color: var(--ink-3, #6b7180); padding-block: 6px; align-items: center; }
 .fnd-walk .fnd-walk--later > span { background: var(--ctl, #e3e8f4); color: var(--ink-3, #6b7180); }
 .fnd-foot { margin: 16px 2px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fnd-foot .v4-btn { min-height: 44px; }
+.fnd-filebtn { position: relative; cursor: pointer; }
+.fnd-filebtn:focus-within { outline: 2px solid var(--ink, #111317); outline-offset: 2px; }

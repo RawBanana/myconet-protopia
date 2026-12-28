@@ -1732,6 +1732,8 @@ export type Database = {
           hidden: boolean
           id: string
           kind: string
+          lat: number | null
+          lng: number | null
           map_x: number | null
           map_y: number | null
           name: string
@@ -1747,6 +1749,8 @@ export type Database = {
           hidden?: boolean
           id?: string
           kind?: string
+          lat?: number | null
+          lng?: number | null
           map_x?: number | null
           map_y?: number | null
           name: string
@@ -1761,6 +1765,8 @@ export type Database = {
           hidden?: boolean
           id?: string
           kind?: string
+          lat?: number | null
+          lng?: number | null
           map_x?: number | null
           map_y?: number | null
           name?: string
@@ -1778,6 +1784,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      map_setup: {
+        Row: {
+          aerial_url: string | null
+          fit: Json | null
+          id: boolean
+          marks: Json
+          updated_at: string
+          website_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aerial_url?: string | null
+          fit?: Json | null
+          id?: boolean
+          marks?: Json
+          updated_at?: string
+          website_url?: string | null
+        }
+        Update: {
+          aerial_url?: string | null
+          fit?: Json | null
+          id?: boolean
+          marks?: Json
+          updated_at?: string
+          website_url?: string | null
+        }
+        Relationships: []
       }
       trail_stops: {
         Row: {
@@ -1833,30 +1867,36 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          drawn: Json | null
           id: string
           name: string
           note: string | null
           on_website: boolean
           updated_at: string
+          walked: Json | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
+          drawn?: Json | null
           id?: string
           name: string
           note?: string | null
           on_website?: boolean
           updated_at?: string
+          walked?: Json | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          drawn?: Json | null
           id?: string
           name?: string
           note?: string | null
           on_website?: boolean
           updated_at?: string
+          walked?: Json | null
         }
         Relationships: [
           {

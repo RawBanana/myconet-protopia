@@ -1,5 +1,6 @@
 import type { IconName } from '@/core/components/v4'
 import type { PinTone } from '@/core/components/v4/SiteMap'
+import type { Fit, Mark, Pair } from './geo'
 
 /**
  * Finds and trails on the Map page (tables `finds`, `trails`, `trail_stops`; instance migration
@@ -16,6 +17,9 @@ export interface Find {
   photo_path: string | null
   map_x: number | null
   map_y: number | null
+  /** From the phone of whoever stood there; empty when the spot was tapped on the picture */
+  lat: number | null
+  lng: number | null
   hidden: boolean
   on_website: boolean
   created_by: string | null
@@ -24,10 +28,14 @@ export interface Find {
 
 /** One stop: a find or a place, and what people read before it's shown */
 export interface TrailStop { find_id: string | null; place_id: string | null; clue: string | null }
-export interface Trail { id: string; name: string; note: string | null; on_website: boolean; stops: TrailStop[] }
+export interface Trail { id: string; name: string; note: string | null; on_website: boolean; stops: TrailStop[]; walked: Pair[] | null; drawn: Pair[] | null }
 
-export const FIND_SELECT = 'id, name, kind, note, photo_path, map_x, map_y, hidden, on_website, created_by, by:user_profiles(first_name, last_name, username)'
-export const TRAIL_SELECT = 'id, name, note, on_website, stops:trail_stops(find_id, place_id, clue, position)'
+/** The pictures from the air, and how they line up with GPS (table `map_setup`, one row) */
+export interface MapSetup { aerial_url: string | null; website_url: string | null; marks: Mark[]; fit: Fit | null }
+export const SETUP_SELECT = 'aerial_url, website_url, marks, fit'
+
+export const FIND_SELECT = 'id, name, kind, note, photo_path, map_x, map_y, lat, lng, hidden, on_website, created_by, by:user_profiles(first_name, last_name, username)'
+export const TRAIL_SELECT = 'id, name, note, on_website, walked, drawn, stops:trail_stops(find_id, place_id, clue, position)'
 
 export const FIND_META: Record<FindKind, { label: string; plural: string; icon: IconName; tone: PinTone }> = {
   find: { label: 'Find', plural: 'Finds', icon: 'spark', tone: 'yellow' },
