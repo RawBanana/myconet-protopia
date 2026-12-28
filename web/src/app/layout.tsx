@@ -13,6 +13,7 @@ import { CirclesProvider } from '@/core/components/CirclesProvider'
 import { loadBranding, loadBrandingForHead } from '@/core/lib/branding-server'
 import { BrandingProvider } from '@/core/components/BrandingProvider'
 import { COMMUNITY_NAME, JOIN_AT_ONCE } from '@/core/lib/instance'
+import { WHOLE_PICTURE_SCRIPT } from '@/core/lib/whole-picture'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { loadMyStay, stayCta } from '@/modules/m20-stays/lib/my-stay'
@@ -103,6 +104,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             it: the person arrived signed out (Roux, 21 Dec: a magic link sent to Alban). Before anything else runs,
             take it to the page that finishes it: a reset or invite to choosing a password, anything else to sign in */}
         <script dangerouslySetInnerHTML={{ __html: AUTH_HASH_LANDING }} />
+        {/* Photos appear once they are complete, never filling in (Roux, 28 Dec 2026) */}
+        <script dangerouslySetInnerHTML={{ __html: WHOLE_PICTURE_SCRIPT }} />
       </head>
       <body>
         <BrandingProvider branding={branding}>

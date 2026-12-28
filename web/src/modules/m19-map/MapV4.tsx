@@ -1,5 +1,6 @@
 'use client'
 
+import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -619,7 +620,7 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
                       <Button size="sm" onClick={() => show(i + 1)}>Show me where it is</Button></div></li>
                   )
                   return (
-                    <li key={stopPin(s)}><span>{i + 1}</span><div><b>{at.name}</b>{at.text && <p>{at.text}</p>}{at.photo && <img src={at.photo} alt="" loading="lazy" />}</div></li>
+                    <li key={stopPin(s)}><span>{i + 1}</span><div><b>{at.name}</b>{at.text && <p>{at.text}</p>}{at.photo && <WholePicture src={at.photo} sizes="360px" loading="lazy" />}</div></li>
                   )
                 })}
               </ol>
