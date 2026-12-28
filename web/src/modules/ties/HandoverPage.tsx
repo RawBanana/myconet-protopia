@@ -17,7 +17,8 @@ export default function HandoverPage({ board, people, team }: { board: Handover[
   return (
     <div className="v4-page">
       <PageHeader back={{ href: '/dashboard', label: 'Today' }} title="Hand over"
-        subtitle={team ? 'What’s still in the name of people who left or leave soon. Pass it on, so nothing stops when someone goes.' : 'What’s still in your name. Pass it on before you go, or keep it and help from afar.'} />
+        subtitle={team ? 'What’s still in the name of people who left or leave soon. Pass it on, so nothing stops when someone goes.' : 'What’s still in your name. Pass it on before you go, or keep it and help from afar.'}
+        actions={team ? <Button size="sm" variant="secondary" icon="key" href="/admin/accounts">Accounts and logins</Button> : undefined} />
       {!board.length && <EmptyState icon="handshake" title="Nothing to hand over" text="When someone leaves with tasks, projects or roles in their name, they show here ten days before." />}
       <div className="tie-cards">
         {board.map(b => <PersonCard key={b.id} person={b} people={people.filter(p => p.id !== b.id && !gone.has(p.id))} />)}

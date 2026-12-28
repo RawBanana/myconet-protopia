@@ -6,7 +6,9 @@ import GuideText from '@/modules/m17-org/GuideText'
 import { audienceOf, grouped, type PlaybookPage } from '@/modules/playbook/lib'
 import { listPages, playbookViewer } from '@/modules/playbook/store'
 import '@/modules/m17-org/circles-v4.css'
+import { cardIcon, cardNote, cardPdf, isCard } from '@/modules/info/lib'
 import '@/modules/playbook/playbook.css'
+import '@/modules/info/info.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,11 +28,13 @@ export default async function PlaybookPageView({ params }: { params: Promise<{ s
   const layers = grouped(pages)
   const order = layers.flatMap(l => l.sections.flatMap(s => s.pages))
   const next = order[order.findIndex(p => p.id === page.id) + 1]
+  // A role card (/info) leads back to the cards, has its page to print, and for people living here the notes the public card leaves out
+  const card = isCard(page), pdf = card ? cardPdf(page.slug) : null, note = card ? cardNote(page.title, pages) : null
   const known = new Set(pages.map(p => p.slug))
 
   return (
     <div className="v4-page">
-      <PageHeader back={{ href: '/playbook', label: 'Playbook' }} title={page.title} subtitle={page.summary || undefined}
+      <PageHeader back={card ? { href: '/info#role-cards', label: 'Info' } : { href: '/playbook', label: 'Playbook' }} title={page.title} subtitle={page.summary || undefined}
         actions={who.admin ? <Button icon="pencil" variant="secondary" href={`/playbook/edit?page=${encodeURIComponent(page.slug)}`}>Edit</Button> : undefined} />
       <div className="pb-read">
         <nav className="pb-nav" aria-label="Playbook pages">
@@ -44,13 +48,15 @@ export default async function PlaybookPageView({ params }: { params: Promise<{ s
           ))}
         </nav>
         <div>
-          <article className="v4-card cv4-guide">
+          <article className={`v4-card cv4-guide${card ? ' inf-sheet' : ''}`}>
+            {card && <span className="inf-sheet__ic"><Icon name={cardIcon(page.slug)} size={24} /></span>}
             {/* [[beds]] links another page of the Playbook; one this person can't read stays plain text */}
-            <GuideText text={page.body} linkTo={t => (known.has(t) ? `/playbook/${t}` : null)} />
+            <GuideText text={note ? `${note}\n\n${page.body}` : page.body} linkTo={t => (known.has(t) ? `/playbook/${t}` : null)} />
           </article>
           <p className="v4-hint pb-foot">
             {page.audience !== 'everyone' && <Icon name="lock" size={12} />}{audienceOf(page.audience).help} · Updated {fmtDate(page.updated_at)}
           </p>
+          {pdf && <p className="inf-pdf"><Button icon="file" variant="secondary" href={pdf}>Print this card (PDF)</Button></p>}
           {next && <Link href={`/playbook/${next.slug}`} className="pb-next"><span>Next</span><b>{next.title}</b><Icon name="right" size={16} /></Link>}
         </div>
       </div>

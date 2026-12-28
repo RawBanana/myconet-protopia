@@ -32,6 +32,7 @@ import type { StayDetail } from './admin-server'
 import { askedOf } from '../lib/asked-dates'
 import { datesOver } from './next-action'
 import { askBeforeMove, stageChoices } from './stage-moves'
+import GuestChecklist from '@/modules/guest-steps/GuestChecklist'
 import { AboutEditor, Oops, PeopleEditor, WorkTradeEditor, type ActionError, type Run } from './StayEditors'
 import { GUEST_TYPE_LABEL, type GuestType } from '../lib/guest-type'
 
@@ -371,6 +372,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             {!stay.booked_before && <Charges d={d} admin={access.admin && !closed} busy={busy} run={run} error={error} />}
           </section>
           <div id="sty-pay"><Payments d={d} access={access} busy={busy} run={run} error={error} /></div>
+          {[...BOOKED, 'left'].includes(stay.stage) ? <Section icon="tasks" title="Checklist"><GuestChecklist stayId={stay.id} today={todayKey(COMMUNITY_TZ)} fresh={d} /></Section> : null}
           <div id="sty-next"><NextStep d={d} busy={busy} run={run} error={error} /></div>
           <Log d={d} busy={busy} run={run} error={error} />
         </aside>

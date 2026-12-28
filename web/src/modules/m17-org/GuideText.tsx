@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
  * A role's, responsibility's or guide's text: the markdown people write in the second brain, as React elements
  * only (never HTML, so nothing in a note can run on the page). Headings, paragraphs, bullet and numbered lists,
  * checklists (- [ ] / - [x]), quotes, simple tables, **bold**, _italic_, `code`, and links: web links open in a
- * new tab, and links to other notes ([text](sops/x.md), [[x]] or [[x|text]]) open that note in the portal.
+ * new tab, phone numbers (+506 0000 0000) call, and links to other notes ([text](sops/x.md), [[x]] or [[x|text]]) open that note in the portal.
  */
 export default function GuideText({ text, linkTo }: { text: string; linkTo?: (target: string) => string | null }) {
   const blocks: ReactNode[] = []
@@ -85,7 +85,7 @@ export default function GuideText({ text, linkTo }: { text: string; linkTo?: (ta
 
 function inline(text: string, linkTo?: (target: string) => string | null): ReactNode[] {
   const out: ReactNode[] = []
-  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\[([^\]]+)\]\((<[^>]+>|[^)\s]+)\)|\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])[_*]([^_*]+)[_*](?![\w*])/g
+  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\[([^\]]+)\]\((<[^>]+>|[^)\s]+)\)|\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])[_*]([^_*]+)[_*](?![\w*])|(?<![\w/])\+\d[\d ]{7,16}\d(?!\d)/g
   let last = 0, k = 0
   for (const m of text.matchAll(re)) {
     if (m.index! > last) out.push(text.slice(last, m.index))
@@ -100,9 +100,10 @@ function inline(text: string, linkTo?: (target: string) => string | null): React
       const web = /^https?:\/\//i.test(raw) ? raw : null
       const href = web ?? (raw.startsWith('/') && !raw.startsWith('//') ? raw : linkTo?.(decodeURI(raw)) ?? null)
       out.push(href ? <a key={k++} href={href} className="gt-a" {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}>{m[3]}</a> : m[3])
-    } else if (m[5] !== undefined) out.push(<strong key={k++}>{m[5]}</strong>)
+    } else if (m[5] !== undefined) out.push(<strong key={k++}>{/^\+\d[\d ]{7,16}\d$/.test(m[5]) ? inline(m[5]) : m[5]}</strong>)
     else if (m[6] !== undefined) out.push(<code key={k++} className="gt-code">{m[6]}</code>)
-    else out.push(<em key={k++}>{m[7]}</em>)
+    else if (m[7] !== undefined) out.push(<em key={k++}>{m[7]}</em>)
+    else out.push(<a key={k++} href={`tel:${m[0].replace(/ /g, '')}`} className="gt-a">{m[0]}</a>)
     last = m.index! + m[0].length
   }
   if (last < text.length) out.push(text.slice(last))

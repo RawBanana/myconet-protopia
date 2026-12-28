@@ -26,14 +26,14 @@ export function stillComingLine(c: StillComing, today: string): string {
   return [`Arrives ${when}`, c.place, c.ref].filter(Boolean).join(' · ')
 }
 
-export type HoldKind = 'project' | 'step' | 'date' | 'big_task' | 'task' | 'role' | 'circle'
-/** `act`: can be passed on from the hand-over page. Roles and circles are changed on their own pages */
+export type HoldKind = 'project' | 'step' | 'date' | 'big_task' | 'task' | 'role' | 'circle' | 'account'
+/** `act`: can be passed on from the hand-over page. Roles, circles and accounts are changed on their own pages */
 export interface Held { kind: HoldKind; id: string | null; title: string; href: string; act: boolean; due: string | null }
 export interface Moved { log: string; kind: HoldKind; title: string; to: string | null }
 export interface Handover { id: string; name: string; me: boolean; leaves_on: string; gone: boolean; items: Held[]; moved: Moved[] }
 
 export const HOLD_LABEL: Record<HoldKind, string> = {
-  project: 'Project', step: 'Step in the order of events', date: 'Date in the year', big_task: 'Bigger task', task: 'Task', role: 'Core role', circle: 'Circle lead',
+  project: 'Project', step: 'Step in the order of events', date: 'Date in the year', big_task: 'Bigger task', task: 'Task', role: 'Core role', circle: 'Circle lead', account: 'Account',
 }
 
 export const NO_TIES: Ties = { comings: [], leaving: [], asks: 0, broken: [] }

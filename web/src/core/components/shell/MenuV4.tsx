@@ -5,11 +5,12 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { isAdmin, isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
-import { isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
+import { dailyKeys, isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
 import { COMMUNITY_NAME, JOIN_AT_ONCE, NEXT_STEP_MINE } from '@/core/lib/instance'
 import { VERSION } from '@/core/lib/version'
 import type { MenuState } from '@/core/lib/menu-server'
 import { Icon } from '@/core/components/v4'
+import TopBarSearch from '@/core/components/shell/TopBarSearch'
 import { useChatUnread } from '@/modules/chat/live'
 import { colorForId, initialForName } from '@/core/lib/format'
 // Design review: the join path's marks and the locked items' note (rules under html[data-review])
@@ -18,7 +19,9 @@ import './menu-review.css'
 /**
  * The v4 menu (Sonia, 19–20 Nov; design/redesign-prototype/app.js › navHTML), used when the community
  * sets "design": "v4". Full height, like the prototype: the community's letter mark and name on top, the
- * next step, You / Community / Working together / Admin, and you at the foot. Collapsed, it becomes a
+ * next step, the pages you open every day, then the four parts (core/lib/nav.ts), each folding, and you at the foot. A part
+ * with the page you're on is always open; the ones you opened stay open in this browser. On a phone, in the slim menu and
+ * for newcomers every part is open. Collapsed, it becomes a
  * slim rail of icons (names on hover) instead of disappearing.
  *
  * Arrows mean "go somewhere" only on the next-step card. The open/slim switch is a sidebar icon (top right
@@ -151,6 +154,12 @@ function Item({ item, active, locked, count, onClose, collapsed, signedIn = true
   )
 }
 
+/** Pages where a number means a person is waiting: a folded part shows a dot for them */
+const WAITING = ['people', 'bookings', 'applications']
+
+/** Where this browser keeps the menu's open parts */
+const OPENED = 'menu-open'
+
 /** With Stays on, Applications shows in the Admin menu only while one is pending (Sonia, 28 Nov) */
 const STAYS_MENU = !!process.env.NEXT_PUBLIC_STAY_REQUESTS
 
@@ -185,6 +194,20 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   }
   // Pages that are tabs in the phone tab bar (TabBarV4)
   const tabs = new Set(tabKeys(role, isLoggedIn))
+  const daily = dailyKeys(role, isLoggedIn)
+
+  // The parts someone opened, remembered by this browser. Read after the first paint, so the server and the browser agree
+  const [opened, setOpened] = useState<string[]>([])
+  // The part of the page you're on, folded by hand; it opens again on the next page
+  const [folded, setFolded] = useState<string | null>(null)
+  useEffect(() => { try { setOpened(JSON.parse(localStorage.getItem(OPENED) ?? '[]')) } catch {} }, [])
+  useEffect(() => { setFolded(null) }, [pathname])
+  const fold = (label: string, isOpen: boolean, here: boolean) => {
+    const next = isOpen ? opened.filter(x => x !== label) : [...opened.filter(x => x !== label), label]
+    setOpened(next)
+    setFolded(isOpen && here ? label : null)
+    try { localStorage.setItem(OPENED, JSON.stringify(next)) } catch {}
+  }
   const showTip = (e: React.SyntheticEvent) => {
     if (!rail) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')
@@ -213,6 +236,25 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
     return undefined
   }
 
+  // Stay with us as a line in The place, instead of the button
+  const stayInList = state.cta?.who === 'member' && !state.cta.stay
+  // What this person can open. A visitor's home is About, so Today (which would send them there) isn't listed
+  const sees = (i: MenuItem) => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
+    // The Inbox lets in admins only
+    && !(i.key === 'inbox' && !isAdmin(role))
+    && !(i.key === 'stay' && !stayInList)
+    // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
+    && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
+    // With Stays, Bookings opens for admins and the hospitality lead only: no item that locks
+    && !(STAYS_MENU && (i.key === 'bookings' || i.key === 'gaps') && !isAdmin(role) && !state.counts.staysTeam)
+  const all = menuGroups(COMMUNITY_NAME).map(g => ({ ...g, items: g.items.filter(sees) }))
+  const shown = all.flatMap(g => g.items)
+  const groups = all.map(g => ({ ...g, items: g.items.filter(i => !daily.includes(i.key)) }))
+  const row = (i: MenuItem) => (
+    <Item key={i.key} item={i} active={isMenuActive(i.href, pathname)} locked={!!i.joiningUp && !joined} signedIn={isLoggedIn}
+      count={countFor(i.key)} onClose={onClose} collapsed={rail} inTabs={tabs.has(i.key)} />
+  )
+
   return (
     <nav ref={navRef} id="app-menu" aria-label="Menu" tabIndex={-1} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`app-shell-sidenav menu-v4${mobileOpen ? ' mobile-open' : ''}${rail ? ' mv4--rail' : ''}`}
       onMouseOver={showTip} onMouseMove={e => { if (rail && !tip) showTip(e) }} onFocus={showTip} onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)} onScroll={() => setTip(null)}>
@@ -231,29 +273,37 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
       {/* Today shows its own next step (TodayV4), so the menu doesn't repeat it there (O3) */}
       {pathname !== '/dashboard' && <NextStepCard state={state} onClose={onClose} collapsed={rail} />}
-      {/* Join the portal / Stay with us / Your stay, as buttons (Sonia, 28 Nov); the Dashboard has its own */}
-      {state.cta && pathname !== '/dashboard' && (rail
+      {/* Join the portal / Stay with us / Your stay, as buttons (Sonia, 28 Nov); the Dashboard has its own. Someone who has
+          joined and has no stay finds Stay with us under The place (Roux, 28 Dec 2026): most of them live here */}
+      {state.cta && !stayInList && pathname !== '/dashboard' && (rail
         ? <Link href={state.cta.stay ? '/stay/me' : '/book'} prefetch={state.cta.stay ? false : undefined} onClick={onClose} className="mv4-next mv4-next--rail" data-tip={state.cta.stay ? `Your stay: ${state.cta.stay.action ?? state.cta.stay.status}` : 'Stay with us'} aria-label={state.cta.stay ? `Your stay: ${state.cta.stay.action ?? state.cta.stay.status}` : 'Stay with us'}><Icon name="bed" size={17} /></Link>
         // The next step above already says what the stay needs: the button stays light (one green thing, #154)
         : <StayButtons cta={state.cta} size="sm" className="mv4-stay" quiet={!!state.next?.stay} />)}
 
+      {/* A phone's top bar has no room for the search, so it stands here, where your thumb is */}
+      {mobileOpen && <TopBarSearch role={role} inMenu onGo={onClose} />}
+
       <div className="mv4-groups">
-        {menuGroups(COMMUNITY_NAME).map(g => {
-          // Design review: a visitor's home is About, so My dashboard (which would send them there) isn't listed
-          const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
-            // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
-            && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
-            // With Stays, Bookings opens for admins and the hospitality lead only: no item that locks
-            && !(STAYS_MENU && (i.key === 'bookings' || i.key === 'gaps') && !isAdmin(role) && !state.counts.staysTeam))
-          if (!items.length) return null
+        <div role="group" aria-label="Every day" className="mv4-group mv4-group--daily">
+          {daily.map(k => shown.find(i => i.key === k)).filter(i => !!i).map(row)}
+        </div>
+        {groups.map(g => {
+          if (!g.items.length) return null
+          const here = g.items.some(i => isMenuActive(i.href, pathname))
+          const flat = rail || !!mobileOpen || newcomer
+          const open = flat || (here ? folded !== g.label : opened.includes(g.label))
+          const waits = !open && g.items.some(i => WAITING.includes(i.key) && countFor(i.key))
           return (
-            <div key={g.label} role="group" aria-label={g.label} className="mv4-group">
-              <div className="mv4-label">{g.label}</div>
+            <div key={g.label} role="group" aria-label={g.label} className={`mv4-group${flat ? '' : ' mv4-group--folds'}`}>
+              {flat ? <div className="mv4-label">{g.label}</div> : (
+                <button type="button" className="mv4-part" aria-expanded={open} onClick={() => fold(g.label, open, here)}>
+                  <span>{g.label}</span>
+                  {waits && <i className="mv4-part__dot" title="Someone is waiting for an answer" />}
+                  <Icon name="down" size={15} />
+                </button>
+              )}
               {newcomer && g.line && !rail && <div className="mv4-line">{g.line}</div>}
-              {items.map(i => (
-                <Item key={i.key} item={i} active={isMenuActive(i.href, pathname)} locked={!!i.joiningUp && !joined} signedIn={isLoggedIn}
-                  count={countFor(i.key)} onClose={onClose} collapsed={rail} inTabs={tabs.has(i.key)} />
-              ))}
+              {open && g.items.map(row)}
             </div>
           )
         })}

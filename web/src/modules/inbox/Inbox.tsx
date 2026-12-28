@@ -535,8 +535,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
           <span role="group" aria-label="Show" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5 }}>
             <button onClick={() => setFilter('all')} aria-pressed={filter === 'all'} style={chip(filter === 'all')}>All</button>
             {sources.map(src => (
-              <button key={src} onClick={() => setFilter(f => (f === src ? 'all' : src))} aria-pressed={filter === src} style={chip(filter === src, SOURCE_COLOR[src])}>
-                <SourceIcon source={src} size={16} tip={false} />{SOURCE_SHORT[src]} <span style={{ fontWeight: 500 }}>{counts[src]}</span>
+              <button key={src} onClick={() => setFilter(f => (f === src ? 'all' : src))} aria-pressed={filter === src} title={counts[src] > 0 ? undefined : `${SOURCE_SHORT[src]}: nothing yet`} aria-label={counts[src] > 0 ? undefined : `${SOURCE_SHORT[src]}: nothing yet`} style={chip(filter === src, SOURCE_COLOR[src])}>
+                {/* A channel with nothing in it is its icon only, so the row stays one row */}
+                <SourceIcon source={src} size={16} tip={false} />{counts[src] > 0 || filter === src ? <>{SOURCE_SHORT[src]} <span style={{ fontWeight: 500 }}>{counts[src]}</span></> : null}
               </button>
             ))}
           </span>
@@ -552,14 +553,14 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
           </select>
         )}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}><b style={{ color: 'var(--ink)' }}>{today}</b> today</span>
+          {/* One link: the questions are on the assistant's page */}
           {whatsapp && aiOpen > 0 && <a href="/admin/whatsapp/ai" style={{ ...chip(true, '#b45309'), textDecoration: 'none' }}>{aiOpen} AI {aiOpen === 1 ? 'question' : 'questions'} to answer</a>}
-          {whatsapp && <a href="/admin/whatsapp/ai" style={{ ...chip(false), textDecoration: 'none' }}>AI assistant</a>}
+          {whatsapp && aiOpen === 0 && <a href="/admin/whatsapp/ai" style={{ ...chip(false), textDecoration: 'none' }}>AI assistant</a>}
           {whatsapp && <a href="/admin/whatsapp/team" style={{ ...chip(false), textDecoration: 'none' }}>Team check-ins</a>}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}
-            title={checked ? `Last checked ${fmtDate(checked, 'time')}` : undefined}>
-            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
-            {live ? 'Live' : 'Paused'}
+            title={`${today} today · ${live ? 'live' : 'paused'}${checked ? ` · last checked ${fmtDate(checked, 'time')}` : ''}`}>
+            <span role="img" aria-label={live && !error ? 'Live' : 'Not live'} style={{ width: 8, height: 8, borderRadius: 999, background: live && !error ? '#16a34a' : 'var(--ink-4)' }} />
+            {live && !error ? null : 'Paused'}
           </span>
         </span>
         </div>

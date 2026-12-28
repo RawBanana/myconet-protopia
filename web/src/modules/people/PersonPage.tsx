@@ -8,6 +8,7 @@ import { amount, hasAllergy, laundryOpen, WHERE_LABEL } from './lenses'
 import { ContactEdit, DutyList, FoodEdit, StayList, TaskList } from './PersonCards'
 import type { PersonRecord } from './person-server'
 import { agoWords, dietWords, offWords, whenWords } from './words'
+import GuestChecklist from '@/modules/guest-steps/GuestChecklist'
 import './people.css'
 
 /**
@@ -53,6 +54,10 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
           <StayList who={who} stays={r.stays} today={today} admin={r.admin} here={p.where === 'here'} />
           {r.with.length > 0 && <p>With {r.with.map((w, i) => <span key={i}>{i > 0 && ', '}{w.href ? <Link href={w.href}>{w.name}</Link> : w.name}{w.child ? ' (child)' : ''}</span>)}</p>}
         </Card>
+
+        {p.stayId && <Card icon="tasks" title="Checklist" link={{ href: `/admin/stays/${p.stayId}`, label: 'Stay' }}>
+          <GuestChecklist stayId={p.stayId} today={today} fresh={r} />
+        </Card>}
 
         {p.duties && <Card icon="calendar" title="This week" link={{ href: '/schedule', label: 'Schedule' }}>
           <DutyList who={who} duties={p.duties} today={today} rotaOff={p.rota?.on === false} />

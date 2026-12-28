@@ -105,7 +105,7 @@ function Row({ s, draft, type, suggest, board, act, busy }: { s: Staple; draft: 
     <div className="shop-row bulk-row">
       <span>
         <b>{s.name}</b>
-        <small>{[last && `${amount(last.left, s.unit)} left on ${fmtDate(last.on, 'day')}`, month !== null && `about ${amount(month, s.unit)} used a month`, s.also && `also on the food run: ${s.also}`].filter(Boolean).join(' · ') || 'Not counted yet'}</small>
+        <small>{[last && `${amount(last.left, s.unit)} left on ${fmtDate(last.on, 'day')}`, month !== null && `about ${amount(month, s.unit)} used a month`, s.also && `also on the food run: ${s.also}`].filter(Boolean).join(' · ') || (s.counts.length ? 'Counted today' : 'Not counted yet')}</small>
         {suggest.problem && <small className="shop-bad">{suggest.problem.kind === 'more' ? 'More is left than there was, so something bought wasn’t written down.' : `Bought “${suggest.problem.qty ?? 'no amount'}” since then, so the use isn’t known. Amounts like “10 kg” add up.`}</small>}
       </span>
       <div className="bulk-fields">

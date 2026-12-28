@@ -104,7 +104,7 @@ function ListView({ board, staples, act, busy }: { board: Board; staples: Staple
           <header>
             <div>
               <h2>{title}</h2>
-              <small>{trip ? <>{tripWhen(trip, board.today)}{trip.buyer && <> · {trip.buyer}</>}{new Date(trip.closes_at) > new Date() ? <> · list closes {fmtDate(trip.closes_at, 'weekdayTime', { timeZone: 'America/Costa_Rica' })}</> : ' · list closed, only urgent things are added'}</> : title === 'No date yet' ? 'No delivery or shopping run brings these.' : 'The trip has no date yet.'}</small>
+              <small>{trip ? <>{tripWhen(trip, board.today)}{trip.buyer && <> · {trip.buyer}</>}{new Date(trip.closes_at) > new Date() ? <> · list closes {fmtDate(trip.closes_at, 'weekdayTime', { timeZone: 'America/Costa_Rica' })}</> : ' · list closed, only urgent things are added'}</> : title === 'No date yet' ? 'These wait for a delivery or trip that brings them.' : 'The trip has no date yet.'}</small>
             </div>
             {team && <Button size="sm" variant="quiet" onClick={() => setPicked(p => (items.every(i => p.includes(i.id)) ? p.filter(x => !items.some(i => i.id === x)) : [...new Set([...p, ...items.map(i => i.id)])]))}>{items.every(i => picked.includes(i.id)) ? 'Choose none' : 'Choose all'}</Button>}
           </header>

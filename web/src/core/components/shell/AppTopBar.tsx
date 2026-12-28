@@ -309,7 +309,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       </div>
 
       {/* Search: pages, people, projects, events… or ask the assistant */}
-      <TopBarSearch />
+      <TopBarSearch role={role} />
 
       {/* Right */}
       <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto', flexShrink: 0 }}>

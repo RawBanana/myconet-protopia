@@ -12,6 +12,9 @@
 .sched-grid .sched-duty { width: 16%; min-width: 150px; position: sticky; left: 0; background: var(--rv-bg, #fff); z-index: 1; }
 .sched-duty b { display: block; }
 .sched-duty span { display: block; font-size: 12px; font-weight: 400; color: var(--rv-muted, #6b7280); }
+.sched-card { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; }
+.sched-card:hover { text-decoration: underline; }
+.sched-card .v4-icon { flex: none; color: var(--ink-3, #6b7180); }
 .sched-section th { background: var(--rv-soft, #f6f6f4); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--rv-muted, #6b7280); }
 .sched-grid .is-today { background: rgba(250, 204, 21, .12); }
 .sched-grid td.is-off { background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, .03) 6px 12px); }
@@ -160,3 +163,7 @@
 .sched .sched-voice-row { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .sched .sched-voice-row textarea { flex: 1 1 16rem; min-width: 0; font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--rv-line, #d4d4d8); border-radius: 8px; resize: vertical; }
 .sched .sched-voice-result ul { list-style: none; padding: 0; margin: 0.25rem 0 0.5rem; display: grid; gap: 0.25rem; }
+
+.sched-parts { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 12px; }
+.sched-parts button { white-space: nowrap; }
+@media (max-width: 768px) { .sched-parts button { min-height: 40px; } }

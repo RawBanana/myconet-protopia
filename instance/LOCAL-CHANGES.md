@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-28 — Info sheet and role cards (Claude, for Roux)
+- What: `/info` as a bottom tab for everyone; ten role cards in the Playbook, with PDFs, opened from Today and the Schedule.
+- Files: `web/src/modules/info/`, `web/src/app/info/`, `web/src/core/lib/nav.ts`, `instance/migrations/20270403900000_protopia_role_cards.sql` (run it first).
+
 ## 2026-12-28 — Shopping: the bulk list and the monthly stock count (Claude, for Roux)
 - What: `/shopping?view=bulk`, the dry goods from the big shops: what's left, what to buy, what gets used between counts.
 - Files: `web/src/modules/shopping/`, `web/src/app/shopping/page.tsx`, `web/src/app/api/shopping/route.ts`, `web/src/modules/m14-events/lib/deliveries.ts`,
@@ -401,3 +405,15 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: the lists name Protopia's own tables and functions.
 - Files: `instance/migrations/20270329900000_protopia_hub.sql`, `web/src/modules/whatsapp/team/{hub,mcp,hub-store,styles}.ts`, `HubAdmin.tsx`, `anything.ts`, `web/src/app/api/mcp/route.ts`, `web/src/app/api/admin/whatsapp/hub/route.ts`, `supabase/tests/hub-boundary.sql`.
 - Core later? No.
+
+## 2026-12-28: A checklist for every guest (Roux)
+- What: `/people/checklist` (the standard list), a checklist on each guest, "For our guests" on Today.
+- Why only here: it checks Protopia's own WhatsApp messages and Playbook steps.
+- Files: `instance/migrations/20270406900000_protopia_guest_steps.sql`, `web/src/modules/guest-steps/`, `web/src/app/people/checklist/`, one line each in `TodayV4.tsx`, `PersonPage.tsx`, `StayPage.tsx`, `PersonPanel.tsx`, `PeopleTabs.tsx`, `LiveRefresh.tsx`.
+- Core later? No.
+
+## 2026-12-28: Accounts and logins (Roux)
+- What: `/admin/accounts`, the register of the community's accounts elsewhere, and accounts on Hand over.
+- Why only here: asked for by Roux for Protopia's handovers.
+- Files: `web/src/modules/accounts/`, `web/src/app/admin/accounts/`, `PeopleTabs.tsx`, `core/lib/nav.ts`, `LiveRefresh.tsx` (two reads), `modules/ties/`, `LEXICON.md`, `instance/migrations/20270407900000_protopia_accounts.sql`, `supabase/tests/accounts-boundary.sql`.
+- Core later? Could be, once used.

@@ -14,12 +14,15 @@ import GapsNotice, { loadOpenGaps } from '@/modules/gaps/GapsNotice'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { loadCircleRows } from '@/core/lib/circles-server'
 import { fmtDate } from '@/core/lib/format'
+import { cardFor } from '@/modules/info/lib'
 import { todayIn } from '@/modules/schedule/store'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
 import StillComing from '@/modules/ties/StillComing'
 import { loadStillComing, loadTies } from '@/modules/ties/ties'
+import GuestTurns from '@/modules/guest-steps/GuestTurns'
+import { loadGuestTurns } from '@/modules/guest-steps/lib'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
 import { loadMyDay } from './today-server'
@@ -43,7 +46,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -55,6 +58,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     isMember ? loadToVote(supabase, userId) : [],
     loadTies(supabase),
     STAYS_ON ? loadStillComing(supabase) : [],
+    STAYS_ON ? loadGuestTurns(supabase) : [],
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -85,6 +89,8 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
               {later.length > 0 && <p className="tdy-later">Coming up: {later.slice(0, 3).map((t, i) => <span key={t.id}>{i > 0 && ', '}<b>{t.name}</b> {t.day === nextDay(today) ? 'tomorrow' : dayWords(t.day)}</span>)}</p>}
             </section>
           )}
+
+          <GuestTurns turns={guestTurns} today={today} />
 
           <section aria-label="Your tasks">
             <SectionHead title="Your tasks" action={{ href: '/operations', label: 'Operations →' }} />
@@ -151,9 +157,11 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   )
 }
 
+/** One turn; a role with a card opens it: what it asks for, step by step */
 function TurnRow({ turn: t }: { turn: Turn }) {
-  return (
-    <div className="tdy-row">
+  const card = cardFor(t.name)
+  const inside = (
+    <>
       <span className="tdy-lead"><Icon name={t.section === 'meal' ? 'bowl' : t.section === 'crew' ? 'users' : 'clock'} size={20} /></span>
       <span className="tdy-main">
         <b>{t.name}</b>
@@ -161,8 +169,10 @@ function TurnRow({ turn: t }: { turn: Turn }) {
         {t.for && <em>This week: {t.for}</em>}
         <small>{t.with.length ? `With ${t.with.join(', ')}` : t.note}</small>
       </span>
-    </div>
+      {card && <span className="tdy-end"><small>What to do</small><Icon name="right" size={16} /></span>}
+    </>
   )
+  return card ? <Link href={`/playbook/${card}`} prefetch={false} className="tdy-row">{inside}</Link> : <div className="tdy-row">{inside}</div>
 }
 
 /** Open proposals this person hasn't voted on: voting time not over, and not yet approved by its checks (as Governance lists them) */

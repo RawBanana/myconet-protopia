@@ -2,19 +2,12 @@
 .ppl-tabs { display: flex; width: fit-content; margin: 4px 0 16px; max-width: 100%; overflow-x: auto; }
 .ppl-tabs a { white-space: nowrap; }
 
-.ppl-lenses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
-.ppl-lenses > span { font-size: 13px; color: var(--ink-3); margin-right: 4px; }
-
-.ppl-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
-.ppl-ask { border: 0; font: inherit; text-align: left; background: var(--surface); color: var(--ink); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; cursor: pointer; box-shadow: 0 0 0 1px var(--rule-soft); }
-.ppl-ask b { font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ppl-ask span { font-size: 13px; color: var(--ink-3); }
-.ppl-ask:disabled { cursor: default; box-shadow: none; background: transparent; }
-.ppl-ask:disabled b { color: var(--ink-4); }
-.ppl-ask--do { background: var(--yellow); }
-.ppl-ask--do span { color: var(--yellow-ink); }
-.ppl-ask.on { box-shadow: 0 0 0 2px var(--ink); }
-.ppl-ask:focus-visible, .ppl-row--open a:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.ppl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 auto; }
+.ppl-tools .ppl-search { flex: 1 1 220px; }
+.ppl-asks { margin: 0 0 12px; }
+.ppl-asks b { font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-review] .ppl-asks .ppl-ask--do { background: var(--yellow); color: var(--yellow-ink); }
+.ppl-row--open a:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 
 .ppl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .ppl-bar .v4-chiprow { margin: 0; min-width: 0; }
@@ -84,9 +77,6 @@
 
 /* Phones: each person is a card, each value beside its name; empty ones leave */
 @media (max-width: 640px) {
-  .ppl-asks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .ppl-ask { padding: 8px 10px; }
-  .ppl-ask b { font-size: 18px; }
   .ppl-search { flex: 1 1 100%; }
   .ppl-scroll { background: none; box-shadow: none; overflow: visible; border-radius: 0; }
   .ppl-table, .ppl-table tbody { display: block; }
