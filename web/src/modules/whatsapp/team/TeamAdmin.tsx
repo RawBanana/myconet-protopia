@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PageHeader } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
+import HubAdmin from './HubAdmin'
+import { btn, bad, card, field, h2, hint, label, p, row, small } from './styles'
 import type { InviteGuest, Member, TeamAsk, TeamChange, TeamPerson, TeamSettings } from './store'
 
 /**
@@ -11,17 +13,6 @@ import type { InviteGuest, Member, TeamAsk, TeamChange, TeamPerson, TeamSettings
  * made to the board, with Undo (or Apply / Dismiss while replies only propose changes). The Lovable site sends the
  * messages and reads the replies with team/engine.ts.
  */
-
-const card = { border: '1px solid var(--rule)', borderRadius: 12, background: 'var(--surface)', padding: '16px 18px', marginBottom: 16 } as const
-const h2 = { margin: '0 0 4px', fontSize: 17, fontWeight: 700, color: 'var(--ink)' } as const
-const p = { margin: '0 0 10px', fontSize: 13, lineHeight: 1.55, color: 'var(--ink-2, var(--ink))' } as const
-const hint = { ...p, fontSize: 12, color: 'var(--ink-3)' } as const
-const field = { padding: '7px 9px', borderRadius: 8, border: '1px solid var(--rule)', background: 'var(--bg, var(--surface))', color: 'var(--ink)', fontSize: 13, fontFamily: 'inherit' } as const
-const label = { display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--ink-3)', margin: '10px 0 3px', textTransform: 'uppercase', letterSpacing: 0.3 } as const
-const btn = (primary = false) => ({ padding: '6px 13px', borderRadius: 999, border: primary ? '1px solid #16a34a' : '1px solid var(--rule)', background: primary ? '#16a34a' : 'var(--surface)', color: primary ? '#fff' : 'var(--ink)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }) as const
-const small = { ...btn(), padding: '3px 9px', fontSize: 12 } as const
-const bad = { ...p, color: 'var(--rv-bad, #b91c1c)' } as const
-const row = { border: '1px solid var(--rule)', borderRadius: 10, padding: 10, marginBottom: 8, background: 'var(--bg, var(--surface))' } as const
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const FIELD_LABEL: Record<string, string> = { status: 'Status', due_date: 'Due date', progress: 'Progress', note: 'Note', new_task: 'New task (draft)' }
@@ -204,6 +195,8 @@ export default function TeamAdmin() {
             </div>
           )}
         </section>
+
+        <HubAdmin people={data.people.map(x => x.user_id).join()} />
 
         <section style={card}>
           <h2 style={h2}>Ask someone</h2>

@@ -1,0 +1,122 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { decideHub, runHub, type HubModelRequest } from './hub.ts'
+import { answerMcp } from './mcp.ts'
+import { anythingFrom, readAnything, systemFor } from './anything.ts'
+
+type Json = Record<string, unknown>
+const about = { text: 'TABLES', person: 'Dana', person_id: 'p1', role: 'admin', today: '2027-01-05', already: [] }
+const use = (id: string, name: string, input: Json) => ({ type: 'tool_use', id, name, input })
+const say = (text: string) => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn' })
+const ask = { ask: 'Who arrives tomorrow?', said: 'who comes tomorrow', language: 'en', history: [] }
+/** A Claude that gives these answers in turn, and a database that answers by tool */
+function fake(turns: { content: unknown[]; stop_reason: string | null }[], db: (tool: string, args: Json) => Json) {
+  const calls: [string, Json][] = [], asked: HubModelRequest[] = []
+  return {
+    calls, asked,
+    call: async (tool: string, args: Json) => { calls.push([tool, args]); return tool === 'catalogue' ? about : db(tool, args) },
+    model: async (r: HubModelRequest) => { asked.push({ ...r, messages: [...r.messages] }); const t = turns.shift(); if (!t) throw new Error('no answer'); return t },
+  }
+}
+
+test('a question is looked up and answered', async () => {
+  const f = fake([{ content: [use('1', 'read', { table: 'stays' }), use('2', 'read', { table: 'events' })], stop_reason: 'tool_use' }, say('**Ana** arrives.\n## Beds\nD1-1')], () => ({ total: 1, rows: [] }))
+  assert.deepEqual(await runHub(f, ask), { failed: false, reply: '*Ana* arrives.\n*Beds*\nD1-1' })
+  const back = f.asked[1].messages[2].content as Json[]
+  assert.deepEqual(back.map(b => b.tool_use_id), ['1', '2'])
+})
+
+test('what was changed and what waits is told in the database\'s words', async () => {
+  const f = fake([
+    { content: [use('1', 'change', { table: 'deliverables' }), use('2', 'do', { name: 'stay_postpone' })], stop_reason: 'tool_use' }, say('-'),
+  ], tool => (tool === 'change' ? { status: 'done', id: 'a', label: 'Fix gate: due date to 9 Jan', after: 'It shows on the board.' } : { status: 'waits for their yes', id: 'b', label: 'postpone PROTO-1' }))
+  assert.equal((await runHub(f, ask)).reply, 'Done: Fix gate: due date to 9 Jan\n\nIt shows on the board.\n\nReply *yes* to do this: postpone PROTO-1')
+})
+
+test('Claude can\'t say yes for them, and only drops what it prepared itself', async () => {
+  const f = fake([
+    { content: [use('1', 'confirm', { id: 'b' }), use('2', 'drop', { id: 'old' }), use('3', 'do', { name: 'x' })], stop_reason: 'tool_use' },
+    { content: [use('4', 'drop', { id: 'b' })], stop_reason: 'tool_use' }, say('Which stay do you mean?'),
+  ], tool => (tool === 'do' ? { status: 'waits for their yes', id: 'b', label: 'x' } : { status: 'cancelled' }))
+  assert.equal((await runHub(f, ask)).reply, 'Which stay do you mean?')
+  assert.deepEqual(f.calls.map(c => c[0]), ['catalogue', 'do', 'cancel'])
+})
+
+test('when it can\'t finish it says so, and still tells what was changed', async () => {
+  const f = fake([{ content: [use('1', 'change', {})], stop_reason: 'tool_use' }], () => ({ status: 'done', id: 'a', label: 'Fix gate: done' }))
+  const r = await runHub(f, ask)
+  assert.equal(r.failed, true)
+  assert.match(r.reply, /couldn't finish[^\n]*\n\nDone: Fix gate: done$/)
+  const never = fake(Array.from({ length: 30 }, () => ({ content: [use('1', 'read', {})], stop_reason: 'tool_use' })), () => ({ rows: [] }))
+  assert.equal((await runHub(never, ask)).failed, true)
+  assert.equal(never.asked.length, 12)
+  assert.equal(never.asked[11].finish, true)
+})
+
+test('time runs out before the website is given up on', async () => {
+  let t = 0
+  const f = fake(Array.from({ length: 9 }, () => ({ content: [use('1', 'read', {})], stop_reason: 'tool_use' })), () => ({}))
+  const slow = { ...f, now: () => t, budgetMs: 60_000, model: (r: HubModelRequest) => { t += 25_000; return f.model(r) } }
+  assert.equal((await runHub(slow, ask)).failed, true)
+  assert.deepEqual(f.asked.map(a => a.finish), [false, false, true])
+})
+
+test('a message handled twice knows what the first time did', async () => {
+  const f = fake([say('-')], () => ({}))
+  const call = async (tool: string, args: Json) => ({ ...await f.call(tool, args), already: [{ id: 'a', label: 'Fix gate: done', status: 'done' }] })
+  assert.equal((await runHub({ ...f, call }, ask)).reply, 'Done: Fix gate: done')
+  assert.match(String(f.asked[0].messages[0].content), /Don't do these again:\n- Fix gate: done/)
+})
+
+test('yes, no and undo go to the database, in their language', async () => {
+  const seen: string[] = []
+  const call = async (tool: string, args: Json): Promise<Json> => { seen.push(`${tool} ${String(args.id)}`); return tool === 'confirm' ? { status: 'done', label: 'A', after: 'Not emailed.' } : tool === 'undo' ? { error: 'it was changed again since', label: 'B' } : { status: 'cancelled', label: 'C' } }
+  assert.equal(await decideHub(call, { yes: ['1'], no: ['2'], undo: ['3'] }, 'es'), 'B: it was changed again since\n\nNo lo hago: C\n\nHecho: A\nNot emailed.')
+  assert.deepEqual(seen, ['undo 3', 'cancel 2', 'confirm 1'])
+})
+
+const raw = { anything: true, person: 'Dana', last: [{ id: 'u1', text: 'old' }], waiting: [{ id: 'w1', text: 'pay' }] }
+const hub = { user_id: 'p1', last: [{ id: 'hub:h1', text: 'moved' }], waiting: [{ id: 'hub:h2', text: 'postpone' }], only_these: true }
+const said = (o: Json) => ({ parts: [], new_people: [], undo: [], confirm: [], questions: '', questions_person: '', hub: '', say: null, small_talk: false, for_guest_services: false, ...o })
+
+test('questions and their yes go to the central tools, the rest stays where it was', () => {
+  const c = anythingFrom(raw, hub)!
+  assert.deepEqual(c.last.map(x => x.id), ['hub:h1'])
+  const r = readAnything(c, said({ hub: 'Who arrives?', undo: ['U1'], confirm: [{ key: 'W1', yes: true }, { key: 'W2', yes: true }] }), 'x', '2027-01-05')
+  assert.deepEqual(r.hub, { ask: 'Who arrives?', yes: ['h2'], no: [], undo: ['h1'] })
+  assert.deepEqual(r.items, [{ kind: 'confirm', capture_id: 'w1', yes: true }])
+  assert.deepEqual(readAnything(c, said({ hub: 'Who arrives?' }), 'who?', '2027-01-05').items, [{ kind: 'passed_on', text: 'who?' }])
+  assert.match(systemFor(c), /hub \(its own field/)
+})
+
+test('without the central tools a question is kept to sort, and shoppers never reach them', () => {
+  const c = anythingFrom(raw)!
+  assert.doesNotMatch(systemFor(c), /hub \(its own field/)
+  const r = readAnything(c, said({ hub: 'Who arrives?' }), 'who?', '2027-01-05')
+  assert.deepEqual(r, { items: [{ kind: 'unsorted', text: 'Who arrives?' }], say: null, pass_on: false })
+  const shop = anythingFrom({ ...raw, shopping_only: true }, hub)!
+  assert.equal(shop.hub, false)
+  assert.equal(readAnything(shop, said({ hub: 'Who arrives?' }), 'who?', '2027-01-05').hub, undefined)
+})
+
+test('AI apps: the new protocol, the older ones, and what isn\'t there', async () => {
+  const calls: string[] = []
+  const call = async (tool: string) => { calls.push(tool); return tool === 'catalogue' ? about : { error: 'no' } }
+  const send = (method: string, params: Json = {}, version: string | null = null) => answerMcp({ jsonrpc: '2.0', id: 1, method, params }, version, call)
+  const result = async (p: ReturnType<typeof send>) => (await p).body!.result as Json
+  const now = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } }
+  const d = await result(send('server/discover', now))
+  assert.equal(d.resultType, 'complete')
+  assert.ok((d.supportedVersions as string[]).includes('2026-07-28') && d.ttlMs && d.cacheScope)
+  const old = await result(send('initialize', { protocolVersion: '2025-06-18' }))
+  assert.equal(old.protocolVersion, '2025-06-18')
+  assert.equal('resultType' in old, false)
+  assert.deepEqual(((await result(send('tools/list'))).tools as Json[]).map(t => t.name), ['catalogue', 'read', 'change', 'do', 'confirm', 'cancel', 'undo'])
+  assert.match(JSON.stringify(await result(send('tools/call', { name: 'catalogue' }))), /You act for Dana/)
+  assert.equal((await result(send('tools/call', { name: 'read', arguments: {} }))).isError, true)
+  assert.equal((await send('resources/list', now)).status, 404)
+  assert.equal((await send('tools/list', {}, '2030-01-01')).status, 400)
+  assert.equal((await send('tools/call', { name: 'hub_key_make' })).status, 400)
+  assert.deepEqual(await answerMcp({ jsonrpc: '2.0', method: 'notifications/initialized' }, null, call), { status: 202, body: null })
+  assert.deepEqual(calls, ['catalogue', 'read'])
+})

@@ -385,3 +385,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: Protopia's own land, rooms and photos.
 - Files: `instance/migrations/20261212000000_protopia_places_from_brain.sql`, `instance/places-photos/*.jpg`, `instance/scripts/upload-place-photos.sh`
 - Core later? No.
+
+## 2026-12-28: Central tools for WhatsApp and AI apps (Roux)
+- What: `public.hub_call` over an allow-list of tables and actions, used by WhatsApp and `/api/mcp`; the "Ask and change anything" section in Admin › WhatsApp › Team.
+- Why only here: the lists name Protopia's own tables and functions.
+- Files: `instance/migrations/20270329900000_protopia_hub.sql`, `web/src/modules/whatsapp/team/{hub,mcp,hub-store,styles}.ts`, `HubAdmin.tsx`, `anything.ts`, `web/src/app/api/mcp/route.ts`, `web/src/app/api/admin/whatsapp/hub/route.ts`, `supabase/tests/hub-boundary.sql`.
+- Core later? No.
