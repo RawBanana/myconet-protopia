@@ -1,35 +1,50 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
+import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { useServerState } from '@/core/lib/use-server-state'
-import { fmtDate, plural } from '@/core/lib/format'
+import { plural } from '@/core/lib/format'
 import AnswerField, { gapCall } from './AnswerField'
-import { grouped, KIND_LABEL, OPEN, type Gap, type GapPerson, type GapSettings } from './store'
+import SavedLately from './SavedLately'
+import ToSort from './ToSort'
+import { grouped, KIND_LABEL, OPEN, openLink, type Capture, type Gap, type GapPerson, type GapSettings, type Person } from './store'
 import './gaps.css'
 
 /**
  * Data gaps (Roux, 23 Dec 2026): everything missing, by person or event, to fill in here or to ask the team on WhatsApp
  * one question at a time. Answers land in the field itself; each can be undone. Writes go through /api/data-gaps.
+ * Everything is dealt with where it stands (28 Dec): what WhatsApp couldn't place, then the gaps, then what was saved.
  */
-export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string; /** What was said on WhatsApp, above the gaps */ children?: ReactNode }) {
+export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string
+  /** Anyone who can be chosen as a lead or for a task */ everyone: Person[]; /** The full question of prices and payments, by gap */ questions: Record<string, string>; captures: Capture[]; today: string }) {
   const router = useRouter()
   const [gaps, setGaps] = useServerState(props.gaps)
   const [settings, setSettings] = useServerState(props.settings)
   const [error, setError] = useServerState(props.initialError)
+  const [captures, setCaptures] = useServerState(props.captures)
   const [busy, setBusy] = useState('')
-  const { people, admin } = props
+  const [only, setOnly] = useState<number | null>(null)
+  // What was just saved, with the way back
+  const [last, setLast] = useState<{ said: string; undo?: Record<string, unknown> } | null>(null)
+  // Long enough to press Undo, then out of the way
+  useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 12000); return () => clearTimeout(t) }, [last])
+  const { people, admin, everyone, questions } = props
   const nameOf = (id: string | null) => people.find(p => p.user_id === id)?.name ?? 'the team'
   const groups = grouped(gaps)
+  const shown = groups.some(g => g.key === only) ? groups.filter(g => g.key === only) : groups
+  const count = (g: (typeof groups)[number]) => g.subjects.reduce((n, s) => n + s.gaps.length, 0)
   const missing = gaps.filter(g => OPEN.includes(g.status)).length
   const asked = gaps.filter(g => g.status === 'asked').length
   const done = gaps.filter(g => !OPEN.includes(g.status))
 
-  async function act(body: Record<string, unknown>) {
-    setBusy(String(body.id ?? body.action)); setError('')
+  /** `said`: shown with an Undo when it worked */
+  async function act(body: Record<string, unknown>, said?: string) {
+    setLast(null); setBusy(String(body.id ?? body.action)); setError('')
     const r = await gapCall(body)
     setBusy('')
     if (r.error) { setError(r.error); return false }
+    if (said) setLast({ said, undo: body.action === 'skip' ? { action: 'reopen', id: body.id } : body.action === 'capture' ? { action: 'capture', id: body.id, what: 'back' } : undefined })
     router.refresh()
     return true
   }
@@ -43,11 +58,15 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
     <div className="v4-page gaps">
       <PageHeader title="Data gaps"
         subtitle={missing ? <><b>{plural(missing, 'thing')}</b> the portal doesn’t know yet{asked ? <>, {asked} being asked on WhatsApp</> : null}. Fill one in and it’s saved where it belongs.</> : 'What the portal doesn’t know yet.'} />
-      {error && <p className="gap-error" role="alert">{error}</p>}
 
-      {props.children}
+      <ToSort captures={captures.filter(c => c.status !== 'saved')} gaps={gaps} everyone={everyone} today={props.today} busy={!!busy} act={act}
+        onSorted={(id, label, made) => { setCaptures(all => all.filter(c => c.id !== id)); setLast({ said: `Saved: ${label}.`, undo: { action: 'capture', id: made, what: 'undo' } }) }} />
+      {groups.length > 1 && <div className="gap-chips"><ChipRow>
+        <Chip on={shown === groups} onClick={() => setOnly(null)} count={missing}>All gaps</Chip>
+        {groups.map(g => <Chip key={g.key} on={shown !== groups && only === g.key} onClick={() => setOnly(g.key)} count={count(g)}>{g.title}</Chip>)}
+      </ChipRow></div>}
       {!groups.length && !error && <EmptyState icon="check" title="Nothing is missing" text="New gaps show here by themselves, for example when someone arrives without an email address." />}
-      {groups.map(g => (
+      {shown.map(g => (
         <section key={g.key}>
           <SectionHead title={g.title} />
           <div className="gap-list">
@@ -55,19 +74,20 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
               <article key={s.key} className="gap-card">
                 <h3>{s.about}</h3>
                 {s.gaps.map(x => (
-                  <div key={x.id} className="gap-row">
+                  <div key={x.id} className={`gap-row${x.kind === 'other' || questions[x.id] ? ' gap-row--long' : ''}`}>
                     <div className="gap-what">
-                      <b>{x.kind === 'other' ? x.question : KIND_LABEL[x.kind]}</b>
+                      <b>{x.kind === 'other' ? x.question : questions[x.id] ?? KIND_LABEL[x.kind]}</b>
                       {x.status === 'asked' && <Result tone="neutral">Asked {nameOf(x.asked_to)}</Result>}
                       {x.status === 'check' && <Result tone="attention">Answer to read</Result>}
                       {x.status === 'open' && <Result tone="bad" icon={null}>Missing</Result>}
                       {x.status === 'check' && <p className="gap-said">“{x.answer}”{x.via === 'whatsapp' ? `, ${nameOf(x.answered_by)} on WhatsApp` : ''}</p>}
                     </div>
-                    <AnswerField id={x.id} kind={x.kind} label={`${KIND_LABEL[x.kind]}, ${s.about}`} onSaved={() => setGaps(all => all.filter(y => y.id !== x.id))} />
+                    <AnswerField id={x.id} kind={x.kind} label={`${KIND_LABEL[x.kind]}, ${s.about}`} people={everyone} initial={x.status === 'check' ? x.answer ?? '' : ''}
+                      onSaved={() => { setGaps(all => all.filter(y => y.id !== x.id)); setLast({ said: `Saved for ${s.about}.`, undo: { action: 'undo', id: x.id } }) }} />
                     <div className="gap-acts">
-                      {x.stay_id && <a href={`/admin/stays/${x.stay_id}`}>Open the stay</a>}
-                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'ask', id: x.id })}>Ask on WhatsApp</Button>}
-                      <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'skip', id: x.id })}>Not needed</Button>
+                      {openLink(x) && <Link href={openLink(x)!.href} prefetch={false} className="v4-btn v4-btn--quiet v4-btn--sm"><span>{openLink(x)!.label}</span></Link>}
+                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'ask', id: x.id }, 'The question is on its way on WhatsApp.')}>Ask on WhatsApp</Button>}
+                      <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'skip', id: x.id }, 'Taken off the list.')}>Not needed</Button>
                     </div>
                   </div>
                 ))}
@@ -76,6 +96,9 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
           </div>
         </section>
       ))}
+
+      <SavedLately captures={captures.filter(c => c.status === 'saved')} done={done} gaps={gaps} everyone={everyone} busy={!!busy} act={act} nameOf={nameOf}
+        onSaved={(said, undo) => setLast({ said, undo })} />
 
       {settings && (
         <section>
@@ -102,22 +125,11 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
         </section>
       )}
 
-      {done.length > 0 && (
-        <section>
-          <SectionHead title="Filled in lately" />
-          <div className="v4-list">
-            {done.map(x => (
-              <div key={x.id} className="v4-row">
-                <span className="v4-row__main">
-                  <b>{x.about} · {KIND_LABEL[x.kind]}</b>
-                  <small>{x.status === 'skipped' ? 'Not needed' : x.answer}{x.answered_at ? ` · ${fmtDate(x.answered_at, 'day')}` : ''}{x.via === 'whatsapp' ? ` · ${nameOf(x.answered_by)} on WhatsApp` : ''}</small>
-                </span>
-                <span className="v4-row__trail"><Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: x.status === 'skipped' ? 'reopen' : 'undo', id: x.id })}>{x.status === 'skipped' ? 'Put back' : 'Undo'}</Button></span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {(last || error) && <div className="gap-last" role={error ? 'alert' : 'status'}>
+        <span>{error || last?.said}</span>
+        {!error && last?.undo && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act(last.undo!)}>Undo</Button>}
+        <button type="button" aria-label="Close" onClick={() => { setLast(null); setError('') }}><Icon name="x" size={16} /></button>
+      </div>}
     </div>
   )
 }

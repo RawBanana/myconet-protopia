@@ -1,17 +1,51 @@
 /* Data gaps (modules/gaps): the list, the Dashboard's notice and question, and the red badges beside a name */
-.gap-error { color: var(--rv-bad, #b91c1c); font-size: 14px; margin: 0 0 12px; }
 .gap-list { display: grid; gap: 12px; }
 .gap-card { background: var(--rv-bg, #fff); border: 1px solid var(--rv-line, #e5e7eb); border-radius: 14px; padding: 14px 16px 4px; }
 .gap-card h3 { margin: 0 0 4px; font-size: 16px; }
 .gap-row { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(240px, 1.4fr) auto; gap: 6px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rv-line, #eee); }
+/* A whole sentence gets the width, and its answer goes under it */
+.gap-row--long { grid-template-columns: minmax(0, 1fr) auto; }
+.gap-row--long .gap-what { grid-column: 1 / -1; }
 .gap-what { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 14px; }
 .gap-what b { font-weight: 500; }
 .gap-said { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-2, #3a3f4a); overflow-wrap: anywhere; }
 .gap-answer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .gap-answer input, .gap-answer select, .gap-settings input:not([type=checkbox]), .gap-settings select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 8px; background: var(--rv-bg, #fff); color: inherit; font: inherit; font-size: 14px; }
-.gap-answer input, .gap-answer select { flex: 1 1 150px; min-width: 0; }
+.gap-answer textarea, .gap-sort :is(input:not([type=checkbox]), select, textarea) { min-height: 38px; padding: 8px 10px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 8px; background: var(--rv-bg, #fff); color: inherit; font: inherit; font-size: 14px; resize: vertical; }
+.gap-answer input, .gap-answer select, .gap-answer textarea, .gap-answer .gap-who { flex: 1 1 150px; min-width: 0; }
+.gap-who .cb-field { min-height: 38px; padding: 0 10px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 8px; background: var(--rv-bg, #fff); font-size: 14px; }
+.gap-who .cb-field > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.gap-answer, .gap-sort) .gap-who .cb-search input { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 16px; }
 .gap-answer small { flex-basis: 100%; color: var(--rv-bad, #b91c1c); font-size: 13px; }
-.gap-acts { display: flex; gap: 12px; justify-content: flex-end; }
+.gap-answer small.gap-ok { color: var(--ink-2, #3a3f4a); }
+.gap-acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: flex-end; }
+.gap-acts--row { justify-content: flex-start; margin-top: 10px; }
+.gap-acts--row > span { display: flex; gap: 12px; }
+.gap-chips { margin-top: 22px; }
+.gap-more { margin: 10px 0 0; }
+
+/* Something from WhatsApp, and the form that puts it where it belongs */
+.gap-said-card { padding-bottom: 14px; }
+.gap-said-card > b { display: block; font-size: 14px; }
+.gap-said-card > small { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--ink-3, #6b7180); }
+.gap-sort { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rv-line, #eee); }
+.gap-sort label, .gap-f { display: grid; gap: 4px; align-content: start; min-width: 0; font-size: 13px; }
+.gap-sort :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+.gap-wide, .gap-sort__end { grid-column: 1 / -1; }
+.gap-sort .gap-tick { display: flex; gap: 8px; align-items: center; min-height: 38px; }
+.gap-sort .gap-tick input { width: 18px; height: 18px; }
+.gap-sort__end { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.gap-sort__end small { color: var(--rv-bad, #b91c1c); font-size: 13px; }
+
+.gap-lately { margin-top: 24px; }
+.gap-lately summary { min-height: 44px; align-content: center; cursor: pointer; font-size: 15px; font-weight: 600; }
+.gap-saved { flex-wrap: wrap; }
+.gap-saved > form { flex: 1 0 100%; }
+
+/* What was just saved, with its Undo; stays in sight while you go down the list */
+.gap-last { position: sticky; bottom: 12px; z-index: 5; display: flex; gap: 12px; align-items: center; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: 14px; background: var(--ink, #111317); color: #fff; font-size: 14px; }
+.gap-last span { min-width: 0; overflow-wrap: anywhere; }
+.gap-last > button:last-child { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 
 .gap-settings { display: grid; gap: 14px; }
 .gap-switch { display: flex; gap: 10px; align-items: flex-start; }
@@ -33,9 +67,13 @@
 .gap-badge { padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; background: #fee2e2; color: #991b1b; text-decoration: none; }
 
 @media (max-width: 760px) {
-  .gap-row { grid-template-columns: 1fr; padding: 12px 0; }
+  .gap-row, .gap-row--long { grid-template-columns: minmax(0, 1fr); padding: 12px 0; }
   .gap-acts { justify-content: flex-start; }
-  .gap-answer input, .gap-answer select { min-height: 44px; font-size: 16px; }
+  .gap-answer :is(input, select, textarea), .gap-sort :is(input:not([type=checkbox]), select, textarea), .gap-who .cb-field { min-height: 44px; font-size: 16px; }
+  .gap-answer .v4-btn:not(.v4-btn--quiet), .gap-sort .v4-btn:not(.v4-btn--quiet), .gap-acts .v4-btn:not(.v4-btn--quiet) { height: 44px; }
+  .gap-acts .v4-btn--quiet, .gap-sort .v4-btn--quiet, .gap-answer .v4-btn--quiet { min-height: 44px; padding: 0 4px; }
+  .gap-sort { grid-template-columns: 1fr; }
+  .gap-saved > .gap-acts { flex-basis: 100%; }
   .gap-askers span { flex-basis: 100%; }
 }
 

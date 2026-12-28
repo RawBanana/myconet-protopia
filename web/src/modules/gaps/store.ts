@@ -19,7 +19,15 @@ export interface GapSettings { whatsapp_on: boolean; ask_from: string; ask_until
 export interface GapPerson { user_id: string; name: string; cannot: string | null }
 
 /** One thing said on WhatsApp by someone who may say anything there (20270228900000): where it went, or still to sort */
-export interface Capture { id: string; said: string; label: string; place: string | null; link: string | null; status: 'saved' | 'confirm' | 'to_sort'; created_at: string }
+export interface Capture {
+  id: string; kind: string; said: string; label: string; place: string | null; link: string | null; status: 'saved' | 'confirm' | 'to_sort'; created_at: string
+  /** What it saved: the gap, the person */
+  made_id: string | null
+  /** A correction: which detail, and what it is now */
+  new: { field?: string; value?: unknown } | null
+}
+/** Someone to choose: a lead, whose details, who does it */
+export interface Person { id: string; name: string }
 
 /** Still missing: nobody asked, a question out, or an answer someone must read */
 export const OPEN: GapStatus[] = ['open', 'asked', 'check']
@@ -67,6 +75,17 @@ export function grouped(gaps: Gap[]): { key: number; title: string; subjects: Su
   }).filter(g => g.subjects.length)
 }
 
+export const LEADS: GapKind[] = ['event_lead', 'project_lead', 'step_lead']
+/** Where the rest of it is, to look something up before answering */
+export function openLink(g: Gap): { href: string; label: string } | null {
+  if (g.stay_id) return { href: `/admin/stays/${g.stay_id}`, label: 'Open the stay' }
+  if (g.profile_id) return { href: `/people/${g.profile_id}`, label: 'Open the person' }
+  if (g.year_item_id) return { href: '/calendar/year', label: 'Open the year' }
+  if (g.initiative_id) return { href: `/operations/projects/${g.initiative_id}`, label: 'Open the project' }
+  if (g.step_id) return { href: '/order', label: 'Open the order' }
+  return null
+}
+
 /** The question about yourself, for your own dashboard */
 export function ownQuestion(kind: GapKind): string {
   switch (kind) {
@@ -92,12 +111,27 @@ export async function readGaps(db: SupabaseClient): Promise<Gap[]> {
 }
 /** Everything still to sort, and what was saved in the last week. Nothing for anyone but admins, or before the table exists */
 export async function readCaptures(db: SupabaseClient): Promise<Capture[]> {
-  const cols = 'id, said, label, place, link, status, created_at'
+  const cols = 'id, kind, said, label, place, link, status, created_at, made_id, new'
   const [sort, saved] = await Promise.all([
     db.from('whatsapp_captures').select(cols).in('status', ['to_sort', 'confirm']).order('created_at', { ascending: false }).limit(200),
     db.from('whatsapp_captures').select(cols).eq('status', 'saved').gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(50),
   ])
   return [...(sort.data ?? []), ...(saved.data ?? [])] as Capture[]
+}
+/** The full question of each open price and payment, by gap id: it holds the amount and the dates. Empty before 20270405900000 */
+export async function readQuestions(db: SupabaseClient): Promise<Record<string, string>> {
+  const { data } = await db.rpc('data_gap_questions')
+  return Object.fromEntries(((data ?? []) as { id: string; question: string }[]).map(x => [x.id, onPage(x.question)]))
+}
+/** The WhatsApp question without how to reply: the page has buttons for that */
+export const onPage = (q: string) => { const t = q.replace(/\s*Say (yes|"yes")[^.]*\.$/, ''); return t.charAt(0).toUpperCase() + t.slice(1) }
+export async function readPeople(db: SupabaseClient): Promise<Person[]> {
+  const [people, tests] = await Promise.all([
+    db.from('user_profiles').select('id, first_name, last_name').eq('approved', true).not('first_name', 'is', null).order('first_name').limit(1000),
+    db.from('presence').select('profile_id').eq('presence', 'test'),
+  ])
+  const test = new Set((tests.data ?? []).map(x => x.profile_id))
+  return (people.data ?? []).map(p => ({ id: p.id as string, name: [p.first_name, p.last_name].map(x => (x ?? '').trim()).filter(Boolean).join(' ') })).filter(p => p.name && !test.has(p.id))
 }
 export async function readGapSettings(db: SupabaseClient): Promise<GapSettings | null> {
   const { data, error } = await db.from('data_gap_settings').select('whatsapp_on, ask_from, ask_until, ask_self, per_day, ask_people, ask_plans').maybeSingle()

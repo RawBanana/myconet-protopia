@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
+import { todayKey } from '@/modules/m20-stays/lib/show'
 import { stayAccess } from '@/modules/m20-stays/lib/server'
-import { readCaptures, readGapPeople, readGaps, readGapSettings, type Gap, type GapPerson, type GapSettings } from '@/modules/gaps/store'
-import Captures from '@/modules/gaps/Captures'
+import { readCaptures, readGapPeople, readGaps, readGapSettings, readPeople, readQuestions, type Gap, type GapPerson, type GapSettings } from '@/modules/gaps/store'
 import GapsPage from '@/modules/gaps/GapsPage'
 
 export const dynamic = 'force-dynamic'
@@ -15,13 +15,14 @@ export default async function DataGaps() {
   if (!user) redirect('/auth/login?next=/data-gaps')
   const db = supabase as unknown as SupabaseClient
   let gaps: Gap[] = [], settings: GapSettings | null = null, people: GapPerson[] = [], error = ''
-  const [access, captures, read] = await Promise.all([
+  const [access, captures, read, questions, everyone] = await Promise.all([
     stayAccess(supabase, user.id),
     readCaptures(db),
     Promise.all([readGaps(db), readGapSettings(db), readGapPeople(db)]).catch((e: unknown) => (e instanceof Error ? e.message : 'Could not read the list.')),
+    readQuestions(db), readPeople(db),
   ])
   if (!access.admin && !access.host) redirect('/dashboard')
   if (typeof read === 'string') error = read
   else [gaps, settings, people] = read
-  return <GapsPage gaps={gaps} settings={settings} people={people} admin={access.admin} initialError={error}>{access.admin && <Captures captures={captures} />}</GapsPage>
+  return <GapsPage gaps={gaps} settings={settings} people={people} everyone={everyone} questions={questions} captures={access.admin ? captures : []} today={todayKey()} admin={access.admin} initialError={error} />
 }
