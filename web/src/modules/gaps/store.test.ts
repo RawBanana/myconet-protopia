@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cleanSettings, grouped, type Gap } from './store.ts'
 
 const gap = (x: Partial<Gap>): Gap => ({
-  id: Math.random().toString(36), kind: 'email', about: 'Cleo', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null,
+  id: Math.random().toString(36), kind: 'email', about: 'Cleo', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null, stay_id: null,
   asked_to: null, asked_at: null, tries: 0, answer: null, answered_by: null, answered_at: null, via: null, ...x,
 })
 
@@ -29,4 +29,9 @@ test('settings: only what was sent, and only what makes sense', () => {
 test('the next steps come before people, later ones last', () => {
   const g = grouped([gap({ profile_id: 'a' }), gap({ kind: 'step_lead', step_id: 's1', about: 'Open camping' }), gap({ kind: 'step_lead', step_id: 's5', about: 'Later', priority: 5 })])
   assert.deepEqual(g.map(x => x.title), ['The next steps', 'People here now', 'Later steps and other questions'])
+})
+test('prices and payments come before everything, one block per stay', () => {
+  const g = grouped([gap({ profile_id: 'a' }), gap({ kind: 'step_lead', step_id: 's1', about: 'Open camping' }), gap({ kind: 'stay_price', stay_id: '1', about: 'Ivy' }), gap({ kind: 'stay_paid', stay_id: '1', about: 'Ivy', status: 'check' })])
+  assert.equal(g[0].title, 'Prices and payments')
+  assert.deepEqual(g[0].subjects.map(s => s.gaps.map(x => x.kind)), [['stay_paid', 'stay_price']])
 })

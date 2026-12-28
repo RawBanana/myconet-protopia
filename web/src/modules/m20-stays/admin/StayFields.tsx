@@ -288,7 +288,7 @@ export function StayFields({ d, ctx, actions, reload }: { d: StayDetail; ctx: Ct
       </Sec>
 
       <Sec icon="briefcase" title="Deal and payment">
-        {stay.booked_before ? <><dt>Money</dt><dd>{moneyElsewhere()}{canSheet && <small className="in-note">To set a total here, change “Money is kept” above to “In the portal”.</small>}</dd></>
+        {stay.booked_before ? <><dt>Money</dt><dd>{stay.total_amount !== null && <b>{Number(stay.total_amount) ? `Agreed: ${money(Number(stay.total_amount), stay.currency)}` : 'They pay nothing'}</b>} {moneyElsewhere()}{canSheet && <small className="in-note">To set a total here, change “Money is kept” above to “In the portal”.</small>}</dd></>
           : !canMoney ? <PanelMoney m={m} stay={stay} toCheck={toCheck} />
           : <>
             {m.kind === 'estimate' && <><dt>By the price list</dt><dd>About {money(Math.round(m.total), stay.currency)}{m.vat ? quiet(` · ${m.vat}`) : null}</dd></>}
