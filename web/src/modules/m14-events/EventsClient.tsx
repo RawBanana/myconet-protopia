@@ -23,7 +23,9 @@ import { CalendarInvitesModal } from './CalendarInvitesModal'
 import { PhotoImportModal } from './PhotoImportModal'
 import { AgendaView, FilterButton, ReviewToolbar, usePhone } from './CalendarReview'
 import './calendar-review.css'
-import { Button, PageHeader } from '@/core/components/v4'
+import { Button, Icon, PageHeader } from '@/core/components/v4'
+import Link from 'next/link'
+import '@/modules/regular/regular.css'
 
 export default function EventsClient({
   initialEvents, boardTasks, deliveries, yearPlans, initialRsvps, userId, me, role, leadCircles, projects, proposals,
@@ -267,6 +269,7 @@ export default function EventsClient({
               </>}
             />
           </div>
+          <Link prefetch={false} href="/calendar/regular" className="rw-door"><Icon name="clock" size={20} /><span><b>The regular week:</b> what happens every week</span><Icon name="right" size={16} /></Link>
           <ReviewToolbar
             phone={phone} view={view} anchor={anchor} now={now} seeAll={seeAll} showPast={showPast}
             onView={v => { setSeeAll(false); setView(v) }} onStep={step} onToday={() => now && setAnchor(startOfDay(now))} onShowPast={setShowPast}

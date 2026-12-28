@@ -1,0 +1,86 @@
+/* The regular week (/calendar/regular). Calendar is the named exception to "colour = status" (decision #44): a bar keeps
+   the colour of what it is. Phones get the same picture as computers, with narrower days. */
+.rw { --rw-name: minmax(0, 1fr); --rw-day: 26px; --rw-move: #7c3aed; --rw-work: #1d4ed8; --rw-together: #db2777; --rw-land: #15803d; --rw-food: #b9b3a6; }
+@media (min-width: 720px) { .rw { --rw-name: 330px; --rw-day: minmax(0, 1fr); } }
+
+.rw-when { margin-bottom: 4px; }
+.rw-when .v4-chiprow { margin-bottom: 0; }
+.rw-when .v4-hint { margin: 8px 0 0; }
+
+.rw-days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin: 14px 0; }
+.rw-form .rw-days { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; }
+.rw-days button { min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--surface, #fff); box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.1)); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2, #3a3f4a); cursor: pointer; }
+.rw-days .is-today { box-shadow: inset 0 0 0 2px var(--ink, #111317); }
+.rw-days .is-on { background: var(--ink, #111317); color: var(--surface, #fff); }
+
+.rw-board { padding: 4px 14px 10px; border-radius: 20px; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--rule-soft, rgba(17,19,23,.1)); }
+@media (min-width: 720px) { .rw-board { padding: 6px 22px 14px; } }
+.rw-part { margin: 16px 0 4px; font-size: 15px; font-weight: 600; }
+
+.rw-row { display: grid; grid-template-columns: var(--rw-name) repeat(7, var(--rw-day)); align-items: stretch; width: 100%; padding: 0; border: 0; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); background: none; font: inherit; color: inherit; text-align: left; }
+.rw-row.is-day { grid-template-columns: 1fr auto; align-items: center; }
+button.rw-row { cursor: pointer; }
+button.rw-row:hover b { text-decoration: underline; }
+.rw-what { padding: 9px 10px 9px 0; min-width: 0; font-size: 14px; line-height: 1.3; }
+.rw-what b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.rw-what small { display: block; font-size: 12px; color: var(--ink-3, #6b7180); }
+.rw-what em { display: inline-block; margin-top: 2px; padding: 0 7px; border: 1px dashed var(--ink-3, #6b7180); border-radius: 999px; font-size: 11px; font-style: normal; line-height: 17px; color: var(--ink-2, #3a3f4a); }
+.rw-time { display: block; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-3, #6b7180); }
+/* Meals hold the day together but aren't what you look for: one slim line */
+.rw-row.is-food .rw-what { padding: 5px 10px 5px 0; }
+.rw-row.is-food b { font-weight: 400; color: var(--ink-2, #3a3f4a); }
+@media (max-width: 719px) { .rw-row:not(.is-day) .rw-about { display: none; } }
+@media (min-width: 720px) {
+  .rw-what { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; }
+  .rw-time { font-size: 13px; }
+  .rw-what > :not(.rw-time) { grid-column: 2; justify-self: start; }
+  .rw-time + b { grid-row: 1; }
+}
+
+.rw-line { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.rw-cell { grid-row: 1; align-self: stretch; border-left: 1px solid var(--rule-soft, rgba(17,19,23,.06)); }
+.rw-cell.is-today { background: var(--bg-2, #f6f7fa); }
+.rw-bar { display: block; grid-row: 1; height: 18px; margin: 0 3px; border-radius: 6px; box-sizing: border-box; z-index: 1; }
+.is-food .rw-bar { height: 5px; }
+.rw-bar.is-move { background: var(--rw-move); }
+.rw-bar.is-work { background: var(--rw-work); }
+.rw-bar.is-together { background: var(--rw-together); }
+.rw-bar.is-land { background: var(--rw-land); }
+.rw-bar.is-food { background: var(--rw-food); }
+.rw-bar.is-suggested { background: transparent; border: 2px dashed var(--ink-3, #6b7180); }
+.rw-bar.is-suggested.is-move { border-color: var(--rw-move); }
+.rw-bar.is-suggested.is-work { border-color: var(--rw-work); }
+.rw-bar.is-suggested.is-together { border-color: var(--rw-together); }
+.rw-bar.is-suggested.is-land { border-color: var(--rw-land); }
+
+.rw-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 2px 0; font-size: 12px; color: var(--ink-2, #3a3f4a); }
+.rw-key span { display: inline-flex; align-items: center; gap: 6px; }
+.rw-key .rw-bar { width: 20px; height: 10px; margin: 0; border-radius: 4px; }
+
+.rw-once { margin: 0; padding: 0; list-style: none; }
+.rw-once a { display: flex; gap: 14px; padding: 11px 2px; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); font-size: 14px; color: inherit; text-decoration: none; }
+.rw-once a:hover b { text-decoration: underline; }
+.rw-once span { flex: 0 0 76px; font-variant-numeric: tabular-nums; color: var(--ink-3, #6b7180); }
+.rw-once b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+.rw-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rw-form .v4-input { font-size: 16px; min-width: 0; }
+.rw-wide { grid-column: 1 / -1; }
+.rw-more summary { padding: 6px 0; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rw-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.rw-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.rw-error { margin: 0; font-size: 13px; color: var(--red-ink, #ae3a35); }
+.rw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The day names over each part of the day: a letter on phones */
+.rw-row.rw-head { border-top: 0; }
+.rw-head .rw-line { align-items: end; padding-bottom: 5px; font-size: 12px; font-weight: 600; text-align: center; color: var(--ink-3, #6b7180); }
+.rw-head .rw-line .is-today { color: var(--ink, #111317); text-decoration: underline; text-underline-offset: 3px; }
+.rw-head i { font-style: normal; }
+@media (max-width: 719px) { .rw-head i { display: none; } }
+@media (max-width: 350px) { .rw { --rw-day: 20px; } .rw-what { font-size: 13px; } .rw-days { gap: 2px; } .rw-days button { font-size: 12px; } }
+
+/* The way in from the calendar */
+.rw-door { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 11px 14px; border-radius: 14px; background: var(--bg-2, #f6f7fa); font-size: 14px; color: inherit; text-decoration: none; }
+.rw-door span { flex: 1; min-width: 0; }
+.rw-door:hover b { text-decoration: underline; }
