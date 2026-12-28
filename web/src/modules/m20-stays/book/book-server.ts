@@ -5,6 +5,7 @@ import { campRules } from '../lib/camping-rules-server'
 import { closedHeld, type ClosedDays } from '../lib/closed-days'
 import { closedDays } from '../lib/closed-days-server'
 import { parseVia } from '../lib/input'
+import type { LivingAnswers } from '../lib/living-questions'
 import { isCampsite } from '../lib/room-group'
 import { addDays, todayKey } from '../lib/show'
 import type { Db } from '@/core/types/database'
@@ -33,6 +34,8 @@ export interface Known {
   phone: string
   about: string
   whatBrings: string
+  /** The two questions about daily life here, as they answered them on an earlier stay */
+  living?: LivingAnswers
   /** Their profile photo, if any */
   avatar?: string | null
 }
@@ -96,11 +99,15 @@ export async function loadBook(supabase: Db, userId: string | null, email: strin
     // A number from an earlier stay, so it isn't asked again
     const { data: mine } = await service.from('stay_people').select('id').eq('profile_id', userId).order('created_at', { ascending: false }).limit(5)
     const { data: phones } = mine?.length ? await service.from('stay_contacts').select('phone').in('person_id', mine.map(m => m.id)).not('phone', 'is', null).limit(1) : { data: [] }
+    // What they wrote about living here on their last stay that has it, so it isn't asked again
+    const { data: told } = await service.from('stay_people').select('stays!inner(answers)').eq('profile_id', userId).eq('is_booker', true).order('created_at', { ascending: false }).limit(5)
+    const last = ((told ?? []) as unknown as { stays: { answers: LivingAnswers | null } }[]).map(t => t.stays?.answers).find(x => x?.living_together)
     // Step 2's profile answers, when that table exists
     const { data: intake } = await supabase.from('user_intake').select('what_brings_you').eq('user_id', userId).maybeSingle()
     known = {
       firstName: me?.first_name ?? '', lastName: me?.last_name ?? '', email: email ?? '',
       phone: phones?.[0]?.phone ?? '', avatar: (me as { avatar_url?: string | null } | null)?.avatar_url ?? null, about: me?.public_bio ?? '', whatBrings: (intake as { what_brings_you?: string } | null)?.what_brings_you ?? '',
+      living: { typical_week: last?.typical_week ?? '', living_together: last?.living_together ?? '' },
     }
   }
 

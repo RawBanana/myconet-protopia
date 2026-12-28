@@ -11,6 +11,7 @@ import { loadStaysToReview } from '@/modules/m20-stays/lib/review-count'
 import { STAY_SETTINGS } from '@/modules/m20-stays/lib/config'
 import { plural } from '@/core/lib/format'
 import { stayButton, type MyStay } from '@/modules/m20-stays/lib/my-stay'
+import { staysWithMe } from '@/modules/m20-stays/lib/stays-with-me'
 import { STAY_STEPS, type StayPos } from '@/modules/m20-stays/lib/journey'
 import type { Db } from '@/core/types/database'
 
@@ -260,14 +261,16 @@ async function reviewStep(supabase: Db, userId: string, today: string): Promise<
   if (!url) return null
   const since = dayKey(-14)
   const [{ data: people }, { data: booked }] = await Promise.all([
-    supabase.from('stay_people').select('stay_id').eq('profile_id', userId).limit(30),
+    supabase.from('stay_people').select('stay_id, is_booker').eq('profile_id', userId).limit(30),
     supabase.from('stays').select('id').eq('booker_id', userId).limit(30),
   ])
   const ids = [...new Set([...(people ?? []).map(p => p.stay_id as string), ...(booked ?? []).map(s => s.id as string)])]
   if (!ids.length) return null
   const { data } = await supabase.from('stays').select('id').in('id', ids).eq('stage', 'left')
     .gte('check_out', since).lte('check_out', today).limit(1)
-  if (!data?.length) return null
+  // A companion reads the stay's dates and stage through stays_with_me()
+  const withMe = data?.length ? [] : (await staysWithMe(supabase, people)).filter(s => s.stage === 'left' && !!s.check_out && s.check_out >= since && s.check_out <= today)
+  if (!data?.length && !withMe.length) return null
   return { title: 'Leave a review of your stay', line: 'A few words help the next guest find us.', href: url, external: true }
 }
 

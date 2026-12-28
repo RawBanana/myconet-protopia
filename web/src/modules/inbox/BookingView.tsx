@@ -37,6 +37,8 @@ export default function BookingView({ b, onWhatsApp, onEmail, hasWhatsApp, hasEm
       {row('People', b.people > 1 ? `${b.people} people` : null)}
       {row('About them', b.about)}
       {row('What brings them', b.what_brings_you)}
+      {row('A normal week here', b.typical_week)}
+      {row('Living with others', b.living_together)}
       {row('Email', b.email)}
       {row('WhatsApp', b.phone ? `+${b.phone}` : null)}
       {row('Came from', b.source_channel)}

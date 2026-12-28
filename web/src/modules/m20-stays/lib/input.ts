@@ -5,6 +5,7 @@
  */
 import { isCampSpot } from './camping'
 import { campChannel } from './camping-sites'
+import { LIVING_QUESTIONS } from './living-questions'
 import type { StayAnswers } from './types'
 
 export interface PersonInput { firstName: string; lastName: string; email: string | null; isChild: boolean; age: number | null }
@@ -80,6 +81,7 @@ export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPh
   const answers: StayAnswers = {}
   if (str(a.about, 1000)) answers.about = str(a.about, 1000)
   if (str(a.what_brings_you, 1000)) answers.what_brings_you = str(a.what_brings_you, 1000)
+  for (const q of LIVING_QUESTIONS) if (str(a[q.key], 1000)) answers[q.key] = str(a[q.key], 1000)
   if (['no', 'part_time', 'full_time'].includes(str(a.daily_work, 20))) answers.daily_work = str(a.daily_work, 20) as StayAnswers['daily_work']
   if (str(a.exchange_experience, 500)) answers.exchange_experience = str(a.exchange_experience, 500)
   if (str(a.heard_from, 200)) answers.heard_from = str(a.heard_from, 200)
@@ -99,7 +101,7 @@ export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPh
   }
 
   // A new request answers both questions about them (Sonia, 28 Nov); changes to an older request don't need them
-  if (opts.needAbout && (answers.about ?? '').length < 3) return { ok: false, error: 'Tell us what you\'re up to in this world: a line or two is plenty.' }
+  if (opts.needAbout && (answers.about ?? '').length < 3) return { ok: false, error: 'Tell us what you do and what you\'re working on: a line or two is plenty.' }
   if (opts.needAbout && (answers.what_brings_you ?? '').length < 3) return { ok: false, error: 'Tell us what brings you here: a line or two is plenty.' }
 
   return { ok: true, value: { lead: !!opts.lead, checkIn, checkOut, itemId, nothingFree, wish: nothingFree ? str(b.wish, 500) || null : null, people, phone, hoursPerWeek, skills, answers } }

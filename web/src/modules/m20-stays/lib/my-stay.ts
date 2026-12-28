@@ -1,7 +1,8 @@
 /**
  * The signed-in person's current or next stay (Sonia, 28 Nov: "for portal members that are not booked for a stay - we
  * should have a button to 'stay with us'"): the Dashboard and the menu show Your stay when there is one, else Stay
- * with us. Read with the person's own session: RLS (private.my_stay) lets them read only the stays they're on. Server only.
+ * with us. Read with the person's own session: RLS lets them read only the stays they booked;
+ * one they're a companion on comes from stays_with_me(). Server only.
  */
 import { cache } from 'react'
 import { createServiceClient } from '@/core/lib/supabase/service'
@@ -9,6 +10,7 @@ import { balanceDue } from './deal'
 import { dates, money, todayKey } from './show'
 import { stayPos, type StayPos } from './journey'
 import { OPEN, type Stage } from './stages'
+import { staysWithMe } from './stays-with-me'
 import { fmtDate, fmtDateRange } from '@/core/lib/format'
 import type { Db } from '@/core/types/database'
 
@@ -69,8 +71,12 @@ export const loadMyStay = cache(async (supabase: Db, userId: string): Promise<My
   const ids = [...new Set([...(people ?? []).map(p => p.stay_id as string), ...(booked ?? []).map(s => s.id as string)])]
   if (!ids.length) return null
   const today = todayKey()
-  const { data: stays } = await supabase.from('stays').select('id, stage, check_in, check_out, item_id, hold_until, booker_id, total_amount, currency, booked_before, answers').in('id', ids).in('stage', OPEN)
-  const next = (stays ?? [])
+  const [{ data: stays }, withMe] = await Promise.all([
+    supabase.from('stays').select('id, stage, check_in, check_out, item_id, hold_until, booker_id, total_amount, currency, booked_before, answers').in('id', ids).in('stage', OPEN),
+    staysWithMe(supabase, people),
+  ])
+  const own = new Set((stays ?? []).map(s => s.id))
+  const next = [...(stays ?? []), ...withMe.filter(s => !own.has(s.id) && OPEN.includes(s.stage as Stage)).map(s => ({ ...s, total_amount: null, answers: null }))]
     .filter(s => !s.check_out || s.check_out >= today)
     .sort((a, b) => (a.check_in ?? '9999').localeCompare(b.check_in ?? '9999'))[0]
   if (!next) return null

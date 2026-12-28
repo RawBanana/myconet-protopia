@@ -5,7 +5,7 @@
  * button. Two ways in, one flow: the public booking link (no account) and Plan a stay (signed in: what's known is
  * skipped). The same screens change a request from the private link (mode "edit").
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Icon, type IconName } from '@/core/components/v4'
@@ -17,6 +17,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { CAMP_SPOTS, campProblem, type CampSpot } from '../lib/camping'
 import { closedHeld, closedHit, closedSay } from '../lib/closed-days'
 import { MIN_STAY } from '../lib/config'
+import { LIVING_QUESTIONS, livingMissing, type LivingAnswers } from '../lib/living-questions'
 import { isShort, minStayAsk, minStayNote, minStayProblem } from '../lib/min-stay'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
@@ -47,7 +48,7 @@ export interface BookValues {
   /** A photo of them (optional), squared and shrunk in the browser: a JPEG data URL, sent with a new request */
   photo?: string
   /** Shown to other members: on unless they make it private (Sonia, 28 Nov: "shared by default, click to make private") */
-  about: string; whatBrings: string; heardFrom: string; showProfile: boolean
+  about: string; whatBrings: string; living?: LivingAnswers; heardFrom: string; showProfile: boolean
   /** Your account: create it with the request (the default), or continue as a guest. The password is never kept here */
   account?: 'join' | 'guest'
   /** Reading about, or applying to, the apprentice program (Sonia, 6 Dec): its own short flow beside the booking. "Back
@@ -94,7 +95,7 @@ export function emptyValues(data: BookData, apprentice = false): BookValues {
     booker: { ...blankPerson(), firstName: data.known?.firstName ?? '', lastName: data.known?.lastName ?? '', email: data.known?.email ?? '' },
     others: [], phone: data.known?.phone ?? '',
     contribute: null, hoursPerWeek: null, skills: [], exchange: '', exchangeNote: '', dailyWork: '',
-    about: data.known?.about ?? '', whatBrings: data.known?.whatBrings ?? '', heardFrom: '', showProfile: true,
+    about: data.known?.about ?? '', whatBrings: data.known?.whatBrings ?? '', living: data.known?.living ?? {}, heardFrom: '', showProfile: true,
   }
 }
 
@@ -127,11 +128,22 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   // The apprentice program's own flow: about it, three questions, then the same details, about you and account screens
   const program = mode === 'new' ? apprenticeProgram() : null
   const applying = !!program && v.track === 'apprentice'
+  const room = data.rooms.find(r => r.id === v.itemId) ?? null
+  // One card per kind; the chosen kind (or the kind of a ?room= link) decides what the calendar shows
+  const kinds = useMemo(() => linkedFirst(kindInfos(data.rooms), data.prefill.room), [data.rooms, data.prefill.room])
+  // The card chosen; answers kept from before a card was split ("Glass house") fall back to the place's own card
+  const chosen = (kinds.some(k => k.name === v.kind) ? v.kind : '') || (room ? cardOf(kinds, room.id)?.name ?? '' : '')
+  const chosenKind = kinds.find(k => k.name === chosen) ?? null
+  const isCamp = !!chosenKind?.tags.includes('campsite')
+  // The two questions about daily life here: everyone but campers (lib/living-questions.ts)
+  const asksLiving = applying || !isCamp
+  const aboutKnown = signedIn && (data.known?.about ?? '').trim().length >= 3 && (data.known?.whatBrings ?? '').trim().length >= 3
+    && !(asksLiving && livingMissing(data.known?.living ?? {}))
   const steps: StepKey[] = useMemo(() => {
     if (applying) {
       const a: StepKey[] = ['program', 'apply']
       if (!signedIn || !knownPhone) a.push('contact')
-      if (!signedIn || (data.known?.about ?? '').trim().length < 3 || (data.known?.whatBrings ?? '').trim().length < 3) a.push('about')
+      if (!aboutKnown) a.push('about')
       if (!signedIn) a.push('share')
       a.push('check')
       return a
@@ -140,12 +152,12 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     const s: StepKey[] = ['room', 'dates', 'who', 'time']
     if (v.contribute) s.push('help')
     if (!signedIn || !knownPhone || mode === 'edit') s.push('contact')
-    if (!signedIn || (data.known?.about ?? '').trim().length < 3 || (data.known?.whatBrings ?? '').trim().length < 3 || mode === 'edit') s.push('about')
+    if (!aboutKnown || mode === 'edit') s.push('about')
     // Your account, its own screen; signed in, they have one and chose who sees them when they joined
     if (!signedIn) s.push('share')
     s.push('check')
     return s
-  }, [signedIn, data.known, knownPhone, mode, v.contribute, applying])
+  }, [signedIn, aboutKnown, knownPhone, mode, v.contribute, applying])
   const [i, setI] = useState(mode === 'edit' ? steps.length - 1 : 0)
   const step = steps[Math.min(i, steps.length - 1)]
   // The bar and "Step 4 of 9" count the same screens, and the count never changes with an answer (the re-test, 29 Nov:
@@ -188,13 +200,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     try { sessionStorage.setItem(saveKey.current, JSON.stringify({ v, i })) } catch { /* full or private */ }
   }, [mode, v, i])
 
-  const room = data.rooms.find(r => r.id === v.itemId) ?? null
   const adults = 1 + v.others.filter(p => !p.isChild).length
-  // One card per kind; the chosen kind (or the kind of a ?room= link) decides what the calendar shows
-  const kinds = useMemo(() => linkedFirst(kindInfos(data.rooms), data.prefill.room), [data.rooms, data.prefill.room])
-  // The card chosen; answers kept from before a card was split ("Glass house") fall back to the place's own card
-  const chosen = (kinds.some(k => k.name === v.kind) ? v.kind : '') || (room ? cardOf(kinds, room.id)?.name ?? '' : '')
-  const chosenKind = kinds.find(k => k.name === chosen) ?? null
   // The calendar of a kind: a night is taken only when every bed or room of that kind is
   // Nights closed for a private event show as taken too; a request being changed keeps the nights it had
   const own = mode === 'edit' && initial ? { checkIn: initial.checkIn, checkOut: initial.checkOut } : undefined
@@ -203,7 +209,6 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   const closedOn = closedHit(data.closed, v, own)
   // Work-trade in words that fit the place: a dorm bed is paid by the hours; any other place costs the difference
   const isDorm = !!chosenKind?.tags.includes('dorm-bed')
-  const isCamp = !!chosenKind?.tags.includes('campsite')
   const tradeLine = isCamp
     ? `Work-trade: your hours pay for the campsite. Food is ${fmtMoney(foodPerDay())} a day.`
     : isDorm
@@ -254,8 +259,9 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     }
     // Both questions about them are needed (Sonia, 28 Nov: "all these questions except photo should be required"); a request
     // made before keeps working when it's changed from the private link
-    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us who you are: a line or two is plenty.'
+    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us what you do and what you are working on: a line or two is plenty.'
     if (k === 'about' && mode === 'new' && v.whatBrings.trim().length < 3) return `Tell us what brings you to ${COMMUNITY_NAME}: a line or two is plenty.`
+    if (k === 'about' && mode === 'new' && asksLiving) { const q = livingMissing(v.living ?? {}); if (q) return q.missing }
     const joining = mode === 'new' && !signedIn && v.account !== 'guest'
     if (k === 'share' && joining && !goodPassword(password)) return 'Choose a password of 8 characters or more, or continue as a guest.'
     if (k === 'check' && joining && !goodPassword(password)) return 'Choose your password again (the page forgot it), or continue as a guest.'
@@ -268,7 +274,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     if (p) {
       setError(p)
       // The field that needs an answer gets the focus
-      if (step === 'about') document.getElementById(v.about.trim().length < 3 ? 'sb-about' : 'sb-brings')?.focus()
+      if (step === 'about') document.getElementById(v.about.trim().length < 3 ? 'sb-about' : v.whatBrings.trim().length < 3 ? 'sb-brings' : `sb-${livingMissing(v.living ?? {})?.key}`)?.focus()
       if (step === 'share') document.getElementById('sb-acct-pass')?.focus()
       if (step === 'check' && steps.includes('share') && !p.startsWith('One moment')) setI(steps.indexOf('share'))
       return
@@ -283,7 +289,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
       apprentice: true,
       people: [{ ...v.booker, isChild: false, age: null }], phone: cleanPhone(v.phone),
       answers: {
-        about: v.about, what_brings_you: v.whatBrings, heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp,
+        about: v.about, what_brings_you: v.whatBrings, ...v.living, heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp,
         apprentice: { start: app.start, tracks: app.tracks, scholarship: app.scholarship, scholarship_note: app.scholarship ? app.scholarshipNote : '' },
         ...(signedIn ? {} : { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' }),
       },
@@ -294,7 +300,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
       people: [{ ...v.booker, isChild: false, age: null }, ...v.others.map(p => ({ ...p, age: p.isChild ? Number(p.age) : null, email: p.isChild ? '' : p.email }))],
       phone: cleanPhone(v.phone), contribute: !!v.contribute, hoursPerWeek: v.contribute ? v.hoursPerWeek : null, skills: v.contribute ? v.skills : [],
       answers: {
-        about: v.about, what_brings_you: v.whatBrings, daily_work: v.contribute ? v.dailyWork : '', exchange_experience: v.contribute ? experienceText(v.exchange, v.exchangeNote) : '',
+        about: v.about, what_brings_you: v.whatBrings, ...(asksLiving ? v.living : {}), daily_work: v.contribute ? v.dailyWork : '', exchange_experience: v.contribute ? experienceText(v.exchange, v.exchangeNote) : '',
         heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp, ...(isCamp && v.campSpot ? { camp_spot: v.campSpot } : {}),
         // A guest's profile isn't shown to members; on site, people see their name and photo
         ...(signedIn ? {} : mode === 'new' ? { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' } : { show_profile: v.showProfile }),
@@ -352,7 +358,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     time: [(isDorm ? workTradeLine(fmtMoney) : isCamp && workTradeHours() ? `From ${workTradeHours()} hours a week${workTradeLength()}, your hours pay for the campsite. Food is ${fmtMoney(foodPerDay())} a day.` : workTradeHours() ? `From ${workTradeHours()} hours a week${workTradeLength()}, your hours pay for a dorm bed: ${chosenKind ? oneIn(chosenKind) : 'another place'} costs the difference, plus ${fmtMoney(foodPerDay())} a day for food.` : null) ?? 'Discounts, or full work-trade for a dorm bed, depend on the hours.', hoursOffLine(fmtMoney) && `Under ${workTradeHours() ?? 20} hours${workTradeLength() ? ', or a shorter stay' : ''}: ${hoursOffLine(fmtMoney)}.`].filter(Boolean).join(' '),
     help: 'Pick any that fit. We\'ll talk it through.',
     contact: v.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll write to you on WhatsApp within 48 hours.",
-    about: `This is how ${COMMUNITY_NAME} meets you: the team reads it before writing to you, and it's on your profile if you share it. A few lines are plenty.`,
+    about: `This is how ${COMMUNITY_NAME} meets you: the team reads it before writing to you. ${asksLiving ? 'The first two answers are on your profile if you share it, the last two never are' : "It's on your profile if you share it"}. A few lines are plenty.`,
     share: mode === 'edit' ? 'Choose whether other members see your profile. Your email, WhatsApp and stay details are only for the team.' : `Create your ${COMMUNITY_NAME} Portal account with this request, or continue as a guest.`,
     check: applying ? 'An application, not a booking: nothing to pay until the team says yes.' : "A request, not a commitment: you'll read and accept the agreements before paying.",
     program: program?.summary ?? '',
@@ -405,7 +411,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   /** Check and send's rows about them, the same for a stay request and an apprentice application */
   const youRows: SummaryRow[] = [
     ...(steps.includes('contact') ? [{ icon: 'phone' as const, label: v.noWhatsapp ? 'You · phone (no WhatsApp)' : 'You', value: [fullName, showPhone(cleanPhone(v.phone)), signedIn ? null : v.booker.email].filter(Boolean).join(' · '), onEdit: () => go('contact'), full: true }] : []),
-    ...(steps.includes('about') ? [{ icon: 'chat' as const, label: 'About you', value: [v.about, v.whatBrings].filter(Boolean).join(' · ') || 'Nothing yet', onEdit: () => go('about'), full: true }] : []),
+    ...(steps.includes('about') ? [{ icon: 'chat' as const, label: 'About you', value: [v.about, v.whatBrings, ...(asksLiving ? LIVING_QUESTIONS.map(q => v.living?.[q.key]) : [])].filter(Boolean).join(' · ') || 'Nothing yet', onEdit: () => go('about'), full: true }] : []),
     ...(steps.includes('share') ? [mode === 'new'
       ? { icon: (v.account === 'guest' ? 'user' : 'key') as IconName, label: 'Your account', value: v.account === 'guest' ? 'Continue as a guest: your name and photo, on site only' : `Create account: ${v.booker.email} · ${v.showProfile ? 'profile shared with members' : 'profile private'}`, onEdit: () => go('share'), full: true }
       : { icon: (v.showProfile ? 'users' : 'lock') as IconName, label: 'Who sees you', value: v.showProfile ? 'Shared with members' : 'Private: your name, on site only', onEdit: () => go('share'), full: true }] : []),
@@ -649,14 +655,26 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
           {step === 'about' && (
             <div className="sb-fields sb-about">
               {mode === 'new' && <PhotoPick value={v.photo ?? ''} current={data.known?.avatar} signedIn={signedIn} onChange={p => set('photo', p)} />}
-              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">Who are you, in a few words?</span></label>
-              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="e.g. Designer from Madrid, learning permaculture, happiest cooking for twenty"
+              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">What do you do, and what are you working on at the moment?</span></label>
+              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="e.g. Developer from Madrid, finishing a client project, happiest cooking for twenty"
                 aria-invalid={!!shown && v.about.trim().length < 3} aria-describedby={shown && v.about.trim().length < 3 ? 'sb-about-miss' : undefined} />
               {shown && mode === 'new' && v.about.trim().length < 3 && <p id="sb-about-miss" className="sb-miss">A line or two is plenty.</p>}
-              <label className="sb-q" htmlFor="sb-brings"><span className="sb-ask">What brings you to {COMMUNITY_NAME}?</span></label>
-              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="What you hope to find, learn or bring here"
+              <label className="sb-q" htmlFor="sb-brings"><span className="sb-ask">What brings you to {COMMUNITY_NAME}, and what would you like to add?</span></label>
+              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="e.g. A quiet month to write. I can fix bikes and run a pasta night"
                 aria-invalid={!!shown && v.whatBrings.trim().length < 3} aria-describedby={shown && v.whatBrings.trim().length < 3 ? 'sb-brings-miss' : undefined} />
               {shown && mode === 'new' && v.whatBrings.trim().length < 3 && <p id="sb-brings-miss" className="sb-miss">A line or two is plenty.</p>}
+              {asksLiving && LIVING_QUESTIONS.map(q => {
+                const val = v.living?.[q.key] ?? ''
+                const miss = !!shown && mode === 'new' && val.trim().length < 3
+                return (
+                  <Fragment key={q.key}>
+                    <label className="sb-q" htmlFor={`sb-${q.key}`}><span className="sb-ask">{q.ask}</span></label>
+                    <textarea id={`sb-${q.key}`} className="v4-input" rows={3} value={val} onChange={e => set('living', { ...v.living, [q.key]: e.target.value })} maxLength={1000} placeholder={q.example}
+                      aria-invalid={miss} aria-describedby={miss ? `sb-${q.key}-miss` : undefined} />
+                    {miss && <p id={`sb-${q.key}-miss`} className="sb-miss">A line or two is plenty.</p>}
+                  </Fragment>
+                )
+              })}
               {!signedIn && !data.via.channel && <>
                 <label className="sb-q" htmlFor="sb-heard"><span className="sb-ask">How did you hear about us? <small>optional</small></span></label>
                 <input id="sb-heard" className="v4-input" value={v.heardFrom} onChange={e => set('heardFrom', e.target.value)} maxLength={200} placeholder="A friend, Instagram, Workaway…" />
