@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
+import { Button } from '@/core/components/v4'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { CIRCLE_COLORS, CIRCLE_EMOJIS, emojiFor, slugFor } from '@/modules/m04-blueprint/lib/circle-setup'
 
@@ -50,10 +51,7 @@ export function AddCircleButton() {
   const lbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '12px 0 5px' }
   return (
     <>
-      <button onClick={() => setOpen(true)} style={{
-        fontSize: 13, fontWeight: 600, color: 'var(--m17, var(--m7))', background: 'var(--surface)', whiteSpace: 'nowrap',
-        border: '1px solid color-mix(in srgb, var(--m17, var(--m7)) 40%, var(--rule))', borderRadius: 8, padding: '7px 14px', cursor: 'pointer',
-      }}>+ Add circle</button>
+      <Button size="sm" icon="plus" onClick={() => setOpen(true)}>Add circle</Button>
       {open && (
         <div role="dialog" aria-label="Add a circle" onClick={e => { if (e.target === e.currentTarget && !busy) close() }}
           style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>

@@ -31,6 +31,9 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
   return { ok: !!res?.ok, data }
 }
 
+/** The team's parts of the page: the week everyone reads, where its hands go, who does what kind of work, and the board's own rows */
+const PARTS = [{ key: 'week', label: 'The week' }, { key: 'plan', label: 'Plan it' }, { key: 'people', label: 'People and days off' }, { key: 'setup', label: 'Set up' }] as const
+
 export default function SchedulePage(props: {
   team: boolean; today: string; thisWeek: string; week: string; settings: Settings
   duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; heads: Headcount[]; food: FoodNeed[]; myAway: DayOff[]; sizes: Record<string, number>; plan: WeekPlan | null; review: WeekReview | null; initialError: string
@@ -48,6 +51,7 @@ export default function SchedulePage(props: {
   const [sizes, setSizes] = useServerState(props.sizes)
   const [plan, setPlan] = useServerState(props.plan)
   const [editing, setEditing] = useState<{ day: string; duty: string } | null>(null)
+  const [part, setPart] = useState<(typeof PARTS)[number]['key']>('week')
   const days = weekDays(week)
 
   const weekLinks = useMemo(() => {
@@ -77,13 +81,22 @@ export default function SchedulePage(props: {
 
   return (
     <div className="v4-page sched">
-      <PageHeader title="Weekly schedule"
-        subtitle={<>Who cooks, cleans and holds which role each day, from who is on site. Next week is up every {publishDay}. Want to change something? Raise it in person with the team.</>} />
+      <PageHeader title="Schedule"
+        subtitle={team ? 'Who cooks, cleans and holds which role each day.' : <>Who cooks, cleans and holds which role each day. Next week is up every {publishDay}. Want to change something? Raise it in person with the team.</>} />
       {error && <p className="v4-hint" style={{ color: 'var(--rv-bad, #b91c1c)' }}>{error}</p>}
 
-      <ChipRow>
+      {/* The team's own parts, one at a time instead of eight sections under each other (Roux, 28 Dec 2026) */}
+      {team && (
+        <div className="v4-seg sched-parts" role="group" aria-label="Schedule">
+          {PARTS.map(p => <button key={p.key} type="button" className={part === p.key ? 'on' : undefined} aria-pressed={part === p.key} onClick={() => setPart(p.key)}>{p.label}</button>)}
+        </div>
+      )}
+
+      {(part === 'week' || part === 'plan') && <ChipRow>
         {weekLinks.map(w => <Chip key={w.monday} on={w.monday === week} onClick={() => router.push(`/schedule?week=${w.monday}`)}>{w.label}</Chip>)}
-      </ChipRow>
+      </ChipRow>}
+
+      {part === 'week' && <>
 
       <div className="sched-bar">
         <div>
@@ -129,7 +142,7 @@ export default function SchedulePage(props: {
       )}
       {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
 
-      {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows below: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
+      {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows under Set up: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
         <>
         <DayView team={team} days={days} today={today} duties={active} regulars={regulars} slots={slots} sizes={sizes} onSite={onSite} daysOff={daysOff} heads={props.heads}
           busy={!!busy} onSave={async (day, dutyId, names) => !!(await act('cell', { action: 'cell', day, duty_id: dutyId, names }))} />
@@ -234,7 +247,10 @@ export default function SchedulePage(props: {
 
       <MyAway initial={props.myAway} today={today} onError={setError} onChange={() => router.refresh()} />
 
-      {team && plan && <PlanWeek plan={plan} busy={busy} onSize={async (c, size, step) => {
+      </>}
+
+      {team && part === 'plan' && !plan && <p className="v4-hint">This week can’t be planned yet.</p>}
+      {team && part === 'plan' && plan && <PlanWeek plan={plan} busy={busy} onSize={async (c, size, step) => {
         const data = await act('crew' + c.duty_id, { action: 'crew_week', week, duty_id: c.duty_id, size, step_id: step, note: c.note })
         if (!data) return
         if (data.plan) setPlan(data.plan as WeekPlan)
@@ -247,13 +263,13 @@ export default function SchedulePage(props: {
         if (data?.plan) setPlan(data.plan as WeekPlan)
       }} />}
 
-      {team && props.review && <LastWeek review={props.review} />}
+      {team && part === 'plan' && props.review && <LastWeek review={props.review} />}
 
-      {team && <PeopleAndTypes rules={props.rules} people={props.people} rotaDuties={active.filter(d => d.auto_fill).map(d => d.name)} onError={setError} />}
+      {team && part === 'people' && <PeopleAndTypes rules={props.rules} people={props.people} rotaDuties={active.filter(d => d.auto_fill).map(d => d.name)} onError={setError} />}
 
-      {team && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
+      {team && part === 'people' && <DaysOff daysOff={daysOff} today={today} onChange={setDaysOff} onError={setError} onSlots={() => router.refresh()} />}
 
-      {team && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
+      {team && part === 'setup' && <TeamSetup duties={duties} regulars={regulars} settings={settings} onDuties={setDuties} onRegulars={setRegulars}
         onSettings={setSettings} onError={setError} />}
     </div>
   )
@@ -320,7 +336,7 @@ function PlanWeek({ plan, busy, onSize, onHours, onBasis }: { plan: WeekPlan; bu
         </table>
       </div>
       {moves.length > 0 && <p className="v4-hint">Coming and going: {moves.join(' · ')}</p>}
-      {!plan.crews.length ? <p className="v4-hint">No crews to point yet. Add one in Team setup (section Crew, not filled from the rota), or the living brain proposes one for the step that is now.</p> : (
+      {!plan.crews.length ? <p className="v4-hint">No crews to point yet. Add one under Set up (section Crew, not filled from the rota), or the living brain proposes one for the step that is now.</p> : (
         <ul className="sched-crews">
           {plan.crews.map(c => {
             const size = c.size ?? c.per_day

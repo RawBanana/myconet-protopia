@@ -94,7 +94,7 @@ Changes marked **Done here** are in this branch and only show with `"designRevie
 | `at` | A social handle | 0 | — | keep |  |
 | `up` | Close a dropdown / show less | 2 | m01-network/NetworkSidebar, ui/select | keep |  |
 | `sun` | Light mode | 4 | home/lib/at-a-glance, m04-blueprint/BlueprintClient, m04-blueprint/AboutV4, ThemeToggle | keep, move a use | Also Energy & water (at a glance). Mild. |
-| `moon` | Dark mode | 2 | m04-blueprint/BlueprintClient, ThemeToggle | keep |  |
+| `moon` | Stay with us (menu): nights here; dark mode | 2 | m04-blueprint/BlueprintClient, ThemeToggle | keep |  |
 | `check-circle` | Confirmed, all done | 3 | m15-bookings/ItemModal, m06-agreements/AgreementFormClient, app/auth/reset-password/page | keep |  |
 | `image` | A picture, the look | 3 | admin/UsersAdminClient, BannerImage, m04-blueprint/BlueprintClient | keep |  |
 | `bowl` | Food | 1 | home/lib/at-a-glance | keep | Food also uses `sprout` (About): use `bowl` for food everywhere. |

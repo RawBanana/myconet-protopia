@@ -6,13 +6,17 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { menuGroups } from '@/core/lib/nav'
+import { moduleOn } from '@/core/lib/modules'
+import { isAdmin, isCircleAdmin, isJoiningOrAbove } from '@/core/lib/roles'
+import { fits, mayOpen, PLACES, WORDS } from '@/core/lib/places'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { ASK_EVENT } from '@/modules/assistant/AssistantChat'
 import { LISTED } from '@/core/lib/listed'
 import { fmtDate } from '@/core/lib/format'
 
 /**
- * Top bar search: pages, members, projects, proposals, events and circles, each
+ * Search, in the top bar and in the phone's menu: every page by its name or another word for it, and what people come to do
+ * before anything is typed (Roux, 28 Dec 2026), members, projects, proposals, events and circles, each
  * fetched with the viewer's own session (RLS decides what they may see). The last
  * result always hands the question to the "Ask <community>" assistant.
  * ⌘K / Ctrl+K focuses it; arrows move; Enter opens; Esc closes.
@@ -20,16 +24,34 @@ import { fmtDate } from '@/core/lib/format'
 
 interface Hit { group: string; label: string; detail?: string; href?: string; ask?: string }
 
-// The pages the menu shows (the v4 menu's names and addresses with the v4 look). Admin pages
-// stay out: they redirect anyone who can't open them.
-const PAGES = [
-      ...menuGroups(COMMUNITY_NAME).filter(g => g.label !== 'Admin').flatMap(g => g.items).map(i => ({ name: i.name, href: i.href })),
-      // Off the v4 menu but still pages people look for
-      { name: 'Join', href: '/join' },
-      { name: 'Achievements', href: '/achievements' },
-    ]
+const MENU = menuGroups(COMMUNITY_NAME).flatMap(g => g.items.map(i => ({ ...i, under: g.label })))
 
-export default function TopBarSearch() {
+/** The pages this person can open, best fit first: the menu's own, then the pages inside them (core/lib/places.ts) */
+function pagesFor(term: string, role: string): Hit[] {
+  const can = { team: isCircleAdmin(role), admin: isAdmin(role) }
+  // Bookings and Data gaps let in admins (and the hospitality lead, who has them in the menu); the Inbox admins only
+  const own = MENU.filter(i => (!i.admin || can.team) && (can.admin || !['inbox', 'bookings', 'gaps'].includes(i.key)))
+    .map(i => ({ name: i.name, href: i.href, under: i.under, fit: fits(i.name, WORDS[i.key] ?? '', term) + .5 }))
+  const inner = PLACES.filter(p => mayOpen(p.who, can) && (!p.module || moduleOn(p.module)))
+    .map(p => ({ name: p.name, href: p.href, under: p.under, fit: fits(p.name, p.words ?? '', term) }))
+  return [...own, ...inner].filter(p => p.fit >= 1).sort((a, b) => b.fit - a.fit).slice(0, 7)
+    .map(p => ({ group: 'Pages', label: p.name, detail: p.under, href: p.href }))
+}
+
+/** Before anything is typed: what people come to do */
+const actsFor = (role: string): Hit[] => {
+  const can = { team: isCircleAdmin(role), admin: isAdmin(role) }
+  return PLACES.filter(p => p.act && mayOpen(p.who, can) && (!p.module || moduleOn(p.module)))
+    .map(p => ({ group: 'Do', label: p.name, detail: p.under, href: p.href }))
+}
+
+export default function TopBarSearch({ role = '', inMenu = false, onGo }: {
+  /** Empty when signed out: only the pages everyone reads */
+  role?: string
+  /** In the phone's menu sheet: full width, the results push the menu down instead of floating over it */
+  inMenu?: boolean
+  onGo?: () => void
+}) {
   const router = useRouter()
   const circles = useCircles()
   const [q, setQ] = useState('')
@@ -55,10 +77,10 @@ export default function TopBarSearch() {
     const term = q.trim().toLowerCase()
     if (!term) return []
     return [
-      ...PAGES.filter(p => p.name.toLowerCase().includes(term)).map(p => ({ group: 'Pages', label: p.name, href: p.href })),
+      ...pagesFor(term, role),
       ...circles.list.filter(c => c.name.toLowerCase().includes(term)).map(c => ({ group: 'Circles', label: `${c.emoji} ${c.name}`, href: '/circles' })),
     ]
-  }, [q, circles])
+  }, [q, circles, role])
 
   useEffect(() => {
     const term = q.trim()
@@ -85,7 +107,7 @@ export default function TopBarSearch() {
     return () => { cancelled = true; clearTimeout(t) }
   }, [q])
 
-  const results: Hit[] = q.trim() ? [...local, ...hits, { group: 'Ask', label: `Ask ${COMMUNITY_NAME}: “${q.trim()}”`, ask: q.trim() }] : []
+  const results: Hit[] = q.trim() ? [...local, ...hits, { group: 'Ask', label: `Ask ${COMMUNITY_NAME}: “${q.trim()}”`, ask: q.trim() }] : role && isJoiningOrAbove(role) ? actsFor(role) : []
   useEffect(() => { setActive(0) }, [q])
 
   const choose = (h: Hit | undefined) => {
@@ -94,17 +116,18 @@ export default function TopBarSearch() {
     inputRef.current?.blur()
     if (h.ask) window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: h.ask }))
     else if (h.href) router.push(h.href)
+    onGo?.()
   }
 
   return (
-    <div ref={boxRef} className="topbar-search" style={{ flex: 1, maxWidth: 420, marginLeft: 16, position: 'relative' }}>
+    <div ref={boxRef} className={inMenu ? 'mv4-search' : 'topbar-search'} style={inMenu ? undefined : { flex: 1, maxWidth: 420, marginLeft: 16, position: 'relative' }}>
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 999,
         border: `1px solid ${open ? 'var(--accent-color)' : 'var(--rule)'}`, background: open ? 'var(--surface)' : 'var(--bg-2)', color: 'var(--ink-3)',
       }}>
         {/* Design review: the set's search icon instead of a hand-made one */}
         <Icon name="search" size={16} />
-        <input ref={inputRef} value={q} placeholder="Search members, tasks, events… or ask a question"
+        <input ref={inputRef} value={q} placeholder={inMenu ? 'Find a page, person or task' : 'Find a page, person, task or event, or ask a question'}
           aria-label="Search" role="combobox" aria-expanded={open && results.length > 0}
           onChange={e => { setQ(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)}
           onKeyDown={e => {
@@ -113,12 +136,12 @@ export default function TopBarSearch() {
             else if (e.key === 'Enter') { e.preventDefault(); choose(results[active]) }
             else if (e.key === 'Escape') { setOpen(false); inputRef.current?.blur() }
           }}
-          style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: 'var(--ink)', fontSize: 13 }} />
-        <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-4)', padding: '1px 5px', border: '1px solid var(--rule)', borderRadius: 4, flexShrink: 0 }}>⌘K</span>
+          style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: 'var(--ink)', fontSize: inMenu ? 16 : 13 }} />
+        {!inMenu && <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-4)', padding: '1px 5px', border: '1px solid var(--rule)', borderRadius: 4, flexShrink: 0 }}>⌘K</span>}
       </div>
 
       {open && results.length > 0 && (
-        <div role="listbox" style={{
+        <div role="listbox" style={inMenu ? { padding: '6px 0' } : {
           position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 60, maxHeight: 420, overflowY: 'auto',
           background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.14)', padding: 6,
         }}>

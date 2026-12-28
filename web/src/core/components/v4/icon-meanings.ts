@@ -82,7 +82,7 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "at": { means: "A social handle", verdict: 'keep' },
   "up": { means: "Close a dropdown / show less", verdict: 'keep' },
   "sun": { means: "Light mode", verdict: 'move a use' },
-  "moon": { means: "Dark mode", verdict: 'keep' },
+  "moon": { means: "Stay with us (menu): nights here; dark mode", verdict: 'keep' },
   "check-circle": { means: "Confirmed, all done", verdict: 'keep' },
   "image": { means: "A picture, the look", verdict: 'keep' },
   "bowl": { means: "Food", verdict: 'keep' },

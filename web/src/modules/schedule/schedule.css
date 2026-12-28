@@ -163,3 +163,7 @@
 .sched .sched-voice-row { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .sched .sched-voice-row textarea { flex: 1 1 16rem; min-width: 0; font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--rv-line, #d4d4d8); border-radius: 8px; resize: vertical; }
 .sched .sched-voice-result ul { list-style: none; padding: 0; margin: 0.25rem 0 0.5rem; display: grid; gap: 0.25rem; }
+
+.sched-parts { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 12px; }
+.sched-parts button { white-space: nowrap; }
+@media (max-width: 768px) { .sched-parts button { min-height: 40px; } }

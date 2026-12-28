@@ -22,7 +22,7 @@ const PersonPanel = dynamic(() => import('@/modules/m20-stays/admin/PersonPanel'
 
 /**
  * People › Who's who (Roux, 23 Dec 2026): one row per person, seen through one team's glasses at a time. The lens picks the
- * columns and the questions on top; a question's number opens exactly the people it counts. The row opens their page
+ * columns and the questions under the groups; a question's number opens exactly the people it counts. The row opens their page
  * (/people/<id>), where everything about them is in one place. The lens is remembered by this browser.
  */
 
@@ -48,6 +48,7 @@ export default function PeopleBoard({ people, today, lenses, cook, loose, panels
 
   const question = lens.questions.find(x => x.key === asked) ?? null
   const answers = lens.questions.map(x => { const list = people.filter(p => x.who(p, today)); return { x, n: list.length, value: x.value ? x.value(list) : String(list.length) } })
+  const asks = answers.filter(a => a.n > 0 && a.x.key !== 'here' && a.x.key !== 'asking')
   const counts = useMemo(() => Object.fromEntries(WHERES.map(w => [w, people.filter(p => p.where === w).length])) as Record<Where, number>, [people])
   // A search looks through everyone, whatever is picked: the person you look for may have left
   const shown = people.filter(p => q.trim() ? matches(p, q) : question ? question.who(p, today) : where === 'all' || p.where === where)
@@ -59,19 +60,6 @@ export default function PeopleBoard({ people, today, lenses, cook, loose, panels
         actions={cook ? undefined : <Button size="sm" icon="plus" href="/admin/stays/new">Add a stay or lead</Button>} />
       <PeopleTabs on="team" cook={cook} />
 
-      <div className="ppl-lenses" role="group" aria-label="See people as">
-        <span>See it as</span>
-        {lenses.map(k => { const l = LENSES.find(x => x.key === k)!; return <button key={k} type="button" className={`v4-chip${l.key === lens.key ? ' v4-chip--on' : ''}`} aria-pressed={l.key === lens.key} onClick={() => pickLens(k)}>{l.label}</button> })}
-      </div>
-
-      <div className="ppl-asks">
-        {answers.map(({ x, n, value }) => (
-          <button key={x.key} type="button" className={`ppl-ask${asked === x.key ? ' on' : ''}${x.alert && n ? ' ppl-ask--do' : ''}`} aria-pressed={asked === x.key} disabled={!n}
-            onClick={() => { setAsked(asked === x.key ? null : x.key); setQ('') }}>
-            <b>{value}</b><span>{x.label}</span>
-          </button>
-        ))}
-      </div>
       {lens.key === 'laundry' && loose > 0 && <p className="ppl-note"><Icon name="alert" size={16} /> {loose} open laundry {loose === 1 ? 'request has' : 'requests have'} no person yet. <Link href="/laundry">Open Laundry</Link></p>}
 
       <div className="ppl-bar">
@@ -81,8 +69,24 @@ export default function PeopleBoard({ people, today, lenses, cook, loose, panels
             return <button key={w} type="button" className={`v4-chip${on ? ' v4-chip--on' : ''}`} aria-pressed={on} onClick={() => { setWhere(w); setAsked(null); setQ('') }}>{w === 'all' ? 'Everyone' : WHERE_LABEL[w]} <small>{w === 'all' ? people.length : counts[w]}</small></button>
           })}
         </div>
-        <label className="ppl-search"><Icon name="search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name, bed, phone, duty…" aria-label="Search everyone" /></label>
+        <span className="ppl-tools">
+          {lenses.length > 1 && (
+            <select className="v4-select ppl-lens" value={lens.key} aria-label="See people as" onChange={e => pickLens(e.target.value as LensKey)}>
+              {lenses.map(k => <option key={k} value={k}>For {LENSES.find(x => x.key === k)!.label.toLowerCase()}</option>)}
+            </select>
+          )}
+          <label className="ppl-search"><Icon name="search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name, bed, phone, duty…" aria-label="Search everyone" /></label>
+        </span>
       </div>
+      {/* The lens's questions, only those with an answer. Here now and Asking are the groups just above (Roux, 28 Dec 2026) */}
+      {asks.length > 0 && (
+        <div className="v4-chiprow ppl-asks">
+          {asks.map(({ x, value }) => (
+            <button key={x.key} type="button" className={`v4-chip${asked === x.key ? ' v4-chip--on' : x.alert ? ' ppl-ask--do' : ''}`} aria-pressed={asked === x.key}
+              onClick={() => { setAsked(asked === x.key ? null : x.key); setQ('') }}>{x.label} <b>{value}</b></button>
+          ))}
+        </div>
+      )}
       {question && <p className="ppl-note">{question.label}: {shown.length} {shown.length === 1 ? 'person' : 'people'}. <button type="button" onClick={() => setAsked(null)}>Show all again</button></p>}
 
       {shown.length === 0 ? <EmptyState icon="users" title={q ? 'Nobody matches' : 'Nobody here'} text={q ? 'Try part of a name, a bed like D1-3, or a phone number.' : 'Pick another group above.'} /> : (
