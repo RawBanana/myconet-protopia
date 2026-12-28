@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { scheduleApi } from '@/modules/schedule/gate'
+import { readVoice } from '@/modules/schedule/voice'
 import {
-  buildWeek, asHours, savePersonHours, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
+  buildWeek, asHours, saveHoursBasis, savePersonHours, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
   readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
@@ -30,7 +31,10 @@ const fail = (e: unknown, status = 500) =>
  *   ongoing { profile_id, ongoing }  their stay has no fixed end (its check-out is the latest they'd leave)
  *   crew_week { week, duty_id, size, step_id, note }   a crew's size that week (0–6; null = its usual number) and the
  *                                  step in the order of events it works for; a draft week is filled again
+ *   hours_basis { basis, week }   plan people at the fuller hours ('fuller') or what they signed up for ('signed_up')
  *   person_hours { profile_id, hours, week }   someone's own hours a week for the plan (null: from the stay or type)
+ *   voice { week, text }           spoken feedback on the board: the changes the assistant proposes (nothing is saved;
+ *                                  the team applies them with cell, off and person_hours)
  * After type_rule and person the drafts ahead are filled again tonight (or with Fill again).
  */
 export async function GET(req: NextRequest) {
@@ -61,6 +65,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true }, { headers: noStore })
     }
     switch (b.action) {
+      case 'voice': {
+        const text = String(b.text ?? '').trim()
+        if (!text) return fail('Say what to change.', 400)
+        if (!isDay(b.week)) return fail('Which week?', 400)
+        const monday = mondayOf(b.week), days = weekDays(monday)
+        const [duties, { slots }, here, plan] = await Promise.all([readDuties(who.db), readWeek(who.db, monday), readOnSite(who.db, monday, days[6]), readWeekPlan(who.db, monday)])
+        const out = await readVoice({ text, days, duties, slots, here, today: who.today,
+          people: (plan?.people ?? []).map(p => ({ profile_id: p.profile_id, name: p.name, hours: Number(p.hours) })) })
+        return NextResponse.json(out, { headers: noStore })
+      }
+      case 'hours_basis': {
+        if (b.basis !== 'fuller' && b.basis !== 'signed_up') return fail('Fuller or signed up?', 400)
+        await saveHoursBasis(who.db, b.basis, who.id)
+        return NextResponse.json({ plan: isDay(b.week) ? await readWeekPlan(who.db, mondayOf(b.week)) : null }, { headers: noStore })
+      }
       case 'person_hours': {
         if (typeof b.profile_id !== 'string' || !b.profile_id) return fail('Who?', 400)
         await savePersonHours(who.db, b.profile_id, asHours(b.hours), who.id)

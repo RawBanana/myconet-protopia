@@ -8,9 +8,11 @@ import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } fr
 import { fmtDate } from '@/core/lib/format'
 import {
   addDays, crewHours, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
-  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew,
+  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew, type HoursBasis,
 } from './store'
 import { DayView } from './DayView'
+import { VoiceBox } from './VoiceBox'
+import type { VoiceChange } from './voice'
 import './schedule.css'
 
 /**
@@ -108,6 +110,22 @@ export default function SchedulePage(props: {
       )}
       {offThisWeek.length > 0 && (
         <p className="v4-hint">Off or away: {offThisWeek.map((o, i) => <span key={o.id}>{i > 0 && ' · '}<b>{o.name}</b> {o.kind === 'away' ? 'away ' : ''}{offLabel(o)}{o.note ? ` (${o.note})` : ''}</span>)}</p>
+      )}
+      {team && active.length > 0 && (
+        <VoiceBox duties={active} busy={!!busy}
+          propose={async text => {
+            const data = await act('voice', { action: 'voice', week, text })
+            return data ? { summary: String(data.summary ?? ''), changes: (data.changes ?? []) as VoiceChange[] } : null
+          }}
+          apply={async changes => {
+            for (const c of changes) {
+              const ok = c.kind === 'cell' ? await act('cell', { action: 'cell', day: c.day, duty_id: c.duty_id, names: c.names })
+                : c.kind === 'away' ? await act('off', { action: 'off', name: c.name, kind: 'away', starts_on: c.starts_on, ends_on: c.ends_on, note: c.why || null })
+                  : await act('hours', { action: 'person_hours', profile_id: c.profile_id, hours: c.hours, week })
+              if (!ok) break
+            }
+            router.refresh()
+          }} />
       )}
       {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
 
@@ -224,6 +242,9 @@ export default function SchedulePage(props: {
       }} onHours={async (profileId, hours) => {
         const data = await act('hours', { action: 'person_hours', profile_id: profileId, hours, week })
         if (data?.plan) setPlan(data.plan as WeekPlan)
+      }} onBasis={async basis => {
+        const data = await act('basis', { action: 'hours_basis', basis, week })
+        if (data?.plan) setPlan(data.plan as WeekPlan)
       }} />}
 
       {team && props.review && <LastWeek review={props.review} />}
@@ -247,7 +268,7 @@ const STEP_STATE: Record<string, string> = { now: 'now', next: 'next', running: 
  * big each crew is this week (0 to 3 for a push, e.g. the garden crew for one week), pointed at a step in the order of
  * events. The suggestion shares the hours left by where each step is (now counts most); one click takes it.
  */
-function PlanWeek({ plan, busy, onSize, onHours }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void; onHours: (profileId: string, hours: number | null) => void }) {
+function PlanWeek({ plan, busy, onSize, onHours, onBasis }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void; onHours: (profileId: string, hours: number | null) => void; onBasis: (b: HoursBasis) => void }) {
   const days = plan.days
   const moves = days.flatMap(d => [...d.arriving.map(n => `${n} arrives ${fmtDate(d.day, 'day')}`), ...d.leaving.map(n => `${n} leaves ${fmtDate(d.day, 'day')}`)])
   const planned = plan.crews.reduce((t, c) => t + (c.size ? crewHours(c, c.size) : 0), 0)
@@ -261,16 +282,29 @@ function PlanWeek({ plan, busy, onSize, onHours }: { plan: WeekPlan; busy: strin
         {plan.status === 'published' && ' This week is published: a new size shows as open seats to fill by name.'}
       </p>
       {plan.people.length > 0 && (
-        <details className="sched-hours">
+        <details className="sched-hours" open>
           <summary>Hours a week from {plan.people.length} people on the rota ({Math.round(plan.people.reduce((t, p) => t + Number(p.hours), 0))} in all)</summary>
-          <p className="v4-hint">Each person’s own number, else their stay’s hours a week (not for the team), else their stay type’s (Stay types and the rota, below). A day gets a seventh.</p>
+          <p className="v4-hint">
+            The rota gives nobody more meal and crew hours than this, and never cooking and cleaning on the same day.{' '}
+            <label>Plan people at{' '}
+              <select value={plan.hours_basis ?? 'fuller'} disabled={!!busy} onChange={e => onBasis(e.target.value as HoursBasis)}>
+                <option value="fuller">the fuller hours: their stay type’s, even if they signed up for less (they can ask for less)</option>
+                <option value="signed_up">the hours they signed up for</option>
+              </select>
+            </label>. A number set for someone below wins. A day gets a seventh.
+          </p>
           <ul>
             {plan.people.map(p => (
               <li key={p.profile_id}>
-                <span>{p.name}</span> <span className="sched-muted">{STAY_TYPE_LABEL[p.type] ?? p.type} · {HOURS_FROM[p.source]}</span>{' '}
+                <span>{p.name}</span> <span className="sched-muted">{STAY_TYPE_LABEL[p.type] ?? p.type} · {HOURS_FROM[p.source]}
+                  {p.signed_up != null && Number(p.signed_up) !== Number(p.hours) && <> · signed up for {Number(p.signed_up)}</>}
+                  {p.given != null && <> · {Number(p.given)} h on the board</>}</span>{' '}
                 <input type="number" min={0} max={60} step={0.5} defaultValue={Number(p.hours)} disabled={!!busy} aria-label={`${p.name}: hours a week`}
                   onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== Number(p.hours)) onHours(p.profile_id, v) }} /> h
-                {p.source === 'person' && <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, null)}>as the stay</button>}
+                {p.signed_up != null && Number(p.signed_up) < Number(p.hours) && (
+                  <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, Number(p.signed_up))}>use {Number(p.signed_up)}</button>
+                )}
+                {p.source === 'person' && <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, null)}>back to the default</button>}
               </li>
             ))}
           </ul>
