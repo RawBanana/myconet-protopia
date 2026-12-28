@@ -45,6 +45,7 @@ Where its names differ from the table above, these win, and each has its own add
 |---|---|---|
 | **Today** (each person's own first page) | `/dashboard` | Dashboard, My dashboard, Home |
 | **Your turns** | Today: someone's meals, crews and roles on the schedule | shifts, duties |
+| **Guest checklist** | `/people/checklist`: the **steps** for everyone who stays, each **automatic** or someone’s. On a guest: **Checklist** | Onboarding, to-do list, SOP |
 | **About {community}** | `/about` | Blueprint as the page's name. "The Blueprint" is the document it's built from ("Edit Blueprint") |
 | **Amenities & tools** | `/amenities` | Accommodation and Resources (one page now), Our place |
 | **The year** | `/calendar/year`: the team's plan for a year, in three layers: **Open space** (what always runs) · **Flagship programs** (ours) · **Outside organisers** (hosted by others). A program is an **Idea**, **Held** (dates kept, not public), **Confirmed** (on the public calendar) or **Dropped** | Master calendar, planner, Roadmap |

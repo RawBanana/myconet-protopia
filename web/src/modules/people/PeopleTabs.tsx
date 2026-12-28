@@ -2,12 +2,13 @@ import Link from 'next/link'
 import { ActiveInView } from '@/core/components/v4/ActiveInView'
 import './people.css'
 
-export type PeopleTab = 'team' | 'community' | 'requests' | 'roles'
+export type PeopleTab = 'team' | 'community' | 'requests' | 'checklist' | 'roles'
 
 const TABS: { key: PeopleTab; label: string; href: string; team?: boolean }[] = [
   { key: 'team', label: 'Who’s who', href: '/people' },
   { key: 'community', label: 'Community', href: '/members' },
   { key: 'requests', label: 'Requests and payments', href: '/admin/people', team: true },
+  { key: 'checklist', label: 'Guest checklist', href: '/people/checklist', team: true },
   { key: 'roles', label: 'Roles', href: '/admin/people/roles', team: true },
 ]
 

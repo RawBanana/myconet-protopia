@@ -405,3 +405,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: the lists name Protopia's own tables and functions.
 - Files: `instance/migrations/20270329900000_protopia_hub.sql`, `web/src/modules/whatsapp/team/{hub,mcp,hub-store,styles}.ts`, `HubAdmin.tsx`, `anything.ts`, `web/src/app/api/mcp/route.ts`, `web/src/app/api/admin/whatsapp/hub/route.ts`, `supabase/tests/hub-boundary.sql`.
 - Core later? No.
+
+## 2026-12-28: A checklist for every guest (Roux)
+- What: `/people/checklist` (the standard list), a checklist on each guest, "For our guests" on Today.
+- Why only here: it checks Protopia's own WhatsApp messages and Playbook steps.
+- Files: `instance/migrations/20270406900000_protopia_guest_steps.sql`, `web/src/modules/guest-steps/`, `web/src/app/people/checklist/`, one line each in `TodayV4.tsx`, `PersonPage.tsx`, `StayPage.tsx`, `PersonPanel.tsx`, `PeopleTabs.tsx`, `LiveRefresh.tsx`.
+- Core later? No.

@@ -21,6 +21,8 @@ import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
 import StillComing from '@/modules/ties/StillComing'
 import { loadStillComing, loadTies } from '@/modules/ties/ties'
+import GuestTurns from '@/modules/guest-steps/GuestTurns'
+import { loadGuestTurns } from '@/modules/guest-steps/lib'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
 import { loadMyDay } from './today-server'
@@ -44,7 +46,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -56,6 +58,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     isMember ? loadToVote(supabase, userId) : [],
     loadTies(supabase),
     STAYS_ON ? loadStillComing(supabase) : [],
+    STAYS_ON ? loadGuestTurns(supabase) : [],
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -86,6 +89,8 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
               {later.length > 0 && <p className="tdy-later">Coming up: {later.slice(0, 3).map((t, i) => <span key={t.id}>{i > 0 && ', '}<b>{t.name}</b> {t.day === nextDay(today) ? 'tomorrow' : dayWords(t.day)}</span>)}</p>}
             </section>
           )}
+
+          <GuestTurns turns={guestTurns} today={today} />
 
           <section aria-label="Your tasks">
             <SectionHead title="Your tasks" action={{ href: '/operations', label: 'Operations →' }} />

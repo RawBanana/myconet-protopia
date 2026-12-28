@@ -15,7 +15,9 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Icon, Result } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
-import { COMMUNITY_TZ, dates, dayY, money } from '../lib/show'
+import { COMMUNITY_TZ, dates, dayY, money, todayKey } from '../lib/show'
+import GuestChecklist from '@/modules/guest-steps/GuestChecklist'
+import { BOOKED } from '../lib/stages'
 import { showPhone } from '../book/PhoneField'
 import { moneyElsewhere } from '../lib/money'
 import { MIN_STAY } from '../lib/config'
@@ -133,6 +135,12 @@ export function PersonPanel({ r, ctx, stayId, decide = false, docked = false, on
               <dt>Phone</dt><dd>{(r.phone && showPhone(r.phone)) || <span className="sty-quiet">No number</span>}</dd>
               <dt>Stay</dt><dd><span className="sty-quiet">No stay yet</span></dd>
             </Sec>
+          )}
+          {d && [...BOOKED, 'left'].includes(d.stay.stage) && (
+            <section className="pp-sec">
+              <h3><Icon name="tasks" size={14} /> Checklist</h3>
+              <GuestChecklist stayId={d.stay.id} today={todayKey(COMMUNITY_TZ)} fresh={d} />
+            </section>
           )}
           {r.profileId && (ctx.access.admin || ctx.access.host) && <Presence r={r} />}
 
