@@ -15,6 +15,7 @@ import { inclVat, moneyElsewhere, stayMoney, type StayMoney } from '../lib/money
 import { clashesWith } from '../lib/clash'
 import { ClosedNote } from './ClosedNote'
 import { MinStayNote } from './MinStayNote'
+import { LIVING_QUESTIONS } from '../lib/living-questions'
 import { isShort, minStayTeam, shortRequest } from '../lib/min-stay'
 import { isCampsite } from '../lib/room-group'
 import { StatusPill } from './StatusPill'
@@ -249,6 +250,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             <dl className="sty-dl">
               <dt>What they&apos;re doing in life</dt><dd>{a.about || <span className="sty-quiet">Not said</span>}</dd>
               <dt>What brings them</dt><dd>{a.what_brings_you || <span className="sty-quiet">Not said</span>}</dd>
+              {LIVING_QUESTIONS.map(q => a[q.key] ? <Fragment key={q.key}><dt>{q.short}</dt><dd>{a[q.key]}</dd></Fragment> : null)}
               <dt>How they heard</dt><dd>{sourceLabel(stay.source_channel, stay.source_note, null, a.heard_from)}{stay.source_channel && stay.source_note && !campSite(stay.source_note) ? ` · ${stay.source_note}` : ''}{stay.entered_via === 'hand' ? ' (added by hand)' : stay.entered_via === 'portal' && stay.source_channel !== 'portal' ? ' (Stay with us, from the portal)' : ''}</dd>
               <dt>Shown to members</dt><dd>{a.show_profile === true ? 'Yes' : a.show_profile === false ? 'No' : prof ? (prof.approved ? 'In Members' : 'Not yet') : 'No profile yet'}</dd>
               {/* A row like the others (the coordinator's phone check: it was a bigger full-width line) */}

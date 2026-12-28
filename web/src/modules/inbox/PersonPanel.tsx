@@ -57,9 +57,11 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
           {row('Work-trade', stay.hours_per_week ? `${stay.hours_per_week} hours a week` : null)}
           {row('People', stay.people > 1 ? String(stay.people) : null)}
           {row('Skills', stay.skills.length ? stay.skills.join(', ') : null)}
-          {(stay.about || stay.what_brings_you) && <div style={head}>In their words</div>}
+          {(stay.about || stay.what_brings_you || stay.typical_week || stay.living_together) && <div style={head}>In their words</div>}
           {row('About', stay.about)}
           {row('Why here', stay.what_brings_you)}
+          {row('Their week', stay.typical_week)}
+          {row('Living with others', stay.living_together)}
           {(profile?.diet || profile?.allergies || profile?.role) && <div style={head}>Portal account</div>}
           {row('Member', profile?.role ? profile.role.replace(/_/g, ' ') : null)}
           {row('Diet', profile?.diet)}

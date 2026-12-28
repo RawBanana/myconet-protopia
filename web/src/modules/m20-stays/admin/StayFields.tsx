@@ -21,6 +21,7 @@ import { STAY_SETTINGS } from '../lib/config'
 import { GUEST_TYPES, GUEST_TYPE_LABEL, guestTypeOf, type GuestType } from '../lib/guest-type'
 import { moneyElsewhere, stayMoney } from '../lib/money'
 import { ROOM_GROUPS, roomGroup } from '../lib/room-group'
+import { LIVING_QUESTIONS } from '../lib/living-questions'
 import { COMMUNITY_TZ, dates, day, dayAt, dayY, endOfDay, fullName, money, sourceLabel, telLink, todayKey, waHello, whatsappLink } from '../lib/show'
 import { BOOKED, EARLY, STAGE_LABEL, STATUS_LABEL, statusOf, type Stage } from '../lib/stages'
 import { apprenticePerMonth, isApprentice, workTradeLength, workTradeOf } from '../lib/work-trade'
@@ -222,6 +223,7 @@ export function StayFields({ d, ctx, actions, reload }: { d: StayDetail; ctx: Ct
       <Sec icon="user" title="About them">
         <Inline label="What they're doing in life" kind="long" value={a.about ?? ''} can={admin} max={1000} save={v => answer('What they do', 'about', v, a.about)} />
         <Inline label="What brings them" kind="long" value={a.what_brings_you ?? ''} can={admin} max={1000} save={v => answer('What brings them', 'what_brings_you', v, a.what_brings_you)} />
+        {LIVING_QUESTIONS.map(q => <Inline key={q.key} label={q.short} kind="long" value={a[q.key] ?? ''} can={admin} max={1000} save={v => answer(q.short, q.key, v, a[q.key])} />)}
         <Inline label="Work exchange before" kind="long" value={a.exchange_experience ?? ''} can={admin} max={1000} save={v => answer('Work exchange before', 'exchange_experience', v, a.exchange_experience)} />
         <Inline label="How they heard" kind="select" value={channel} options={channelOptions} can={admin && !ownChannel} show={sourceLabel(stay.source_channel, stay.source_note, null, a.heard_from)}
           save={v => put('How they heard', { source_channel: v || null }, sourceLabel(stay.source_channel, null, null, a.heard_from), sourceLabel(v, null, null, a.heard_from))} />

@@ -22,6 +22,8 @@ export interface InboxBooking {
   wish: string | null
   about: string | null
   what_brings_you: string | null
+  typical_week: string | null
+  living_together: string | null
   hours_per_week: number | null
   skills: string[]
   /** Guest, Digital nomad, Volunteer, Apprentice, Event (set by the team, or worked out) */
@@ -85,6 +87,7 @@ export async function readBookings(db: SupabaseClient, since?: string): Promise<
       id: r.id, ref: r.ref, stage: r.stage, check_in: r.check_in, check_out: r.check_out, nights,
       place, place_short: shortPlace(place), wish: r.wish,
       about: text(r.answers?.about), what_brings_you: text(r.answers?.what_brings_you),
+      typical_week: text(r.answers?.typical_week), living_together: text(r.answers?.living_together),
       hours_per_week: r.hours_per_week, skills: r.skills ?? [],
       guest_type: GUEST_TYPE_LABEL[guestTypeOf(nights, r.hours_per_week, staff?.guest_type).type],
       role: staff?.role ?? null,

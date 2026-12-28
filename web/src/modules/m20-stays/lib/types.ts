@@ -69,6 +69,9 @@ export interface StayAnswers {
   /** "Tell us about yourself" (the profile's "What are you up to in this world?") */
   about?: string
   what_brings_you?: string
+  /** The two questions about daily life here (lib/living-questions.ts): for the team and the booker only */
+  typical_week?: string
+  living_together?: string
   daily_work?: 'no' | 'part_time' | 'full_time'
   exchange_experience?: string
   /** Camping: they choose the spot when they arrive, want one suggested, or want the forest */

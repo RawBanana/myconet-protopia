@@ -8,6 +8,7 @@ import { toGuest } from '../lib/messages'
 import { claimOnFirstOpen, issueLink, logStay, openByToken } from '../lib/server'
 import { chosenAccountSettled, finishAccount, finishChosenAccount } from '../lib/account'
 import { stayLink } from '../lib/tokens'
+import { withoutLiving } from '../lib/living-questions'
 import type { StayChargeRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
 import { STAY_SETTINGS } from '../lib/config'
 import { balanceDue, chargesTotal } from '../lib/deal'
@@ -86,7 +87,8 @@ export async function privateView(service: Db, stayId: string, personId: string)
   ])
   const { data: staff } = await service.from('stay_staff').select('guest_type').eq('stay_id', stayId).maybeSingle()
   const { data: booking } = stay.booking_id ? await service.from('bookings').select('starts_at, ends_at').eq('id', stay.booking_id).maybeSingle() : { data: null }
-  const s = stay as StayRow
+  // Someone else on the stay doesn't get what the booker wrote about living with others
+  const s = { ...(stay as StayRow), answers: (me as StayPersonRow).is_booker ? (stay as StayRow).answers : withoutLiving((stay as StayRow).answers) } as StayRow
   const others = (people ?? []).filter(p => !p.is_booker)
   const values: BookValues = {
     checkIn: s.check_in ?? '', checkOut: s.check_out ?? '', itemId: s.item_id ?? '', nothingFree: s.nothing_free, wish: s.wish ?? '',
@@ -98,6 +100,7 @@ export async function privateView(service: Db, stayId: string, personId: string)
     // "Yes: where and how long", "Yes" or "No"; anything else typed (by hand) reads as Yes with that text
     ...experienceOf(s.answers.exchange_experience),
     dailyWork: s.answers.daily_work ?? '', about: s.answers.about ?? '', whatBrings: s.answers.what_brings_you ?? '',
+    living: { typical_week: s.answers.typical_week ?? '', living_together: s.answers.living_together ?? '' },
     campSpot: s.answers.camp_spot,
     heardFrom: s.answers.heard_from ?? '', showProfile: !!s.answers.show_profile, noWhatsapp: !!s.answers.no_whatsapp,
   }

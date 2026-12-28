@@ -6,6 +6,7 @@ import { MIN_STAY, STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { createStay } from '@/modules/m20-stays/lib/create'
 import { clientIp, publicBookingOpen, turnstileOk, withinLimits } from '@/modules/m20-stays/lib/guard'
 import { campProblem } from '@/modules/m20-stays/lib/camping'
+import { livingMissing } from '@/modules/m20-stays/lib/living-questions'
 import { minStayProblem } from '@/modules/m20-stays/lib/min-stay'
 import { campRules } from '@/modules/m20-stays/lib/camping-rules-server'
 import { closedHit, closedSay } from '@/modules/m20-stays/lib/closed-days'
@@ -92,6 +93,10 @@ export async function POST(req: NextRequest) {
     roomName = chosenLabel({ name: item.name, tags: (item.tags as string[] | null) ?? [], capacity: item.capacity as number | null },
       (all ?? []).map(x => ({ name: x.name as string, tags: (x.tags as string[] | null) ?? [] })))
   }
+
+  // Everyone but campers answers the two questions about daily life here too
+  const unsaid = camping ? null : livingMissing(input.answers)
+  if (unsaid) return NextResponse.json({ error: unsaid.missing }, { status: 400 })
 
   const short = minStayProblem(MIN_STAY, input, camping)
   if (short) return NextResponse.json({ error: short }, { status: 400 })

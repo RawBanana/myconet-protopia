@@ -154,7 +154,7 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
     { icon: 'hand', label: 'Work-trade', value: s.hours_per_week ? `${s.hours_per_week} hours a week${s.skills.length ? `: ${s.skills.join(', ')}` : ''}${tradeNote}` : 'Not this time' },
     ...(s.total_amount !== null ? [{ icon: 'check-circle' as IconName, label: 'Total', value: `${money(s.total_amount, s.currency)}${x.vat ? `, ${x.vat}` : ''}${s.deal_note ? ` · ${s.deal_note}` : ''}` }] : []),
     ...(booker && v.phone ? [{ icon: 'phone' as IconName, label: noWa ? 'Phone (no WhatsApp)' : 'WhatsApp', value: showPhone(v.phone) }] : []),
-    ...(booker && (s.answers.about || s.answers.what_brings_you) ? [{ icon: 'chat' as IconName, label: 'About you', value: [s.answers.about, s.answers.what_brings_you].filter(Boolean).join(' · ') }] : []),
+    ...(booker && (s.answers.about || s.answers.what_brings_you || s.answers.typical_week || s.answers.living_together) ? [{ icon: 'chat' as IconName, label: 'About you', value: [s.answers.about, s.answers.what_brings_you, s.answers.typical_week, s.answers.living_together].filter(Boolean).join(' · ') }] : []),
     // Last and across the card, whole
     ...(dealOnly ? [{ icon: 'handshake' as IconName, label: 'Your deal', value: s.deal_note!.trim(), full: true }] : []),
   ]
