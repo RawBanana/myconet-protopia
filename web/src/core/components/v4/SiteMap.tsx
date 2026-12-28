@@ -209,7 +209,7 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
           <button type="button" onClick={() => zoomAt(1 / 1.5)} disabled={view.s <= MIN} aria-label="Zoom out"><Icon name="zoom-out" size={16} /></button>
           {view.s > 1 && <button type="button" onClick={() => { setView({ s: 1, x: 0, y: 0 }); setPicked(null) }} aria-label="Show the whole map"><Icon name="map" size={15} /></button>}
         </div>
-        {placing && <div className="v4-map__hint">Click where {placing.name} is</div>}
+        {placing && <div className="v4-map__hint">Tap where {placing.name} is</div>}
       </div>
 
       {cardBody && !placing && docked && <div ref={docRef} className={`v4-mapcard v4-mapcard--docked${wideCard ? ' v4-mapcard--wide' : ''}`} role="dialog" aria-label={card!.name}>{cardBody}</div>}
