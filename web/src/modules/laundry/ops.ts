@@ -106,11 +106,12 @@ export interface Kpis {
   turnaround: number | null
   /** Owed, by guests whose stay ends within 2 days */
   leavingOwed: number
+  leavingIds: string[]
 }
 
 /** The numbers at the top. Paid and kilos count by when they happened, in the last 7 and 30 days */
 export function kpis(rows: LaundryRequest[], stays: StayLite[], now = Date.now(), paidAt = (r: LaundryRequest) => r.paid_at): Kpis {
-  const k: Kpis = { toCollect: 0, out: 0, outLate: 0, owedCount: 0, owed: 0, owedOld: 0, paidWeek: 0, paidMonth: 0, billedMonth: 0, kgWeek: 0, bagsWeek: 0, turnaround: null, leavingOwed: 0 }
+  const k: Kpis = { toCollect: 0, out: 0, outLate: 0, owedCount: 0, owed: 0, owedOld: 0, paidWeek: 0, paidMonth: 0, billedMonth: 0, kgWeek: 0, bagsWeek: 0, turnaround: null, leavingOwed: 0, leavingIds: [] }
   const week = now - 7 * DAY, month = now - 30 * DAY
   const turn: number[] = []
   for (const r of rows) {
@@ -120,7 +121,7 @@ export function kpis(rows: LaundryRequest[], stays: StayLite[], now = Date.now()
       k.owedCount++; k.owed += r.amount ?? 0
       if (daysSince(r.weighed_at ?? r.requested_at, now) > 7) k.owedOld += r.amount ?? 0
       const s = stayFor(r, stays)
-      if (s?.check_out && Date.parse(s.check_out) - now <= 2 * DAY) k.leavingOwed += r.amount ?? 0
+      if (s?.check_out && Date.parse(s.check_out) - now <= 2 * DAY) { k.leavingOwed += r.amount ?? 0; k.leavingIds.push(r.id) }
     }
     const p = paidAt(r)
     if (r.status === 'paid' && p) {

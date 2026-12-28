@@ -80,6 +80,7 @@ test('balances group by guest, most owed first, and flag who leaves soon', () =>
   assert.equal(a[0].tone, 'bad')
   assert.match(a[0].text, /Ava \(R4\) leaves 2026-12-24 and owes \$16/)
   assert.equal(kpis(rows, s, NOW).leavingOwed, 16)
+  assert.equal(kpis(rows, s, NOW).leavingIds.length, 1)
 })
 
 test('owed money by age, and weeks of kilos and money', () => {

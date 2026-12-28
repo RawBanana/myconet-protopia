@@ -998,7 +998,8 @@ textarea.v4-input { resize: vertical; line-height: 1.55; }
 .v4-map__me { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
 .v4-map__me::after { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); transform: scale(var(--k, 1)); }
 .v4-map__me i { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; border-radius: 50%; background: rgba(26,115,232,.22); }
-.v4-map__img { width: 100%; height: auto; display: block; pointer-events: none; }
+/* 5 / 3 holds the space (and the pins' places) until the picture is there; then its own shape counts */
+.v4-map__img { width: 100%; height: auto; aspect-ratio: auto 5 / 3; display: block; pointer-events: none; }
 .v4-map--placing, .v4-map--placing:active { cursor: crosshair; }
 .v4-pin { position: absolute; transform: translate(-50%, -50%) scale(var(--k, 1)); width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.35); line-height: 1; z-index: 1; transition: transform .15s; }
 .v4-pin--yellow { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }

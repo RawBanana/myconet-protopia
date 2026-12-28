@@ -190,7 +190,8 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
         onDoubleClick={e => { if ((e.target as HTMLElement).closest('button')) return; const { left, top } = size(); zoomAt(1.8, e.clientX - left, e.clientY - top) }}
       >
         <div className="v4-map__stage" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}>
-          <img ref={img} src={url} alt={alt} className="v4-map__img" draggable={false} />
+          {/* data-whole: shows once complete (lib/whole-picture.ts). The full picture, not a smaller copy, so it stays sharp zoomed in */}
+          <img ref={img} src={url} alt={alt} className="v4-map__img" draggable={false} data-whole="" suppressHydrationWarning />
           {path && path.length > 1 && (
             <svg className="v4-map__path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
               {['under', 'over'].map(k => <polyline key={k} className={k} points={path.map(p => `${p.x},${p.y}`).join(' ')} />)}

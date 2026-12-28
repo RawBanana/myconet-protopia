@@ -37,7 +37,7 @@ export default async function NewcomerV4({ supabase, userId, role, firstName, co
       <PageHeader title={`Welcome, ${firstName}`} subtitle={waiting ? standing : undefined} />
       <div className="nc-only">
         <div>
-          {gaps.length > 0 && <GapsNotice gaps={gaps} userId={userId} team={false} />}
+          <GapsNotice gaps={gaps} userId={userId} />
           {/* Join the portal / Stay with us / Your stay as buttons, first on the page (Sonia, 28 Nov) */}
           {/* With a stay: the Your stay card with its five steps (Sonia, 6 Dec, #154) */}
           {STAYS_ON && (myStay

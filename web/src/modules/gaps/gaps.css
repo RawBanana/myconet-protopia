@@ -58,9 +58,6 @@
 .gap-people { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; }
 
 .gap-words { font-weight: 500; overflow-wrap: anywhere; white-space: normal; }
-.gap-notice { display: flex; gap: 12px; align-items: center; margin: 0 0 14px; padding: 12px 16px; border: 1px solid #fecaca; border-radius: 14px; background: #fef2f2; color: #7f1d1d; text-decoration: none; }
-.gap-notice span { flex: 1; min-width: 0; }
-.gap-notice small { display: block; font-size: 13px; }
 .gap-own { display: grid; gap: 8px; margin: 0 0 14px; }
 .gap-own > small { font-size: 13px; color: var(--ink-3, #6b7180); }
 .gap-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
