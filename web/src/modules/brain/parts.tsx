@@ -55,7 +55,7 @@ const MADE: Record<string, { href: string; label: string }> = {
   brain_notes: { href: '/brain#knows', label: 'Kept' },
 }
 
-/** Everything that waits for a yes or a no, in the one place it's answered: the newest open, the rest a tap away, then what was answered lately with Undo */
+/** Everything that waits for a yes or a no, in the one place it's answered: the newest open, the rest a tap away, what the numbers set off, then what was answered lately with Undo */
 export function Answers({ signals, answered, name, busy, run }: { signals: Signal[]; answered: Signal[]; name: (id: string | null) => string | undefined; busy: string; run: Run }) {
   const more = useRef<HTMLDetailsElement>(null)
   // Someone who came to answer (from Today or the bell) sees them all
@@ -65,15 +65,23 @@ export function Answers({ signals, answered, name, busy, run }: { signals: Signa
     window.addEventListener('hashchange', open)
     return () => window.removeEventListener('hashchange', open)
   }, [])
-  const [first, ...rest] = signals
+  // What someone or a talk suggested is a question, and what Today counts (ties_now); what a number set off comes after it
+  const asks = signals.filter(g => g.source !== 'rule'), numbers = signals.filter(g => g.source === 'rule')
+  const [first, ...rest] = asks
   return (
     <section id="answers" className="brn-answers">
-      <div className="brn-head"><h2>Waiting for an answer</h2>{signals.length > 1 && <Tag>{signals.length}</Tag>}</div>
+      <div className="brn-head"><h2>Waiting for an answer</h2>{asks.length > 1 && <Tag>{asks.length}</Tag>}</div>
       {first ? <SignalCard signal={first} busy={busy} run={run} /> : <p className="v4-hint">Nothing needs an answer right now.</p>}
       {rest.length > 0 && (
         <details className="brn-more" ref={more}>
           <summary>{rest.length} more</summary>
           <div className="brn-signals">{rest.map(g => <SignalCard key={g.id} signal={g} busy={busy} run={run} />)}</div>
+        </details>
+      )}
+      {numbers.length > 0 && (
+        <details className="brn-more">
+          <summary>{numbers.length} from the numbers</summary>
+          <div className="brn-signals">{numbers.map(g => <SignalCard key={g.id} signal={g} busy={busy} run={run} />)}</div>
         </details>
       )}
       {answered.length > 0 && (
