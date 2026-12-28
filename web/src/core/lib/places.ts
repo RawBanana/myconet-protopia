@@ -39,6 +39,7 @@ export const PLACES: Place[] = [
   { name: 'Roles and permissions', href: '/admin/people/roles', under: 'People', words: 'admin access rights', who: 'admin' },
   { name: 'Community', href: '/members', under: 'People', words: 'members directory profiles', who: 'all' },
   { name: 'Hand things over', href: '/handover', under: 'People', words: 'handover left leaving tasks welcome', who: 'team' },
+  { name: 'Accounts and logins', href: '/admin/accounts', under: 'People', words: 'password credentials login mfa 2fa bitwarden handover website domain social', who: 'admin' },
   { name: 'Core team', href: '/circles/core-team', under: 'Circles', words: 'roles lead backup', who: 'team' },
   { name: 'The regular week', href: '/calendar/regular', under: 'Calendar', words: 'every week routine rhythm meals', who: 'all' },
   { name: 'The year', href: '/calendar/year', under: 'Calendar', words: '2027 plan dates residency retreat', who: 'team' },
