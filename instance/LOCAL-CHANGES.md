@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — WhatsApp assistant beside the team, and queued messages asked for again (Claude, for Roux)
+- What: general questions are answered while the team is in the conversation; a message that stays queued is asked for again.
+- Files: `web/src/modules/whatsapp/ai/`, `instance/migrations/20270425900000_protopia_whatsapp_queue_retry.sql`.
+
 ## 2026-12-29 — Operations board in the order of events (Claude, for Roux)
 - What: cards sorted by their step, overrides with who and why, questions about what has no place. How: `web/src/modules/m07-ops/README.md`.
 - Files: `web/src/modules/m07-ops/`, `web/src/modules/gaps/`, `web/src/app/operations/page.tsx`,
