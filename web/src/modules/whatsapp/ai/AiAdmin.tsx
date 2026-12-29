@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageHeader } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
@@ -8,6 +8,7 @@ import {
   type AiSettings, type ApprovedLink, type Fact, type FunnelStep, type HandoffTeam, type Place, type StepFinish,
 } from './engine'
 import { ACTION_LABEL, RunLine, TEAM_LABEL, PLACE_LABEL } from './AiPanel'
+import GuestQuestions from './GuestQuestions'
 import type { AiQuestion, AiRun, Room, SettingsChange } from './store'
 
 /**
@@ -52,6 +53,9 @@ export default function AiAdmin() {
   const [busy, setBusy] = useState(false)
   const [historyKey, setHistoryKey] = useState(0)
 
+  const unsaved = useRef(false)
+  useEffect(() => { unsaved.current = dirty }, [dirty])
+
   const take = useCallback((settings: AiSettings) => {
     setS(settings); setDirty(false)
     setNumbers(Object.fromEntries(HANDOFF_TEAMS.map(t => [t, (settings.handoff_numbers[t] ?? []).map(n => `+${n}`).join(', ')])) as Record<HandoffTeam, string>)
@@ -64,6 +68,17 @@ export default function AiAdmin() {
   useEffect(() => {
     void Promise.resolve().then(load)
   }, [load])
+
+  // An answer was taught above: unsaved changes stay, with the new answers in them, so saving them doesn't take those out
+  const afterTaught = async () => {
+    setHistoryKey(k => k + 1)
+    const r = await call<{ settings: AiSettings }>('/api/admin/whatsapp/ai')
+    if (!r.ok) { setError(r.error); return }
+    // Asked after the answer came in: someone may have started typing meanwhile
+    if (!unsaved.current) { take(r.body.settings); return }
+    const team = (f: Fact) => f.title.startsWith(TAUGHT_TITLE)
+    setS(d => d && { ...d, facts: [...d.facts.filter(f => !team(f)), ...r.body.settings.facts.filter(team)] })
+  }
 
   // Leaving with unsaved changes asks first
   useEffect(() => {
@@ -96,7 +111,8 @@ export default function AiAdmin() {
 
       {error && <p role="alert" style={bad}>{error}</p>}
 
-      <Questions onTaught={load} />
+      <GuestQuestions onTaught={() => void afterTaught()} />
+      <Questions onTaught={() => void afterTaught()} />
 
       {!s ? (!error && <p style={p}>Loading…</p>) : (
         <>
@@ -183,7 +199,8 @@ export default function AiAdmin() {
 
           <TryIt settings={draft()!} />
 
-          <div style={{ position: 'sticky', bottom: 12, display: 'flex', gap: 10, alignItems: 'center', padding: '10px 14px', borderRadius: 12, border: '1px solid var(--rule)',
+          {/* In sight only while there is something to save: the questions above have buttons of their own */}
+          <div style={{ position: dirty ? 'sticky' : 'static', bottom: 12, display: 'flex', gap: 10, alignItems: 'center', padding: '10px 14px', borderRadius: 12, border: '1px solid var(--rule)',
             background: 'var(--surface)', boxShadow: '0 4px 18px #0000001a', marginBottom: 16 }}>
             <button disabled={busy || !dirty} onClick={() => save(draft())} style={btn(true)}>{busy ? 'Saving…' : 'Save'}</button>
             <span style={{ fontSize: 12.5, color: dirty ? '#b45309' : '#15803d' }}>{dirty ? 'Unsaved changes' : saved || 'All saved'}</span>
@@ -207,43 +224,34 @@ export default function AiAdmin() {
 /* ---------- Questions ---------- */
 
 function Questions({ onTaught }: { onTaught: () => void }) {
-  const [show, setShow] = useState<'open' | 'all'>('open')
   const [list, setList] = useState<AiQuestion[]>([])
-  const [open, setOpen] = useState(0)
   const [error, setError] = useState('')
+  const [opened, setOpened] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
-  const load = useCallback(async (which: 'open' | 'all') => {
-    const r = await call<{ questions: AiQuestion[]; open: number }>(`/api/admin/whatsapp/ai/questions?show=${which}`)
+  const load = useCallback(async () => {
+    const r = await call<{ questions: AiQuestion[] }>('/api/admin/whatsapp/ai/questions?show=all')
     setLoaded(true)
     if (!r.ok) { setError(r.error); return }
-    setError(''); setList(r.body.questions); setOpen(r.body.open)
+    setError(''); setList(r.body.questions)
   }, [])
-  useEffect(() => {
-    void Promise.resolve().then(() => load(show))
-  }, [load, show])
 
   return (
-    <section style={card} id="questions">
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={h2}>Questions people asked</h2>
-        <span style={{ fontSize: 12.5, color: open ? '#b45309' : 'var(--ink-3)' }}>{open} waiting for an answer</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-          <button onClick={() => setShow('open')} style={btn(show === 'open')}>Waiting</button>
-          <button onClick={() => setShow('all')} style={btn(show === 'all')}>All</button>
-        </span>
-      </div>
-      <p style={hint}>Every question someone asks the AI is kept here. The ones it couldn&rsquo;t answer wait for you: answer the guest on WhatsApp and teach the AI in one go.</p>
+    <details style={card} onToggle={e => { if (e.currentTarget.open && !opened) { setOpened(true); void load() } }}>
+      <summary style={{ ...h2, margin: 0, cursor: 'pointer' }}>Every question, one by one</summary>
+      <p style={{ ...hint, marginTop: 8 }}>The last 100, with the ones the AI answered itself.</p>
       {error && <p style={bad}>{error}</p>}
-      {loaded && !error && list.length === 0 && <p style={p}>{show === 'open' ? 'Nothing waiting.' : 'No questions yet.'}</p>}
-      {list.map(q => <QuestionRow key={q.id} q={q} onDone={() => { void load(show); onTaught() }} />)}
-    </section>
+      {opened && !loaded && <p style={p}>Loading…</p>}
+      {loaded && !error && list.length === 0 && <p style={p}>No questions yet.</p>}
+      {list.map(q => <QuestionRow key={q.id} q={q} onDone={() => { void load(); onTaught() }} />)}
+    </details>
   )
 }
 
 function QuestionRow({ q, onDone }: { q: AiQuestion; onDone: () => void }) {
   const [answer, setAnswer] = useState('')
-  const [send, setSend] = useState(true)
+  // Off until someone chooses it: saving an answer never writes to a guest by itself
+  const [send, setSend] = useState(false)
   const [teach, setTeach] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

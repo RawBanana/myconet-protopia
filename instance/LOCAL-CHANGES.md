@@ -452,3 +452,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: asked for by Roux for Protopia.
 - Files: `web/src/core/i18n/`, `web/src/app/api/i18n/`, `web/scripts/i18n.mjs` and `i18n-lists.json`, `core/components/LanguagePicker.tsx`, `tsconfig.json` (`jsxImportSource`), `app/layout.tsx`, `AppTopBar.tsx`, `FocusShell.tsx`, `TopBarSearch.tsx`, `core/lib/places.ts`, `AuthReview.tsx`, `JoinNow.tsx`, `StaysShell.tsx`, `CalendarBoard.tsx` (weekday letters).
 - Core later? Could be: nothing in it is Protopia's own.
+
+## 2026-12-29: Guests' open questions, grouped (Roux)
+- What: the WhatsApp assistant's open questions as topics to confirm or answer by voice; a line on Today, the first three on Data gaps.
+- Why only here: the WhatsApp assistant is Protopia's own.
+- Files: `web/src/modules/whatsapp/ai/` (`topics.ts`, `topics-server.ts`, `GuestQuestions.tsx`, `questions.css`, `AiAdmin.tsx`), `web/src/app/api/admin/whatsapp/ai/topics/`, `core/lib/use-speech.ts` (shared with `schedule/VoiceBox.tsx`), one line each in `NeedsTeam.tsx`, `TodayV4.tsx`, `GapsPage.tsx`, `brain/ai.ts`, `instance/migrations/20270426900000_protopia_guest_questions.sql`, `supabase/tests/guest-questions-boundary.sql`.
+- Core later? No.

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { EmptyState, Icon, IconTile, List, ListRow, NextStep, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { roleAtLeast } from '@/core/lib/roles'
 import { evalLayers } from '@/core/lib/proposal-checks'
@@ -16,6 +17,7 @@ import { loadCircleRows } from '@/core/lib/circles-server'
 import { fmtDate } from '@/core/lib/format'
 import { cardFor } from '@/modules/info/lib'
 import { todayIn } from '@/modules/schedule/store'
+import { countWaiting } from '@/modules/whatsapp/ai/topics-server'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
@@ -48,7 +50,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights, questions] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -62,6 +64,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     STAYS_ON ? loadStillComing(supabase) : [],
     STAYS_ON ? loadGuestTurns(supabase) : [],
     isLead ? loadLights(supabase) : null,
+    role === 'admin' && moduleOn('whatsapp') ? countWaiting(supabase as unknown as SupabaseClient).catch(() => undefined) : undefined,
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -112,7 +115,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
         <div>
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
           <GapsNotice gaps={gaps} userId={userId} />
-          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} ties={ties} arrivals={stillComing} today={today} />
+          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} questions={questions} ties={ties} arrivals={stillComing} today={today} />
           <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />

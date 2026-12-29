@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Icon, SectionHead, type IconName } from '@/core/components/v4'
 import { gapsLine, type GapRow } from '@/modules/gaps/GapsNotice'
 import { HERE_HREF, hereLine } from '@/modules/gaps/store'
+import { questionsLine } from '@/modules/whatsapp/ai/topics'
 import StillComing from '@/modules/ties/StillComing'
 import { asksLine, heldLine, type StillComing as Arrival, type Ties } from '@/modules/ties/ties'
 import '@/modules/ties/ties.css'
@@ -14,10 +15,11 @@ import '@/modules/ties/ties.css'
  * Who is here now comes before the rest: someone can walk over and ask them (Roux, 29 Dec).
  * Something new that needs the team is a line here, never a box of its own.
  */
-export default function NeedsTeam({ gaps, ties, arrivals, today }: { gaps: GapRow[]; ties: Ties; arrivals: Arrival[]; today: string }) {
+export default function NeedsTeam({ gaps, questions, ties, arrivals, today }: { gaps: GapRow[]; /** What guests asked that has no answer; admins only */ questions?: { confirm: number; team: number }; ties: Ties; arrivals: Arrival[]; today: string }) {
   const held = heldLine(ties.leaving)
   const here = hereLine(gaps)
-  if (!arrivals.length && !held && !ties.asks && !gaps.length) return null
+  const asked = questions && questionsLine(questions)
+  if (!arrivals.length && !held && !ties.asks && !gaps.length && !asked) return null
   return (
     <section aria-label="Needs the team" className="tdy-needs">
       <SectionHead title="Needs the team" />
@@ -28,6 +30,7 @@ export default function NeedsTeam({ gaps, ties, arrivals, today }: { gaps: GapRo
           {here.who.map((p, i) => <Fragment key={i}>{i > 0 && ' · '}<span translate="no">{p.about}</span>: <span>{p.asks}</span></Fragment>)}
           {here.more > 0 && <>{' · '}<span>and {here.more} more</span></>}
         </>} />}
+        {asked && <Line icon="chat" href="/admin/whatsapp/ai#questions" {...asked} />}
         {held && <Line icon="handshake" href="/handover" {...held} />}
         {ties.asks > 0 && <Line icon="flag" href="/order#answers" {...asksLine(ties.asks)} />}
         {gaps.length > 0 && <Line icon="alert" href="/data-gaps" {...gapsLine(gaps)} />}
