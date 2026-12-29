@@ -68,16 +68,19 @@ export function mayOpen(who: PlaceWho, role: { team: boolean; admin: boolean }):
   return who === 'all' || (who === 'team' ? role.team || role.admin : role.admin)
 }
 
+/** Small letters without accents, so "lavanderia" finds "Lavandería" */
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+
 /**
  * How well a page fits what was typed: 3 its name starts with it, 2 a word in its name does, 1 one of its other words does,
  * 0 not at all. Every word typed has to fit somewhere, so "kitchen rota" doesn't find every kitchen.
  */
 export function fits(name: string, words: string, typed: string): number {
-  const t = typed.trim().toLowerCase()
+  const t = plain(typed.trim())
   if (!t) return 0
-  const n = name.toLowerCase()
+  const n = plain(name)
   if (n.startsWith(t)) return 3
-  const own = n.split(/[\s-]+/), more = words.toLowerCase().split(/\s+/)
+  const own = n.split(/[\s-]+/), more = plain(words).split(/\s+/)
   let score = 2
   for (const w of t.split(/\s+/)) {
     if (own.some(x => x.startsWith(w))) continue

@@ -1,0 +1,11 @@
+/* The language choice: a globe and the language's letters, with the phone's or computer's own list over it */
+.langp { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 34px; min-width: 34px; padding: 0 8px; border-radius: 999px; color: var(--ink-3, #6b7180); flex-shrink: 0; cursor: pointer; }
+.langp:hover { background: var(--bg-2, rgba(0, 0, 0, .05)); color: var(--ink, #1c1f26); }
+.langp:focus-within { outline: 2px solid currentColor; outline-offset: 1px; }
+.langp-code { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+/* 16px, or iPhones zoom in on it */
+.langp select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.langp-corner { position: absolute; top: 10px; right: 10px; z-index: 5; border-radius: 999px; background: var(--surface, #fff); }
+/* Phones: only the letters, and a long page title shortens instead of pushing the page wide */
+.shell-v4 > .topbar { min-width: 0; }
+@media (max-width: 480px) { .topbar-right .langp svg { display: none; } }

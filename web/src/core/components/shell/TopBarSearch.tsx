@@ -13,6 +13,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { ASK_EVENT } from '@/modules/assistant/AssistantChat'
 import { LISTED } from '@/core/lib/listed'
 import { fmtDate } from '@/core/lib/format'
+import { tr } from '@/core/i18n/current'
 
 /**
  * Search, in the top bar and in the phone's menu: every page by its name or another word for it, and what people come to do
@@ -26,14 +27,17 @@ interface Hit { group: string; label: string; detail?: string; href?: string; as
 
 const MENU = menuGroups(COMMUNITY_NAME).flatMap(g => g.items.map(i => ({ ...i, under: g.label })))
 
+/** In English, and in the reader's own language */
+const fit = (name: string, words: string, term: string) => Math.max(fits(name, words, term), fits(tr(name), tr(words), term))
+
 /** The pages this person can open, best fit first: the menu's own, then the pages inside them (core/lib/places.ts) */
 function pagesFor(term: string, role: string): Hit[] {
   const can = { team: isCircleAdmin(role), admin: isAdmin(role) }
   // Bookings and Data gaps let in admins (and the hospitality lead, who has them in the menu); the Inbox admins only
   const own = MENU.filter(i => (!i.admin || can.team) && (can.admin || !['inbox', 'bookings', 'gaps'].includes(i.key)))
-    .map(i => ({ name: i.name, href: i.href, under: i.under, fit: fits(i.name, WORDS[i.key] ?? '', term) + .5 }))
+    .map(i => ({ name: i.name, href: i.href, under: i.under, fit: fit(i.name, WORDS[i.key] ?? '', term) + .5 }))
   const inner = PLACES.filter(p => mayOpen(p.who, can) && (!p.module || moduleOn(p.module)))
-    .map(p => ({ name: p.name, href: p.href, under: p.under, fit: fits(p.name, p.words ?? '', term) }))
+    .map(p => ({ name: p.name, href: p.href, under: p.under, fit: fit(p.name, p.words ?? '', term) }))
   return [...own, ...inner].filter(p => p.fit >= 1).sort((a, b) => b.fit - a.fit).slice(0, 7)
     .map(p => ({ group: 'Pages', label: p.name, detail: p.under, href: p.href }))
 }

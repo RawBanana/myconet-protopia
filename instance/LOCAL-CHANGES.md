@@ -432,3 +432,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: asked for by Roux for Protopia's posts; accepted people are Protopia's own rule.
 - Files: `web/src/modules/marketing/`, `web/src/app/marketing/`, `web/src/app/api/marketing/`, `core/lib/nav.ts`, `core/lib/places.ts`, `core/components/v4/icons.ts` and `icon-meanings.ts` (folder, download), `core/types/supabase.ts`, `LEXICON.md`, `design/`, `instance/migrations/20270415900000_protopia_marketing_assets.sql`, `supabase/tests/marketing-assets-boundary.sql`.
 - Core later? Could be, once used.
+
+## 2026-12-29: The portal in Spanish (Roux)
+- What: every page in the reader's language, Spanish first, with a language choice in the top bar.
+- Why only here: asked for by Roux for Protopia.
+- Files: `web/src/core/i18n/`, `web/src/app/api/i18n/`, `web/scripts/i18n.mjs` and `i18n-lists.json`, `core/components/LanguagePicker.tsx`, `tsconfig.json` (`jsxImportSource`), `app/layout.tsx`, `AppTopBar.tsx`, `FocusShell.tsx`, `TopBarSearch.tsx`, `core/lib/places.ts`, `AuthReview.tsx`, `JoinNow.tsx`, `StaysShell.tsx`, `CalendarBoard.tsx` (weekday letters).
+- Core later? Could be: nothing in it is Protopia's own.

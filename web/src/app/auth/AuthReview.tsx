@@ -7,6 +7,7 @@
  */
 import './auth-review.css'
 import Link from 'next/link'
+import LanguagePicker from '@/core/components/LanguagePicker'
 import { Icon, type IconName } from '@/core/components/v4'
 import { COMMUNITY_DESCRIPTION, COMMUNITY_NAME } from '@/core/lib/instance'
 import { useBranding } from '@/core/components/BrandingProvider'
@@ -23,7 +24,8 @@ const BRAND_MARK = process.env.NEXT_PUBLIC_BRAND_MARK || ''
 export function AuthFrame({ children, about = true }: { children: React.ReactNode; about?: boolean }) {
   const { logo_url } = useBranding()
   return (
-    <div className="arv">
+    <div className="arv" style={{ position: 'relative' }}>
+      <span className="langp-corner"><LanguagePicker /></span>
       <div className="arv__col">
         <Link href="/" className="arv__brand">
           {BRAND_MARK

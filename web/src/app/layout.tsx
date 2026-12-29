@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { Geist, Geist_Mono, Inter, Inter_Tight } from 'next/font/google'
 import './globals.css'
 // The v4 look on phones; after globals.css so it can adjust it (rules apply under data-design="v4", always set below)
@@ -19,6 +19,9 @@ import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { loadMyStay, stayCta } from '@/modules/m20-stays/lib/my-stay'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { loadMyTier, TIER_LABEL } from '@/core/lib/tiers'
+import { LANG_COOKIE, pickLang } from '@/core/i18n/languages'
+import { dictVersion } from '@/core/i18n/dicts'
+import { LanguageSetup } from '@/core/components/LanguagePicker'
 
 // Geist is only used by the Blueprint wizard (wizard.css), so it isn't preloaded on every page
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', preload: false })
@@ -93,9 +96,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cta = STAYS_ON ? stayCta(!!user, isJoiningOrAbove(role), myStay) : null
   const menu = { ...await loadMenuState(supabase, user?.id ?? null, role, myStay), me, cta }
 
+  const lang = pickLang((await cookies()).get(LANG_COOKIE)?.value, (await headers()).get('accept-language'))
+  const dict = lang === 'en' ? undefined : `/api/i18n/${lang}?v=${dictVersion(lang)}`
+
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${inter.variable} ${interTight.variable}`} data-design="v4" data-review="" suppressHydrationWarning>
+    <html lang={lang} data-lang={lang} data-dict={dict} className={`${geist.variable} ${geistMono.variable} ${inter.variable} ${interTight.variable}`} data-design="v4" data-review="" suppressHydrationWarning>
       <head>
+        {/* The words of the reader's language, before anything draws (core/i18n) */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        {dict && <script src={dict} />}
         <script dangerouslySetInnerHTML={{
           __html: `(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;})()`
         }} />
@@ -108,6 +117,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: WHOLE_PICTURE_SCRIPT }} />
       </head>
       <body>
+        <LanguageSetup saved={typeof user?.user_metadata?.lang === 'string' ? user.user_metadata.lang : null} />
         <BrandingProvider branding={branding}>
           <CirclesProvider rows={circles}>
             <AppShell role={role} isLoggedIn={!!user} menu={menu} navCollapsed={(await cookies()).get('navCollapsed')?.value === '1'}>{children}</AppShell>
