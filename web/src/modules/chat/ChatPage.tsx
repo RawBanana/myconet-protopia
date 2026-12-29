@@ -2,15 +2,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Icon, type IconName } from '@/core/components/v4'
 import { ModalShell } from '@/core/components/ModalShell'
-import { colorForId, fmtDate, initialForName } from '@/core/lib/format'
+import { fmtDate } from '@/core/lib/format'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { chatDb, onPing, refreshHome, useHome, useLive, useTyping } from './live'
-import { audienceOf, follows, gifLink, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
+import { audienceOf, follows, gifLink, groupsOf, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, whoIn, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
 import { keepPushMine, pushState, turnPushOff, turnPushOn, type PushState } from './push-client'
 import TopicDialog from './TopicDialog'
+import GroupDialog from './GroupDialog'
 import AiRoom from './AiRoom'
 import GifPicker, { measureGif } from './GifPicker'
-import { Dots, Tile, useGrow } from './bits'
+import { Dots, Face, Tile, useGrow } from './bits'
 import './chat.css'
 
 /**
@@ -33,6 +34,8 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
   })
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Topic | 'new' | null>(null)
+  // A group's id, or 'new': the window follows the live list, and goes when you're no longer in it
+  const [group, setGroup] = useState<string | null>(null)
   const [reported, setReported] = useState<Message[] | null>(null)
 
   const put = useCallback((id: string, got: Message[]) => setByTopic(all => ({ ...all, [id]: merge(all[id] ?? [], got) })), [])
@@ -79,6 +82,8 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
     if (first.admin && wanted.get('reported')) void chatDb().rpc('chat_reported').then(({ data }) => setReported((data ?? []) as Message[]))
   }, [first])
 
+  const groups = groupsOf(home.topics)
+  const inGroup = groups.find(t => t.id === group)
   return (
     <div className={`chat${topic || ask !== null ? ' chat--open' : ''}`}>
       <aside className="chat-topics" aria-label="Topics">
@@ -92,17 +97,27 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
           <span className="chat-topic__name"><b>Ask {COMMUNITY_NAME}</b></span>
           <span className="chat-topic__last">Answers from the assistant</span>
         </button>
-        {home.topics.map(t => <TopicRow key={t.id} t={t} on={t.id === id} onOpen={() => open(t.slug)} />)}
+        {home.topics.map(t => t.audience !== 'group' && <TopicRow key={t.id} t={t} on={t.id === id} onOpen={() => open(t.slug)} />)}
+        <div className="chat-topics__part"><b>Your groups</b>
+          {groups.length > 0 && <button type="button" className="chat-ic" onClick={() => setGroup('new')} aria-label="Start a group" title="Start a group"><Icon name="plus" size={16} /></button>}</div>
+        {groups.map(t => <TopicRow key={t.id} t={t} on={t.id === id} onOpen={() => open(t.slug)} />)}
+        {!groups.length && <button type="button" className="chat-topic" onClick={() => setGroup('new')}>
+          <Tile icon="plus" />
+          <span className="chat-topic__name"><b>Start a group</b></span>
+          <span className="chat-topic__last">Only the people you choose see it</span>
+        </button>}
       </aside>
 
       {ask !== null ? <AiRoom chat={ask} onOpen={openAsk} onBack={() => open(null)} /> : topic ? (
         <Room key={topic.id} home={home} topic={topic} messages={byTopic[topic.id]} error={error} onBack={() => open(null)}
-          put={put} drop={drop} onEditTopic={() => setEditing(topic)} />
+          put={put} drop={drop} onEditTopic={() => (topic.audience === 'group' ? setGroup(topic.id) : setEditing(topic))} />
       ) : (
         <section className="chat-room chat-room--none"><p>{slug ? 'This topic isn’t open to you, or it’s gone.' : 'Choose a topic.'}</p></section>
       )}
 
       {editing && <TopicDialog topic={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refreshHome() }} />}
+      {(group === 'new' || inGroup) && <GroupDialog key={group} group={inGroup ?? null} me={home.me} onClose={() => setGroup(null)}
+        onDone={async next => { setGroup(null); await refreshHome(); if (next !== undefined) open(next) }} />}
       {reported && <Reported list={reported} topics={home.topics} onClose={() => setReported(null)} onChange={setReported} />}
     </div>
   )
@@ -114,7 +129,7 @@ function TopicRow({ t, on, onOpen }: { t: Topic; on: boolean; onOpen: () => void
   return (
     <button type="button" className={`chat-topic${on ? ' on' : ''}${t.unread ? ' new' : ''}`} aria-current={on ? 'true' : undefined} onClick={onOpen}>
       <Tile icon={topicIcon(t)} />
-      <span className="chat-topic__name"><b>{t.name}</b>{t.audience !== 'community' && <Icon name="lock" size={13} label={`Only ${audienceOf(t.audience).label.toLowerCase()}`} />}</span>
+      <span className="chat-topic__name"><b>{t.name}</b>{t.audience !== 'community' && <Icon name="lock" size={13} label={audienceOf(t.audience).line} />}</span>
       <span className="chat-topic__last">{t.last ? `${t.last.mine ? 'You' : t.last.name.split(' ')[0]}: ${t.last.body}` : t.about}</span>
       {t.last && <span className="chat-topic__at">{whenShort(t.last.at, zone)}</span>}
       {t.mentions > 0 ? <span className="chat-n">@{t.mentions}</span> : t.unread > 0 && !on && <span className={`chat-n${quiet ? ' chat-n--quiet' : ''}`}>{t.unread > 99 ? '99+' : t.unread}</span>}
@@ -124,7 +139,7 @@ function TopicRow({ t, on, onOpen }: { t: Topic; on: boolean; onOpen: () => void
 
 /** The first topics have a mark of their own; the rest say who is in them */
 const MARKS: Record<string, IconName> = { general: 'chat', arriving: 'briefcase', house: 'home', ideas: 'sun', team: 'shield' }
-const topicIcon = (t: Topic): IconName => MARKS[t.slug] ?? (t.audience === 'team' ? 'shield' : t.audience === 'community' ? 'chat' : 'home')
+const topicIcon = (t: Topic): IconName => t.audience === 'group' ? 'users' : MARKS[t.slug] ?? (t.audience === 'team' ? 'shield' : t.audience === 'community' ? 'chat' : 'home')
 /** The time today, the day before that */
 const whenShort = (at: string, zone: string | undefined) => {
   const o = { timeZone: zone }
@@ -231,10 +246,11 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
         <Tile icon={topicIcon(topic)} />
         <div className="chat-head__txt">
           <h2>{topic.name}</h2>
-          <p>{audienceOf(topic.audience).label}{topic.about && ` · ${topic.about}`}</p>
+          <p>{whoIn(topic)}{topic.about && ` · ${topic.about}`}</p>
         </div>
         <Loudness topic={topic} onError={setNote} />
-        {home.admin && <button type="button" className="chat-ic" onClick={onEditTopic} aria-label="Change this topic" title="Change this topic"><Icon name="settings" size={20} /></button>}
+        {topic.audience === 'group' ? <button type="button" className="chat-ic" onClick={onEditTopic} aria-label="People in this group" title="People in this group"><Icon name="users" size={20} /></button>
+          : home.admin && <button type="button" className="chat-ic" onClick={onEditTopic} aria-label="Change this topic" title="Change this topic"><Icon name="settings" size={20} /></button>}
       </header>
       {topic.portalReads && <p className="chat-reads"><Icon name="eye" size={16} />The portal reads this topic to find ideas, without names.</p>}
 
@@ -288,11 +304,6 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
         }} />
     </section>
   )
-}
-
-function Face({ id, name, avatar }: Person) {
-  return avatar ? <img className="chat-av" src={avatar} alt="" loading="lazy" decoding="async" />
-    : <span className="chat-av" style={{ background: colorForId(id) }} aria-hidden="true">{initialForName(name)}</span>
 }
 
 function Bubble({ m, me, admin, zone, joined, last, onReply, onEdit, onReact, onRemove, onReport, onAgain, onDrop }: {
@@ -509,7 +520,7 @@ function Reported({ list, topics, onClose, onChange }: { list: Message[]; topics
       {error && <p role="alert">{error}</p>}
       {!list.length && <p>Nothing is waiting.</p>}
       {list.map(m => <div key={m.id} className="chat-flagged">
-        <small>{m.name} · {topics.find(t => t.id === m.topic)?.name} · reported by {m.reports}</small>
+        <small>{m.name} · {topics.find(t => t.id === m.topic)?.name ?? m.topicName} · reported by {m.reports}</small>
         <p>{m.body || 'GIF'}</p>
         <Button size="sm" variant="danger" onClick={() => void act('chat_remove', m.id)}>Remove</Button>{' '}
         <Button size="sm" variant="secondary" onClick={() => void act('chat_report_clear', m.id)}>It’s fine</Button>

@@ -6,6 +6,10 @@ A live chat for the community, in topics. On with `"chat"` in `modules` (instanc
   (confirmed stay coming or here, and the team), `here` (on site now, and the team), `team`. The tables have no grants: the
   page, the API and notifications all go through the `chat_*` functions, which check each time. A topic with messages never
   opens to a bigger group.
+- **Groups** (`GroupDialog.tsx`): a topic with the audience `group`, in which only `chat_members` read and write. Anyone in the
+  chat starts one, anyone in it adds people (they then see all of it), and whoever looks after it renames it, takes people out
+  or closes it. Admins see no group they aren't in, only a message someone reported from it. The portal never reads one, and
+  every check goes through `private.chat_in`: use that, never `chat_access` alone, for a topic.
 - **Live** (`live.ts`): the private Realtime channel `chat` carries a message's number and topic, never words. The chat isn't on
   the `portal` channel: that one reads the whole page again on each change.
 - **Typing** has a channel per topic, `chat:<topic id>`, open to those who may read the topic (a policy on `realtime.messages`).

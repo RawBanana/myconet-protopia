@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { follows, gifLink, ideasFrom, klipyGifs, mentionAt, mentioned, merge, pieces, typingWords, type Message } from './lib.ts'
+import { follows, gifLink, groupsOf, ideasFrom, klipyGifs, mentionAt, mentioned, merge, pieces, typingWords, whoIn, type Message, type Topic } from './lib.ts'
 
 const msg = (id: number, over: Partial<Message> = {}): Message => ({
   id, topic: 't', author: 'a', name: 'Ana', avatar: null, body: `m${id}`, at: '2026-12-23T10:00:00Z', edited: false, removed: false,
@@ -67,4 +67,12 @@ test('who is typing, in words', () => {
   assert.equal(typingWords(['Ana Test']), 'Ana is typing')
   assert.equal(typingWords(['Ana Test', 'Leo']), 'Ana and Leo are typing')
   assert.equal(typingWords(['A', 'B', 'C']), '3 people are typing')
+})
+
+test('groups: the last one written in first, a new one on top, and how many people', () => {
+  const t = (name: string, audience: Topic['audience'], last: number | null, people = 1) => ({ name, audience, people, last: last && { id: last } }) as unknown as Topic
+  assert.deepEqual(groupsOf([t('General', 'community', 9), t('Old', 'group', 3), t('Busy', 'group', 8), t('New', 'group', null)]).map(x => x.name), ['New', 'Busy', 'Old'])
+  assert.equal(whoIn(t('a', 'group', null)), '1 person')
+  assert.equal(whoIn(t('a', 'group', null, 4)), '4 people')
+  assert.equal(whoIn(t('a', 'community', null)), 'Everyone')
 })

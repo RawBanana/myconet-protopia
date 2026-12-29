@@ -1,13 +1,15 @@
 /** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql,
- *  20270412900000_protopia_chat_2.sql) */
+ *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql) */
 
-export type Audience = 'community' | 'arriving' | 'here' | 'team'
+export type Audience = 'community' | 'arriving' | 'here' | 'team' | 'group'
 export type NotifyLevel = 'all' | 'mentions' | 'off'
 
 export interface Topic {
   id: string; slug: string; name: string; about: string; audience: Audience
   /** The portal may read this topic to find ideas; the page says so to everyone in it */
   portalReads: boolean
+  /** A group: how many people are in it, and whether you look after it */
+  people?: number | null; owner?: boolean
   sort: number; notify: NotifyLevel; seen: number; unread: number; mentions: number
   last: { id: number; name: string; mine: boolean; body: string; at: string } | null
 }
@@ -24,10 +26,13 @@ export interface Message {
   gif?: Gif | null
   reactions: { emoji: string; n: number; mine: boolean; names: string[] }[]
   reports: number
+  /** Only on reported messages: a group's name, for an admin who isn't in it */
+  topicName?: string
   /** Only in the sender's browser, until the server answers */
   state?: 'sending' | 'failed'
 }
 export interface Person { id: string; name: string; avatar: string | null }
+export interface Member extends Person { owner: boolean }
 
 export const AUDIENCES: { key: Audience; label: string; line: string }[] = [
   { key: 'community', label: 'Everyone', line: 'Everyone who joined the portal or has a stay' },
@@ -35,7 +40,13 @@ export const AUDIENCES: { key: Audience; label: string; line: string }[] = [
   { key: 'here', label: 'On site', line: 'People on site now, and the team' },
   { key: 'team', label: 'Team', line: 'Circle leads, task leads and admins' },
 ]
-export const audienceOf = (a: Audience) => AUDIENCES.find(x => x.key === a) ?? AUDIENCES[0]
+/** Not one of the choices for a topic: people start groups themselves */
+const GROUP = { key: 'group' as Audience, label: 'Group', line: 'Only the people in the group' }
+export const audienceOf = (a: Audience) => (a === 'group' ? GROUP : AUDIENCES.find(x => x.key === a) ?? AUDIENCES[0])
+/** Who is in a topic, in a word or two */
+export const whoIn = (t: Topic) => (t.audience === 'group' ? `${t.people ?? 1} ${t.people === 1 ? 'person' : 'people'}` : audienceOf(t.audience).label)
+/** Your groups, the one written in last first */
+export const groupsOf = (all: Topic[]) => all.filter(t => t.audience === 'group').sort((a, b) => (b.last?.id ?? Infinity) - (a.last?.id ?? Infinity) || a.name.localeCompare(b.name))
 
 /** What people can react with; the database accepts only these (chat_react). Written as codes: they are words people send,
  *  not interface icons */
