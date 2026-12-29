@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate } from '@/core/lib/format'
-import { applicationOf, fits, knows, type Arrival, type BioRow, type Fit, type StayRow } from './arrivals'
+import { applicationOf, fits, knows, type Arrival, type BioRow, type Fit, type StayRow } from './arrivals.ts'
 import type { PathStep } from './lib'
 import type { Work, World } from './who'
 

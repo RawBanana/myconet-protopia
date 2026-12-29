@@ -4,7 +4,7 @@ import { testProfiles } from '@/modules/m20-stays/lib/test-accounts'
 import { initiativeProgress } from '@/modules/m07-ops/lib/initiatives'
 import type { Db } from '@/core/types/database'
 import { pickable } from '@/modules/year/gate'
-import { arriving } from './arrivals'
+import { arriving } from './arrivals.ts'
 import { CHECK_COLUMNS, path, STEP_COLUMNS, type Check, type Measure, type PathStep, type Step, type StepWork } from './lib'
 import type { Team, Work, World } from './who'
 
