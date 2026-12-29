@@ -160,7 +160,8 @@
 "Unassigned",
 "Open tasks without a person.",
 "Stuck",
-"{0} (suggested)"
+"{0} (suggested)",
+"Weekly planning sessions in the last 7 days"
 ],
 "not": [
 "Give this message to the assistant that handles bookings, laundry and handing over to a person on the team. Use it, before anything else, when they want to book, change or cancel a stay, pay or get a payment link, get laundry done, talk to a person, complain, or have an emergency, and when they are answering a question that assistant or a person asked them in the chat. Not for a question you can look up.",
@@ -334,7 +335,7 @@
 "- [[{0}{1}/README|{2}]] · circle in the portal",
 "- [{0}]({1}/README.md) · circle in the portal",
 "Second brain map: {0}",
-"id, title, status, needs_review, due_date, due_time, project_id, circle, team_id, assignee_id, assignee_name, priority, notes, created_by, source_meeting_id, source_item,",
+"id, title, status, needs_review, due_date, due_time, project_id, circle, team_id, assignee_id, assignee_name, priority, notes, created_by, created_at, source_meeting_id, source_item,",
 "Facebook",
 "text/calendar, */*",
 "(not found: check the link, and that the calendar is public or the secret address is current)",

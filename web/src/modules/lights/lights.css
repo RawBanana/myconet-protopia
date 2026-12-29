@@ -61,7 +61,6 @@
 .lgt-behind a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 2px; color: inherit; text-decoration: none; }
 .lgt-behind a:hover span { text-decoration: underline; }
 .lgt-behind small, .lgt-marks small { display: block; font-size: 13px; color: var(--ink-3, #6b7180); }
-.lgt-behind { max-height: 340px; overflow-y: auto; }
 .lgt-marks li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .lgt-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .lgt-form label:not(.lgt-tick) { display: grid; gap: 4px; font-size: 13px; }
