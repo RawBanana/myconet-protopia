@@ -43,3 +43,4 @@
 .tie-moved li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 .tie-moved li span { min-width: 0; overflow-wrap: anywhere; }
 .tie-moved em { font-style: normal; color: var(--ink-3, #6b7180); }
+small.tie-error[role] { margin: 4px 0 0; color: var(--red-ink, #ae3a35); }

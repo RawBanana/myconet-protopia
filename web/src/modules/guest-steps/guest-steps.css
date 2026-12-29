@@ -68,3 +68,4 @@
 .gst-undo button { min-height: 44px; border: 0; background: none; padding: 0 6px; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 @media (max-width: 640px) { .gst-steps .gst-more, .gst-steps .gst-form { padding-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .gst-switch i, .gst-switch i::after { transition: none; } }
+small.gst-error[role] { display: block; margin: 4px 0 0; color: var(--red-ink); }

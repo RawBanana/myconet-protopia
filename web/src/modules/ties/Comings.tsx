@@ -21,15 +21,15 @@ export default function Comings({ comings, today }: { comings: Coming[]; today: 
               <b>{c.names}</b>
               <small>{comingWord(c, today)} {c.day === today ? 'today' : fmtDate(c.day, 'weekday')}
                 {c.way === 'in' && c.host && ` · ${c.mine ? 'You’re welcoming them' : `${c.host} is welcoming them`}`}</small>
+              {c.way === 'in' && error(c.stay) && <small className="tie-error" role="alert">{error(c.stay)}</small>}
             </span>
             {c.way === 'in' && (c.mine
-              ? <Button variant="quiet" size="sm" disabled={busy} aria-label={`Undo: stop welcoming ${c.names}`} onClick={() => call('welcome_take', { p_stay: c.stay, p_take: false })}>Undo</Button>
-              : !c.host && <Button variant="secondary" size="sm" disabled={busy} aria-label={`I’ll welcome ${c.names}`} onClick={() => call('welcome_take', { p_stay: c.stay })}>I’ll welcome them</Button>)}
+              ? <Button variant="quiet" size="sm" disabled={busy(c.stay)} aria-label={`Undo: stop welcoming ${c.names}`} onClick={() => call(c.stay, 'welcome_take', { p_stay: c.stay, p_take: false })}>Undo</Button>
+              : !c.host && <Button variant="secondary" size="sm" disabled={busy(c.stay)} aria-label={`I’ll welcome ${c.names}`} onClick={() => call(c.stay, 'welcome_take', { p_stay: c.stay })}>I’ll welcome them</Button>)}
           </li>
         ))}
       </ul>
       {comings.some(c => c.way === 'in') && <p className="tie-hint">Welcoming someone: sit down for 15 minutes, show them around, and find out what they’d love to do here.</p>}
-      {error && <p className="tie-error" role="alert">{error}</p>}
     </section>
   )
 }

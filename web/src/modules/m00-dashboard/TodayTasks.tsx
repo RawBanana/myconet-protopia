@@ -5,6 +5,7 @@ import { Button, Chip, ChipRow, Icon, statusFromDb, STATUS_LABEL } from '@/core/
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { fmtDate } from '@/core/lib/format'
 import { dueWords, type DayTask } from './today'
 
@@ -34,19 +35,15 @@ export function MyTasks({ tasks, today }: { tasks: DayTask[]; today: string }) {
   const [kept, setKept] = useState<Kept[]>([])
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<{ id: string; text: string } | null>(null)
+  const { run, busy, error } = useEach({ refresh: false })
   const rows = withKept(tasks, kept)
   const shown = all ? rows : rows.slice(0, FIRST)
 
-  async function save(t: DayTask, status: string | null, notes: string | null): Promise<boolean> {
-    setBusy(t.id); setError(null)
+  const save = (t: DayTask, status: string | null, notes: string | null) => run(t.id, async () => {
     // A null leaves that field as it is (update_my_task); the generated types don't know
     const { error: e } = await createClient().rpc('update_my_task', { p_task: t.id, p_status: status as string, p_notes: notes as string })
-    setBusy(null)
-    if (e) setError({ id: t.id, text: why(e) })
-    return !e
-  }
+    return { error: e && { message: why(e) } }
+  })
   async function setStatus(t: DayTask, status: string) {
     const was = kept.find(k => k.task.id === t.id)
     if (status === 'done') {
@@ -82,15 +79,15 @@ export function MyTasks({ tasks, today }: { tasks: DayTask[]; today: string }) {
           return (
             <li key={t.id} className={done ? 'tdy-done' : undefined}>
               <div className="tdy-row">
-                <button type="button" className="tdy-tick" role="checkbox" aria-checked={done} disabled={busy === t.id} aria-label={done ? `Not done: ${t.title}` : `Done: ${t.title}`}
+                <button type="button" className="tdy-tick" role="checkbox" aria-checked={done} disabled={busy(t.id)} aria-label={done ? `Not done: ${t.title}` : `Done: ${t.title}`}
                   onClick={() => setStatus(t, done ? t.status : 'done')}><i>{done && <Icon name="check" size={15} />}</i></button>
                 {done
                   ? <span className="tdy-main">{words}</span>
                   : <button type="button" className="tdy-main" aria-expanded={open === t.id} onClick={() => setOpen(o => o === t.id ? null : t.id)}>{words}</button>}
-                {done && <button type="button" className="tdy-undo" disabled={busy === t.id} onClick={() => setStatus(t, t.status)}>Undo</button>}
+                {done && <button type="button" className="tdy-undo" disabled={busy(t.id)} onClick={() => setStatus(t, t.status)}>Undo</button>}
               </div>
-              {open === t.id && !done && <Details key={t.id} task={t} busy={busy === t.id} onStatus={s => setStatus(t, s)} onNote={n => save(t, null, n)} />}
-              {error?.id === t.id && <p className="tdy-error" role="alert">{error.text}</p>}
+              {open === t.id && !done && <Details key={t.id} task={t} busy={busy(t.id)} onStatus={s => setStatus(t, s)} onNote={n => save(t, null, n)} />}
+              {error(t.id) && <p className="tdy-error" role="alert">{error(t.id)}</p>}
             </li>
           )
         })}
@@ -125,8 +122,7 @@ export function TeamTasks({ tasks, circles, today }: { tasks: DayTask[]; circles
   const [kept, setKept] = useState<Kept[]>([])
   const [circle, setCircle] = useState<string | null>(null)
   const [more, setMore] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<{ id: string; text: string } | null>(null)
+  const { run, busy, error } = useEach({ refresh: false })
   const list = withKept(tasks, kept)
   const has = circles.filter(c => list.some(t => t.circle === c))
   const picked = circle && has.includes(circle) ? circle : null
@@ -134,11 +130,12 @@ export function TeamTasks({ tasks, circles, today }: { tasks: DayTask[]; circles
   const shown = more ? rows : rows.slice(0, FIRST)
 
   async function take(t: DayTask, yes: boolean) {
-    setBusy(t.id); setError(null)
-    // Not in the generated types yet (instance/migrations/20270308900000_protopia_today.sql)
-    const { error: e } = await (createClient() as unknown as import('@supabase/supabase-js').SupabaseClient).rpc('task_take', { p_task: t.id, p_take: yes })
-    setBusy(null)
-    if (e) { setError({ id: t.id, text: why(e) }); return }
+    const ok = await run(t.id, async () => {
+      // Not in the generated types yet (instance/migrations/20270308900000_protopia_today.sql)
+      const { error: e } = await (createClient() as unknown as import('@supabase/supabase-js').SupabaseClient).rpc('task_take', { p_task: t.id, p_take: yes })
+      return { error: e && { message: why(e) } }
+    })
+    if (!ok) return
     if (yes) setKept(k => [...k, { task: t, at: list.findIndex(r => r.id === t.id) }])
     else setKept(k => k.filter(x => x.task.id !== t.id))
   }
@@ -164,10 +161,10 @@ export function TeamTasks({ tasks, circles, today }: { tasks: DayTask[]; circles
                   <b>{t.title}</b>
                   <small>{[(mine || t.who) && <span key="w">{mine ? 'Yours now' : t.who}</span>, due && <span key="d" className={due.late ? 'tdy-late' : undefined}>{due.text}</span>, standing(t)].filter(Boolean)}</small>
                 </Link>
-                {mine ? <button type="button" className="tdy-undo" disabled={busy === t.id} onClick={() => take(t, false)}>Undo</button>
-                  : !t.who && <Button size="sm" variant="secondary" disabled={busy === t.id} aria-label={`Take it: ${t.title}`} onClick={() => take(t, true)}>Take it</Button>}
+                {mine ? <button type="button" className="tdy-undo" disabled={busy(t.id)} onClick={() => take(t, false)}>Undo</button>
+                  : !t.who && <Button size="sm" variant="secondary" disabled={busy(t.id)} aria-label={`Take it: ${t.title}`} onClick={() => take(t, true)}>Take it</Button>}
               </div>
-              {error?.id === t.id && <p className="tdy-error" role="alert">{error.text}</p>}
+              {error(t.id) && <p className="tdy-error" role="alert">{error(t.id)}</p>}
             </li>
           )
         })}

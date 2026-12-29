@@ -1,8 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Result, SectionHead } from '@/core/components/v4'
+import { useEach } from '@/core/lib/use-each'
 import { useServerState } from '@/core/lib/use-server-state'
 import { plural } from '@/core/lib/format'
 import AnswerField, { gapCall } from './AnswerField'
@@ -18,12 +18,11 @@ import './gaps.css'
  */
 export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string
   /** Anyone who can be chosen as a lead or for a task */ everyone: Person[]; /** The full question of prices and payments, by gap */ questions: Record<string, string>; captures: Capture[]; today: string }) {
-  const router = useRouter()
+  const { run, busy, error: failed } = useEach()
   const [gaps, setGaps] = useServerState(props.gaps)
   const [settings, setSettings] = useServerState(props.settings)
   const [error, setError] = useServerState(props.initialError)
   const [captures, setCaptures] = useServerState(props.captures)
-  const [busy, setBusy] = useState('')
   const [only, setOnly] = useState<number | null>(null)
   // What was just saved, with the way back
   const [last, setLast] = useState<{ said: string; undo?: Record<string, unknown> } | null>(null)
@@ -38,14 +37,13 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
   const asked = gaps.filter(g => g.status === 'asked').length
   const done = gaps.filter(g => !OPEN.includes(g.status))
 
-  /** `said`: shown with an Undo when it worked */
-  async function act(body: Record<string, unknown>, said?: string) {
-    setLast(null); setBusy(String(body.id ?? body.action)); setError('')
-    const r = await gapCall(body)
-    setBusy('')
-    if (r.error) { setError(r.error); return false }
+  /** `said`: shown with an Undo when it worked. What goes wrong shows on its own row, or below (`below`) when it has none */
+  async function act(body: Record<string, unknown>, said?: string, below = !body.id) {
+    setLast(null); setError('')
+    let wrong = ''
+    const ok = await run(String(body.id ?? body.action), async () => { const r = await gapCall(body); wrong = r.error ?? ''; return { error: r.error ? { message: r.error } : null } })
+    if (!ok) { if (below) setError(wrong); return false }
     if (said) setLast({ said, undo: body.action === 'skip' ? { action: 'reopen', id: body.id } : body.action === 'capture' ? { action: 'capture', id: body.id, what: 'back' } : undefined })
-    router.refresh()
     return true
   }
   async function change(s: Partial<GapSettings>) {
@@ -59,7 +57,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
       <PageHeader title="Data gaps"
         subtitle={missing ? <><b>{plural(missing, 'thing')}</b> the portal doesn’t know yet{asked ? <>, {asked} being asked on WhatsApp</> : null}. Fill one in and it’s saved where it belongs.</> : 'What the portal doesn’t know yet.'} />
 
-      <ToSort captures={captures.filter(c => c.status !== 'saved')} gaps={gaps} everyone={everyone} today={props.today} busy={!!busy} act={act}
+      <ToSort captures={captures.filter(c => c.status !== 'saved')} gaps={gaps} everyone={everyone} today={props.today} busy={busy} failed={failed} act={act}
         onSorted={(id, label, made) => { setCaptures(all => all.filter(c => c.id !== id)); setLast({ said: `Saved: ${label}.`, undo: { action: 'capture', id: made, what: 'undo' } }) }} />
       {groups.length > 1 && <div className="gap-chips"><ChipRow>
         <Chip on={shown === groups} onClick={() => setOnly(null)} count={missing}>All gaps</Chip>
@@ -86,9 +84,10 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
                       onSaved={() => { setGaps(all => all.filter(y => y.id !== x.id)); setLast({ said: `Saved for ${s.about}.`, undo: { action: 'undo', id: x.id } }) }} />
                     <div className="gap-acts">
                       {openLink(x) && <Link href={openLink(x)!.href} prefetch={false} className="v4-btn v4-btn--quiet v4-btn--sm"><span>{openLink(x)!.label}</span></Link>}
-                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'ask', id: x.id }, 'The question is on its way on WhatsApp.')}>Ask on WhatsApp</Button>}
-                      <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => act({ action: 'skip', id: x.id }, 'Taken off the list.')}>Not needed</Button>
+                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={busy(x.id)} onClick={() => act({ action: 'ask', id: x.id }, 'The question is on its way on WhatsApp.')}>Ask on WhatsApp</Button>}
+                      <Button size="sm" variant="quiet" disabled={busy(x.id)} onClick={() => act({ action: 'skip', id: x.id }, 'Taken off the list.')}>Not needed</Button>
                     </div>
+                    {failed(x.id) && <p className="gap-failed" role="alert">{failed(x.id)}</p>}
                   </div>
                 ))}
               </article>
@@ -97,7 +96,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
         </section>
       ))}
 
-      <SavedLately captures={captures.filter(c => c.status === 'saved')} done={done} gaps={gaps} everyone={everyone} busy={!!busy} act={act} nameOf={nameOf}
+      <SavedLately captures={captures.filter(c => c.status === 'saved')} done={done} gaps={gaps} everyone={everyone} busy={busy} failed={failed} act={act} nameOf={nameOf}
         onSaved={(said, undo) => setLast({ said, undo })} />
 
       {settings && (
@@ -105,11 +104,11 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
           <SectionHead title="Questions on WhatsApp" />
           <div className="v4-card gap-settings">
             <label className="gap-switch">
-              <input type="checkbox" checked={settings.whatsapp_on} disabled={!admin || !!busy} onChange={e => change({ whatsapp_on: e.target.checked })} />
+              <input type="checkbox" checked={settings.whatsapp_on} disabled={!admin || busy('settings')} onChange={e => change({ whatsapp_on: e.target.checked })} />
               <span><b>Send questions automatically</b><small>One question at a time per person. The next one goes once they’ve answered.</small></span>
             </label>
             <label className="gap-switch">
-              <input type="checkbox" checked={settings.ask_self} disabled={!admin || !!busy} onChange={e => change({ ask_self: e.target.checked })} />
+              <input type="checkbox" checked={settings.ask_self} disabled={!admin || busy('settings')} onChange={e => change({ ask_self: e.target.checked })} />
               <span><b>Ask people about themselves first</b><small>Only those on the team’s WhatsApp list. When off, only the people chosen below are asked.</small></span>
             </label>
             <div className="gap-fields">
@@ -127,7 +126,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
 
       {(last || error) && <div className="gap-last" role={error ? 'alert' : 'status'}>
         <span>{error || last?.said}</span>
-        {!error && last?.undo && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act(last.undo!)}>Undo</Button>}
+        {!error && last?.undo && <Button size="sm" variant="secondary" disabled={busy(String(last.undo.id))} onClick={() => act(last.undo!, undefined, true)}>Undo</Button>}
         <button type="button" aria-label="Close" onClick={() => { setLast(null); setError('') }}><Icon name="x" size={16} /></button>
       </div>}
     </div>

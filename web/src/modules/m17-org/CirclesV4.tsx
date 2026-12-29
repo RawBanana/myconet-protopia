@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { CircleLeadName } from '@/core/components/CircleLeadName'
 import { AddCircleButton } from '@/modules/m04-blueprint/AddCircleButton'
@@ -368,6 +369,7 @@ function CirclePage(p: Props & { slug: string }) {
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const answers = useEach({ refresh: false })
   const [error, setError] = useState('')
   useEffect(() => {
     if (!p.userId || inIt) return
@@ -392,11 +394,7 @@ function CirclePage(p: Props & { slug: string }) {
     setBusy(null); setAsked(false)
   }
   async function decide(r: JoinRequest, approve: boolean) {
-    setBusy(r.id); setError('')
-    const { error: e } = await createClient().rpc('decide_circle_join', { p_request: r.id, p_approve: approve })
-    setBusy(null)
-    if (e) { setError(e.message); return }
-    p.onDecided(r.id, approve)
+    if (await answers.run(r.id, () => createClient().rpc('decide_circle_join', { p_request: r.id, p_approve: approve }))) p.onDecided(r.id, approve)
   }
 
   const joinAction = !p.userId ? null
@@ -613,10 +611,10 @@ function CirclePage(p: Props & { slug: string }) {
               {reqs.map(r => (
                 <div key={r.id} className="cv4-req">
                   <Av name={r.name} url={f.avatar(r.user_id)} color={meta.color} />
-                  <span className="cv4-req__main"><b>{r.name}</b>{r.note && <small>“{r.note}”</small>}</span>
+                  <span className="cv4-req__main"><b>{r.name}</b>{r.note && <small>“{r.note}”</small>}{answers.error(r.id) && <small role="alert" style={{ color: '#b91c1c' }}>{answers.error(r.id)}</small>}</span>
                   <span className="cv4-acts">
-                    <Button size="sm" onClick={() => decide(r, true)} disabled={!!busy}>{busy === r.id ? '…' : 'Accept'}</Button>
-                    <Button size="sm" variant="secondary" onClick={() => decide(r, false)} disabled={!!busy}>Decline</Button>
+                    <Button size="sm" onClick={() => decide(r, true)} disabled={answers.busy(r.id)}>{answers.busy(r.id) ? '…' : 'Accept'}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => decide(r, false)} disabled={answers.busy(r.id)}>Decline</Button>
                   </span>
                 </div>
               ))}
@@ -630,15 +628,15 @@ function CirclePage(p: Props & { slug: string }) {
               {leads.map(l => manage && p.userId ? (
                 <div key={l.id} style={{ position: 'relative' }}>
                   {personCard(l)}
-                  <RemoveLeadButton name={l.name} busy={leadEdit.busy === l.id} onRemove={() => leadEdit.setLead(l.id, false)} />
+                  <RemoveLeadButton name={l.name} busy={leadEdit.busy(l.id)} onRemove={() => leadEdit.setLead(l.id, false)} />
+                  {leadEdit.error(l.id) && <p className="v4-hint" role="alert" style={{ color: '#b91c1c', marginTop: 6 }}>{leadEdit.error(l.id)}</p>}
                 </div>
               ) : personCard(l))}
             </div>
           ) : <p className="v4-hint">No lead on the portal yet.</p>}
           {manage && p.userId && (
             <div className="cv4-add">
-              <AddCircleLead color={meta.color} people={p.people} existing={leads.map(l => l.id)} busy={leadEdit.busy} onAdd={x => leadEdit.setLead(x.id, true)} />
-              {leadEdit.error && <p className="v4-hint" style={{ color: '#b91c1c', marginTop: 6 }}>{leadEdit.error}</p>}
+              <AddCircleLead color={meta.color} people={p.people} existing={leads.map(l => l.id)} busy={leadEdit.busy} error={leadEdit.error} onAdd={x => leadEdit.setLead(x.id, true)} />
             </div>
           )}
 

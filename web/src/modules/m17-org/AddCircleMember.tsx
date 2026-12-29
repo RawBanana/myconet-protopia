@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { MEMBER_SELECT, toMember } from './lib/org'
 import type { OrgMember, OrgPerson } from './types'
 
@@ -20,8 +21,7 @@ export function AddCircleMember({ unitId, color, people, existing, onAdded }: {
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState('')
+  const { run, busy, error } = useEach({ refresh: false })
   const term = q.trim().toLowerCase()
   const matches = people
     .filter(p => !existing.includes(p.id))
@@ -29,13 +29,15 @@ export function AddCircleMember({ unitId, color, people, existing, onAdded }: {
     .slice(0, 6)
 
   async function add(p: OrgPerson) {
-    setBusy(p.id); setError('')
-    const { data, error: e } = await createClient().from('org_unit_members')
-      .insert({ unit_id: unitId, user_id: p.id, role: 'member' }).select(MEMBER_SELECT).single()
-    setBusy(null)
-    if (e || !data) { setError(e?.message ?? 'That didn’t save.'); return }
-    onAdded(toMember(data))
-    setQ('')
+    const ok = await run(p.id, async () => {
+      const { data, error: e } = await createClient().from('org_unit_members')
+        .insert({ unit_id: unitId, user_id: p.id, role: 'member' }).select(MEMBER_SELECT).single()
+      if (e || !data) return { error: e ?? { message: 'That didn’t save.' } }
+      onAdded(toMember(data))
+      return { error: null }
+    })
+    // Unless they're already looking for the next one
+    if (ok) setQ(now => (now === q ? '' : now))
   }
 
   if (!open) {
@@ -56,21 +58,20 @@ export function AddCircleMember({ unitId, color, people, existing, onAdded }: {
           aria-label="Search people to add" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
           style={{ flex: 1, minWidth: 0, fontSize: 13, padding: '6px 9px', borderRadius: 7, border: '1px solid var(--rule)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', outline: 'none' }}
         />
-        <button onClick={() => { setOpen(false); setQ(''); setError('') }} style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', background: 'none', border: 'none', cursor: 'pointer' }}>Done</button>
+        <button onClick={() => { setOpen(false); setQ('') }} style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', background: 'none', border: 'none', cursor: 'pointer' }}>Done</button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: 4 }}>
         {matches.map(p => (
-          <button key={p.id} disabled={!!busy} onClick={() => add(p)} style={{
+          <button key={p.id} disabled={busy(p.id)} onClick={() => add(p)} style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left',
-            fontSize: 13, color: 'var(--ink)', background: 'none', border: 'none', borderRadius: 6, padding: '6px 6px', cursor: busy ? 'wait' : 'pointer',
+            fontSize: 13, color: 'var(--ink)', background: 'none', border: 'none', borderRadius: 6, padding: '6px 6px', cursor: busy(p.id) ? 'wait' : 'pointer',
           }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color }}>{busy === p.id ? '…' : 'Add'}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}{error(p.id) && <span role="alert" style={{ display: 'block', fontSize: 12, color: '#b91c1c', whiteSpace: 'normal' }}>{error(p.id)}</span>}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color }}>{busy(p.id) ? '…' : 'Add'}</span>
           </button>
         ))}
         {!matches.length && <div style={{ fontSize: 12, color: 'var(--ink-4)', padding: '6px' }}>{term ? 'No one by that name.' : 'Everyone’s in this circle already.'}</div>}
       </div>
-      {error && <div style={{ fontSize: 12, color: '#b91c1c', padding: '4px 6px 0' }}>{error}</div>}
     </div>
   )
 }

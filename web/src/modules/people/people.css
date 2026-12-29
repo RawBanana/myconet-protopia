@@ -121,3 +121,4 @@ html[data-review] .ppl-asks .ppl-ask--do { background: var(--yellow); color: var
   .ppl-x, .ppl-tick { width: 44px; height: 44px; }
 }
 .ppl-form .ppl-form__all { flex: 1 1 100%; }
+.ppl-card li small.rp-bad { flex-basis: 100%; color: var(--red-ink); }
