@@ -12,7 +12,7 @@ import PlaceFormModal, { type PlacePayload } from './PlaceFormModal'
 import FindFormModal, { type FindPayload } from './FindFormModal'
 import TrailFormModal, { type Spot } from './TrailFormModal'
 import WebsiteModal, { type WebsiteRow } from './WebsiteModal'
-import { FIND_KINDS, FIND_META, FIND_PIN, FIND_SELECT, finderName, isFindKind, isMapTeam, keepStopsSeen, photoUrl, SETUP_SELECT, stopPin, stopsSeen, type Find, type FindKind, type MapSetup, type Trail, type TrailStop } from './lib/finds'
+import { FIND_KINDS, FIND_META, FIND_PIN, FIND_SELECT, finderName, isFindKind, isMapTeam, keepStopsSeen, photoUrl, solves, SETUP_SELECT, stopPin, stopsSeen, TREASURE, type Find, type FindKind, type MapSetup, type Trail, type TrailStop } from './lib/finds'
 import SetupModal, { type PictureKey } from './SetupModal'
 import { fitMarks, inPicture, pathLength, pathUntil, readGpx, roundPath, thin, toPicture, type Mark, type Pair } from './lib/geo'
 import { readHere, unsavedWalk, useHere, useRecorder, type Here } from './gps'
@@ -123,7 +123,7 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
 
   const allPins: SitePin[] = [
     ...findPins.filter(f => !kind || f.kind === kind).filter(f => matches(f.name)).map(f => ({
-      id: FIND_PIN + f.id, name: f.name, x: f.map_x!, y: f.map_y!, icon: FIND_META[f.kind].icon, tone: FIND_META[f.kind].tone,
+      id: FIND_PIN + f.id, name: f.name, x: f.map_x!, y: f.map_y!, icon: FIND_META[f.kind].icon, tone: FIND_META[f.kind].tone, emoji: f.emoji,
       sub: [FIND_META[f.kind].label, f.hidden ? 'hidden' : null].filter(Boolean).join(' · '),
     })),
     ...pinned.filter(p => !kind || p.kind === kind).filter(p => matches(p.name) || bookablesAt(p).some(b => matches(b.name))).map(p => ({
@@ -147,13 +147,13 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
   const seen = Math.min(walk?.seen ?? 1, stops.length)
   const spotOf = (s: TrailStop) => {
     const f = s.find_id ? finds.find(x => x.id === s.find_id) : null
-    if (f) return { name: f.name, text: f.note, photo: f.photo_path ? photoUrl(f.photo_path) : null, x: f.map_x!, y: f.map_y!, ...FIND_META[f.kind] }
+    if (f) return { name: f.name, text: f.note, photo: f.photo_path ? photoUrl(f.photo_path) : null, x: f.map_x!, y: f.map_y!, emoji: f.emoji, ...FIND_META[f.kind] }
     const p = places.find(x => x.id === s.place_id)
-    return p ? { name: p.name, text: p.description, photo: p.photo_url, x: p.map_x!, y: p.map_y!, ...KIND_META[p.kind] } : null
+    return p ? { name: p.name, text: p.description, photo: p.photo_url, x: p.map_x!, y: p.map_y!, emoji: null, ...KIND_META[p.kind] } : null
   }
   const pins: SitePin[] = !trail ? allPins : stops.slice(0, seen).flatMap((s, i) => {
     const at = spotOf(s)
-    return at ? [{ id: stopPin(s), name: `${i + 1}. ${at.name}`, x: at.x, y: at.y, icon: at.icon, tone: at.tone }] : []
+    return at ? [{ id: stopPin(s), name: `${i + 1}. ${at.name}`, x: at.x, y: at.y, icon: at.icon, tone: at.tone, emoji: trail.treasure && i === stops.length - 1 ? TREASURE : at.emoji }] : []
   })
   const onMap = (path: Pair[]) => fit ? path.map(([lat, lng]) => toPicture(fit, lat, lng)).filter(inPicture) : []
   const trailPath = !trail ? [] : trail.drawn ? trail.drawn.map(([x, y]) => ({ x, y })) : onMap(trail.walked ?? [])
@@ -173,7 +173,7 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
         <>
           {f.photo_path
             ? <PhotoStrip className="v4-mapcard__photo" alt="" photos={[photoUrl(f.photo_path)]} />
-            : <span className={`v4-mapcard__nophoto v4-tile--${FIND_META[f.kind].tone}`}><Icon name={FIND_META[f.kind].icon} size={22} /></span>}
+            : <span className={`v4-mapcard__nophoto v4-tile--${FIND_META[f.kind].tone}`}>{f.emoji ?? <Icon name={FIND_META[f.kind].icon} size={22} />}</span>}
           <b>{f.name}</b>
           <small>{[FIND_META[f.kind].label, by ? `added by ${by}` : null, f.hidden ? 'hidden' : null].filter(Boolean).join(' · ')}</small>
           {f.note && <p className="v4-mapcard__text">{f.note}</p>}
@@ -420,11 +420,11 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
     setToast(`${f.name} removed`)
   }
 
-  async function saveTrail(t: { name: string; note: string; stops: TrailStop[] }, existing: Trail | null): Promise<string | null> {
-    const { data, error } = await supabase.rpc('save_trail', { p_id: existing?.id ?? null, p_name: t.name, p_note: t.note, p_stops: t.stops.map(s => ({ ...s })) })
+  async function saveTrail(t: { name: string; note: string; treasure: boolean; stops: TrailStop[] }, existing: Trail | null): Promise<string | null> {
+    const { data, error } = await supabase.rpc('save_trail', { p_id: existing?.id ?? null, p_name: t.name, p_note: t.note, p_stops: t.stops.map(s => ({ ...s })), p_treasure: t.treasure })
     if (error || !data) return error?.message ?? 'That didn’t save.'
     // Someone who isn't an admin takes it off the website by changing it (the database does the same)
-    const row: Trail = { id: data, name: t.name, note: t.note || null, stops: t.stops, walked: existing?.walked ?? null, drawn: existing?.drawn ?? null, on_website: role === 'admin' && !!existing?.on_website }
+    const row: Trail = { id: data, name: t.name, note: t.note || null, treasure: t.treasure, stops: t.stops, walked: existing?.walked ?? null, drawn: existing?.drawn ?? null, on_website: role === 'admin' && !!existing?.on_website }
     setTrails(list => existing ? list.map(x => x.id === row.id ? row : x) : [...list, row])
     setTrailForm(null)
     setToast('Saved')
@@ -604,7 +604,7 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
               text={canAdd ? 'Add the houses, gardens, spaces and meeting spots with “Edit places”.' : 'Admins and circle leads put the places on the map.'} />
           ) : (
             <SiteMap url={mapUrl} alt={`Map of ${communityName}`} pins={drawing ? [] : pins} renderCard={renderCard} showList={!trail && !busy} wideCard
-              placing={placingNow} onPlace={place} path={path} me={me}
+              placing={placingNow} onPlace={place} path={path} me={me} treasure={!!trail?.treasure && !busy}
               listLabel="Places on the map" initialOpen={openId} key={trail?.id ?? kind ?? 'all'} />
           )}
 
@@ -616,14 +616,15 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
                   if (!at) return null
                   if (i > seen) return <li key={stopPin(s)} className="fnd-walk--later"><span>{i + 1}</span><div>Still a mystery</div></li>
                   if (i === seen) return (
-                    <li key={stopPin(s)}><span>{i + 1}</span><div><b>{s.clue ?? 'No clue for this one. Keep your eyes open.'}</b><br />
-                      <Button size="sm" onClick={() => show(i + 1)}>Show me where it is</Button></div></li>
+                    <li key={stopPin(s)}><span>{i + 1}</span><div><b className="fnd-clue">{s.clue ?? 'No clue for this one. Keep your eyes open.'}</b>
+                      {s.answer ? <Riddle answer={s.answer} onSolved={() => show(i + 1)} /> : <><br /><Button size="sm" onClick={() => show(i + 1)}>Show me where it is</Button></>}</div></li>
                   )
                   return (
                     <li key={stopPin(s)}><span>{i + 1}</span><div><b>{at.name}</b>{at.text && <p>{at.text}</p>}{at.photo && <WholePicture src={at.photo} sizes="360px" loading="lazy" />}</div></li>
                   )
                 })}
               </ol>
+              {trail.treasure && stops.length > 1 && seen === stops.length && <p className="fnd-found" role="status">X marks the spot. You made it to the end!</p>}
               <div className="fnd-foot">
                 {seen > 1 && <Button variant="secondary" onClick={() => show(1)}>Start again</Button>}
                 {team && <Button variant="secondary" onClick={() => setTrailForm(trail)}>Edit this trail</Button>}
@@ -704,5 +705,18 @@ export default function MapV4({ communityName, mapUrl: drawnUrl, initialSetup, i
       {websiteOpen && <WebsiteModal hasPicture={!!setup?.website_url} rows={websiteRows} onSet={setOnWebsite} onClose={() => setWebsiteOpen(false)} />}
       {toast && <div role="status" className="v4-toast">{toast}</div>}
     </div>
+  )
+}
+
+/** A stop that opens with an answer. After a wrong one people can still move on, so nobody gets stuck out there */
+function Riddle({ answer, onSolved }: { answer: string; onSolved: () => void }) {
+  const [given, setGiven] = useState('')
+  const [wrong, setWrong] = useState(false)
+  return (
+    <form className="fnd-riddle" onSubmit={e => { e.preventDefault(); if (solves(given, answer)) onSolved(); else if (given.trim()) setWrong(true) }}>
+      <input className="v4-input" value={given} onChange={e => { setGiven(e.target.value); setWrong(false) }} placeholder="Your answer" aria-label="Your answer" autoComplete="off" enterKeyHint="go" />
+      <Button type="submit">Try it</Button>
+      <p role="status">{wrong && <>Not quite. Try again, or <button type="button" className="v4-linkbtn" onClick={onSolved}>show me where it is</button>.</>}</p>
+    </form>
   )
 }

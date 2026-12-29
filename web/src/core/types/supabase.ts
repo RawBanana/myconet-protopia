@@ -1735,6 +1735,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          emoji: string | null
           hidden: boolean
           id: string
           kind: string
@@ -1752,6 +1753,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          emoji?: string | null
           hidden?: boolean
           id?: string
           kind?: string
@@ -1768,6 +1770,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          emoji?: string | null
           hidden?: boolean
           id?: string
           kind?: string
@@ -1821,6 +1824,7 @@ export type Database = {
       }
       trail_stops: {
         Row: {
+          answer: string | null
           clue: string | null
           find_id: string | null
           id: string
@@ -1830,6 +1834,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          answer?: string | null
           clue?: string | null
           find_id?: string | null
           id?: string
@@ -1838,6 +1843,7 @@ export type Database = {
           trail_id: string
         }
         Update: {
+          answer?: string | null
           clue?: string | null
           find_id?: string | null
           id?: string
@@ -1878,6 +1884,7 @@ export type Database = {
           name: string
           note: string | null
           on_website: boolean
+          treasure: boolean
           updated_at: string
           walked: Json | null
         }
@@ -1890,6 +1897,7 @@ export type Database = {
           name: string
           note?: string | null
           on_website?: boolean
+          treasure?: boolean
           updated_at?: string
           walked?: Json | null
         }
@@ -1901,6 +1909,7 @@ export type Database = {
           name?: string
           note?: string | null
           on_website?: boolean
+          treasure?: boolean
           updated_at?: string
           walked?: Json | null
         }
@@ -3818,7 +3827,7 @@ export type Database = {
       }
       can_add_finds: { Args: never; Returns: boolean }
       save_trail: {
-        Args: { p_id: string | null; p_name: string; p_note: string | null; p_stops: Json }
+        Args: { p_id: string | null; p_name: string; p_note: string | null; p_stops: Json; p_treasure?: boolean | null }
         Returns: string
       }
       can_add_events_from_photo: {

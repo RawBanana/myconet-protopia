@@ -94,4 +94,5 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "yoga": { means: "Yoga, the shala", verdict: 'keep' },
   "list": { means: "List view", verdict: 'keep' },
   "key": { means: "Who owns it, access", verdict: 'keep' },
+  "bench": { means: "A bench on the map", verdict: 'keep' },
 }

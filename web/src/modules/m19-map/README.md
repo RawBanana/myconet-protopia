@@ -30,11 +30,15 @@ Since v4.110.0 there can be more photos after the cover (`photos`, text[]): show
 
 ## Finds and trails
 
-- **Finds** (`finds`): Find, Art or Special place, with a photo, a story and a spot. Accepted people read and add them
+- **Finds** (`finds`): Find, Art, Special place, Bench or Mystery sign, with a photo, a story, a spot and, if someone picks
+  one, an emoji on the pin instead of the icon (`emoji`). Accepted people read and add them
   (`private.i_am_accepted()`); whoever added one and the team (admins, circle leads) change it; the team hides it.
   Photos go to the bucket `finds`, redrawn on the phone first (`lib/finds.ts › smallPhoto`), so no location goes with them.
 - **Trails** (`trails`, `trail_stops`): the team joins finds and places. The first stop shows, the next ones show their
   clue until someone taps "Show me where it is". How far someone got stays on their phone. Saved with `save_trail()`.
+  A stop with an `answer` is a riddle: it shows once someone types the answer (`lib/finds.ts › solves`), or gives up after a
+  wrong one. The answer goes to the browser: it's a game, not a secret. `treasure` makes the map look like old paper, with an
+  X at the last stop.
 - **The public website** shows only what an admin ticked (`on_website` on finds, trails and places; WebsiteModal.tsx). A
   change by anyone else unticks it. `website_map()` gives the website's server its picture, the spots and the trails,
   without anyone's name, coordinates or places people sleep in (kind `stay`). A trail shows once two of its stops are ticked.
