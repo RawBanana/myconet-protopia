@@ -11,7 +11,7 @@ import { Answers, StepCard, useRun } from './parts'
 import StepModal from './StepModal'
 import Missions from './Missions'
 import WhoFilter, { useWho, WhoHas, WhoStep } from './WhoFilter'
-import { isOn, missions, seen, type Filter, type LeadOf, type Work, type World } from './who'
+import { isOn, missions, offered, seen, type Filter, type LeadOf, type Work, type World } from './who'
 import { Decided } from './SessionClient'
 import type { Chosen, Session } from './session'
 import './brain.css'
@@ -149,7 +149,7 @@ export default function OrderClient({ me, admin, today, world, open, first, proj
         </div>
       </div>
       )}
-      {edit && <StepModal step={edit === 'new' ? null : edit} last={Math.max(0, ...steps.map(s => s.sort))} measures={measures} people={people} projects={projects} onClose={() => setEdit(null)} />}
+      {edit && <StepModal step={edit === 'new' ? null : edit} last={Math.max(0, ...steps.map(s => s.sort))} measures={measures} people={offered(people, edit === 'new' ? null : edit.lead_id)} projects={projects} onClose={() => setEdit(null)} />}
     </div>
   )
 }

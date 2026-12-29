@@ -1,8 +1,7 @@
 /* Marketing assets (modules/marketing): two tiles a row on a phone, everything to tap at least 44px high */
 .mkt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .mkt-bar > .v4-input { flex: 1 1 220px; max-width: 360px; min-width: 0; min-height: 44px; }
-.mkt-bar .v4-chiprow { margin: 0; }
-.mkt-bar .v4-chip, .mkt-path .v4-btn { min-height: 44px; }
+.mkt-path .v4-btn { min-height: 44px; }
 .mkt--over { outline: 3px dashed var(--blue-ink); outline-offset: -6px; border-radius: 24px; }
 
 .mkt-path { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 8px; font-size: 15px; }
@@ -38,3 +37,19 @@
 .mkt-pick small { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
 .mkt-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mkt-wrong { margin: 6px 0 0; padding-left: 18px; }
+
+/* Reason and use, and the posting schedule */
+.mkt-picks { display: flex; gap: 8px; flex: 0 1 auto; }
+.mkt-picks .v4-input { min-height: 44px; min-width: 0; }
+@media (max-width: 640px) { .mkt-picks { flex: 1 1 100%; } .mkt-picks .v4-input { flex: 1; } }
+.mkt-uses .v4-chip { min-height: 44px; }
+.mkt-plan { margin: 0 0 12px; }
+.mkt-plan > .v4-btn { min-height: 44px; }
+.mkt-plan ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.mkt-plan li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft); font-size: 15px; }
+.mkt-plan li > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.mkt-plan li small, .mkt-check small { display: block; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.mkt-plan li a { min-height: 44px; display: inline-flex; align-items: center; color: var(--blue-ink); }
+.mkt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mkt-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.mkt-check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--ink); }

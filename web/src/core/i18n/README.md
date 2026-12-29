@@ -27,5 +27,5 @@ every one has to be there. Something listed that nobody ever reads goes under `n
 
 ## A new language
 
-1. Make `dict/<code>.json` with `{}`, then use `--todo` and `--add`. Give `Jan`, `Feb`… in the way that language writes them.
+1. Make `dict/<code>.json` with `{}`, then use `--todo` and `--add`. Give `Jan`, `Feb`… in the way that language writes them, without a dot (some pages put one after a date).
 2. Add it to `languages.ts` (its own name for itself) and `dicts.ts`.

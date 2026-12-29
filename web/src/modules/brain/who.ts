@@ -19,7 +19,9 @@ export interface Work {
   /** When it was last changed */
   changed: string | null
 }
-export interface Person { id: string; name: string }
+/** `test`: a test account. It keeps its name where it stands somewhere already, but isn't offered to pick */
+export interface Person { id: string; name: string; test?: boolean }
+export const offered = (people: Person[], keep?: string | null) => people.filter(p => !p.test || p.id === keep)
 export interface Team { key: string; name: string; people: string[] }
 
 export interface World {

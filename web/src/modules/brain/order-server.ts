@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { GUEST_TYPE_LABEL, type GuestType } from '@/modules/m20-stays/lib/guest-type'
+import { testProfiles } from '@/modules/m20-stays/lib/test-accounts'
 import { initiativeProgress } from '@/modules/m07-ops/lib/initiatives'
+import type { Db } from '@/core/types/database'
 import { pickable } from '@/modules/year/gate'
 import { CHECK_COLUMNS, path, STEP_COLUMNS, type Check, type Measure, type PathStep, type Step, type StepWork } from './lib'
 import type { Team, Work, World } from './who'
@@ -32,7 +34,7 @@ export interface Order {
 }
 
 export async function loadOrder(db: SupabaseClient, day: string): Promise<Order> {
-  const [steps, checks, now, projects, people, tasks, subtasks, roles, holders, circles, members, leads, here, types] = await Promise.all([
+  const [steps, checks, now, projects, people, tasks, subtasks, roles, holders, circles, members, leads, here, types, tests] = await Promise.all([
     db.from('brain_steps').select(STEP_COLUMNS),
     db.from('brain_checks').select(CHECK_COLUMNS),
     db.rpc('brain_now'),
@@ -48,6 +50,7 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
     db.rpc('schedule_on_site', { p_from: day, p_to: plus(day, 14) }),
     // Only for who manages stays; no rows for the others
     db.rpc('schedule_people_on', { p_day: day }),
+    testProfiles(db as unknown as Db),
   ])
   const measures = ((now.data ?? []) as Measure[]).map(m => ({ ...m, value: m.value == null ? null : Number(m.value), before: m.before == null ? null : Number(m.before) }))
   const order = path((steps.data ?? []) as Step[], ((checks.data ?? []) as Check[]).map(c => ({ ...c, target: c.target == null ? null : Number(c.target) })), new Map(measures.map(m => [m.key, m])))
@@ -87,7 +90,7 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
   ])]
   const anywhere = new Set((roles.data ?? []).filter(r => r.place !== 'on_site').map(r => r.id))
   const world: World = {
-    people, day, here: [...onDay], soon: [...soon],
+    people: people.map(p => (tests.has(p.id) ? { ...p, test: true } : p)), day, here: [...onDay], soon: [...soon],
     remote: [...new Set((holders.data ?? []).flatMap(h => (h.profile_id && anywhere.has(h.role_id) ? [h.profile_id as string] : [])))],
     roles: (roles.data ?? []).map((r): Team => ({ key: r.id, name: r.name, people: (holders.data ?? []).flatMap(h => (h.role_id === r.id && h.profile_id ? [h.profile_id as string] : [])) })),
     circles: (circles.data ?? []).map((c): Team => ({ key: c.slug, name: c.name, people: inCircle(c.slug) })),

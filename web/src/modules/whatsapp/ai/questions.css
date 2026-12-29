@@ -1,0 +1,25 @@
+/* Guests' questions (GuestQuestions): cards as on Data gaps (gaps.css) */
+.gq { margin-bottom: 24px; scroll-margin-top: 72px; }
+.gq-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--ink-2, #3a3f4a); }
+.gq-h { margin: 20px 0 10px; font-size: 15px; font-weight: 600; }
+.gq-card { display: grid; gap: 8px; padding-bottom: 14px; }
+.gq-card > * { margin: 0; min-width: 0; }
+.gq-card .gap-answer textarea { width: 100%; box-sizing: border-box; }
+.gq-who { font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.gq-found { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.gq-send { display: grid; gap: 6px; font-size: 13.5px; }
+.gq label { display: flex; gap: 8px; align-items: flex-start; }
+.gq label input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.gq-all { margin-bottom: 4px; }
+.gq-found-list { display: grid; gap: 14px; padding-top: 12px; border-top: 1px solid var(--rv-line, #eee); }
+.gq-found-list > div { display: grid; gap: 6px; }
+.gq-found-list label { font-size: 14px; }
+.gq-asked { font-size: 13.5px; }
+.gq-asked summary { cursor: pointer; min-height: 32px; align-content: center; color: var(--ink-2, #3a3f4a); }
+.gq-asked ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.gq-asked li { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.gq-asked li > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .gq-asked summary { min-height: 44px; }
+  .gq label { min-height: 32px; }
+}

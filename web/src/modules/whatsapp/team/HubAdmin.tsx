@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fmtDate } from '@/core/lib/format'
 import type { HubData } from './hub-store'
+import TryHub from './TryHub'
 import { btn, bad, card, field, h2, hint, label, p, row, small } from './styles'
 
 /**
@@ -63,6 +64,16 @@ export default function HubAdmin({ people }: { /** Changes when someone is added
             {x.name}
           </label>
         ))}
+
+        {data.members_on !== null && (<>
+          <h3 style={{ ...h2, fontSize: 14, marginTop: 16 }}>Everyone who lives or stays here</h3>
+          <label style={{ ...p, display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 6px' }}>
+            <input type="checkbox" checked={data.members_on} disabled={busy} onChange={e => void post({ action: 'members', on: e.target.checked })} />
+            Can ask about life here and look after their own things
+          </label>
+          <p style={hint}>What’s on, who’s here, their stay, tasks, duties, food, shopping. Circle and project leads can also plan the schedule and give tasks. Known by the phone number on their profile or stay. No one gets phone numbers, other people’s money or messages.</p>
+        </>)}
+        <TryHub people={data.everyone} />
 
         <h3 style={{ ...h2, fontSize: 14, marginTop: 16 }}>Changed this way</h3>
         {data.changes.length === 0 && <p style={hint}>Nothing yet.</p>}

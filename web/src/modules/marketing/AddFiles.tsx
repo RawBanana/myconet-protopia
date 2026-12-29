@@ -6,22 +6,28 @@ import { Button } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { plural } from '@/core/lib/format'
 import { byName, MAX_BYTES, sizeWords, type Folder } from './assets'
-import { ACCEPT, addFile } from './files'
+import AboutFields from './AboutFields'
+import { ACCEPT, addFile, addRows } from './files'
 import { folderError } from './FolderDialog'
 
+const DROPPED = 'The connection dropped. Try again.'
+
 /** Adds files to a folder, one after another, and says which ones didn't work */
-export default function AddFiles({ first, folders, folder, userId, onClose }: {
+export default function AddFiles({ first, folders, folder, userId, offered, onClose }: {
   /** Dropped on the page */
   first: File[]
   folders: Folder[]
   folder: Folder | null
   userId: string
+  /** Reasons to offer */
+  offered: string[]
   /** With the folder they went to, when something was added */
   onClose: (to?: string) => void
 }) {
   const [files, setFiles] = useState(first)
   const [to, setTo] = useState(folder?.id ?? (folders.length ? '' : 'new'))
   const [name, setName] = useState('')
+  const [about, setAbout] = useState<{ reason: string; uses: string[] }>({ reason: '', uses: [] })
   const [at, setAt] = useState<number | null>(null)
   const [wrong, setWrong] = useState<{ name: string; why: string }[]>([])
   const [went, setWent] = useState<string | undefined>()
@@ -37,12 +43,16 @@ export default function AddFiles({ first, folders, folder, userId, onClose }: {
       if (e) { setError(folderError(e)); return }
       target = data.id
     }
-    const bad: { name: string; why: string }[] = [], again: File[] = []
+    const bad: { name: string; why: string }[] = [], good: { file: File; row: Exclude<Awaited<ReturnType<typeof addFile>>, string> }[] = []
     for (const [i, f] of files.entries()) {
       setAt(i)
-      const why = await addFile(f, target, userId).catch(() => 'The connection dropped. Try again.')
-      if (why) { bad.push({ name: f.name, why }); again.push(f) }
+      const row = await addFile(f, target, userId, { reason: about.reason.trim() || null, uses: about.uses }).catch(() => DROPPED)
+      if (typeof row === 'string') bad.push({ name: f.name, why: row })
+      else good.push({ file: f, row })
     }
+    const why = await addRows(good.map(g => g.row)).catch(() => DROPPED)
+    const again = files.filter(f => why || !good.some(g => g.file === f))
+    if (why) bad.push(...good.map(g => ({ name: g.file.name, why })))
     setAt(null)
     if (!bad.length) { onClose(target); return }
     setWrong(bad); setFiles(again); setTo(target)
@@ -65,6 +75,7 @@ export default function AddFiles({ first, folders, folder, userId, onClose }: {
             <option value="new">A new folder…</option>
           </select></label>
         {to === 'new' && <label className="v4-field"><span>Its name</span><input className="v4-input" maxLength={60} value={name} disabled={busy} onChange={e => setName(e.target.value)} /></label>}
+        <AboutFields {...about} offered={offered} disabled={busy} onChange={setAbout} />
         {error && <p className="v4-error-box" role="alert">{error}</p>}
         {wrong.length > 0 && <div className="v4-error-box" role="alert">{plural(wrong.length, 'file')} didn’t get in:<ul className="mkt-wrong">{wrong.map(w => <li key={w.name}><b>{w.name}</b>: {w.why}</li>)}</ul></div>}
         <div className="v4-modal__foot">

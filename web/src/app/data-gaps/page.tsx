@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { moduleOn } from '@/core/lib/modules'
 import { createClient } from '@/core/lib/supabase/server'
 import { todayKey } from '@/modules/m20-stays/lib/show'
 import { stayAccess } from '@/modules/m20-stays/lib/server'
@@ -25,5 +26,5 @@ export default async function DataGaps({ searchParams }: { searchParams: Promise
   if (!access.admin && !access.host) redirect('/dashboard')
   if (typeof read === 'string') error = read
   else [gaps, settings, people] = read
-  return <GapsPage gaps={gaps} settings={settings} people={people} everyone={everyone} questions={questions} captures={access.admin ? captures : []} today={todayKey()} admin={access.admin} here={here} initialError={error} />
+  return <GapsPage gaps={gaps} settings={settings} people={people} everyone={everyone} questions={questions} captures={access.admin ? captures : []} today={todayKey()} admin={access.admin} here={here} guests={access.admin && moduleOn('whatsapp')} initialError={error} />
 }

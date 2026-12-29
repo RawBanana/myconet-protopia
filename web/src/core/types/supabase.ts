@@ -1836,9 +1836,11 @@ export type Database = {
           posted_on: string | null
           posted_where: string | null
           public_link: boolean
+          reason: string | null
           small_path: string | null
           status: string
           updated_at: string
+          uses: string[]
           width: number | null
         }
         ComputedFields: never
@@ -1855,9 +1857,11 @@ export type Database = {
           posted_on?: string | null
           posted_where?: string | null
           public_link?: boolean
+          reason?: string | null
           small_path?: string | null
           status?: string
           updated_at?: string
+          uses?: string[]
           width?: number | null
         }
         Update: {
@@ -1873,9 +1877,11 @@ export type Database = {
           posted_on?: string | null
           posted_where?: string | null
           public_link?: boolean
+          reason?: string | null
           small_path?: string | null
           status?: string
           updated_at?: string
+          uses?: string[]
           width?: number | null
         }
         Relationships: [
@@ -1931,6 +1937,70 @@ export type Database = {
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "marketing_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_posts: {
+        Row: {
+          asset_id: string
+          channel_id: string
+          channel_name: string
+          checked_at: string
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          platform: string
+          post_at: string
+          postiz_id: string | null
+          state: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          channel_id: string
+          channel_name: string
+          checked_at?: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          platform: string
+          post_at: string
+          postiz_id?: string | null
+          state?: string
+          url?: string | null
+        }
+        Update: {
+          asset_id?: string
+          channel_id?: string
+          channel_name?: string
+          checked_at?: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          platform?: string
+          post_at?: string
+          postiz_id?: string | null
+          state?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_posts_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_posts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
             referencedColumns: ["id"]
           },
         ]

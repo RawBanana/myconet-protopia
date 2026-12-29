@@ -2,6 +2,8 @@ import { isTaskOverdue } from '@/core/lib/tasks'
 import { meetingCountsByCircle } from '@/modules/m18-meetings/lib/counts'
 import { loadDecisions } from '@/modules/m07-ops/lib/decisions'
 import { createClient } from '@/core/lib/supabase/server'
+import LightsStrip from '@/modules/lights/LightsStrip'
+import { loadLights } from '@/modules/lights/server'
 import OpsClient from '@/modules/m07-ops/OpsClient'
 import { isOpsAdmin, isJoiningOrAbove } from '@/core/lib/roles'
 import { promoteToMemberIfEligible } from '@/core/lib/promotions'
@@ -28,7 +30,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     const { data: profile } = await supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle()
     return { role: profile?.role ?? 'explorer', leadCircles: (profile?.lead_circles ?? []) as string[] }
   })()
-  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions, initiatives, boardOrder] = await Promise.all([
+  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions, initiatives, boardOrder, lights] = await Promise.all([
     meP,
     supabase
       .from('projects')
@@ -58,6 +60,8 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     // The projects (the layer above tasks), signed in only
     user ? loadInitiatives(supabase) : null,
     user ? loadBoardOrder(supabase) : null,
+    // How each part is doing: the database answers only the team
+    user ? loadLights(supabase) : null,
   ])
   const leadCircles = me.leadCircles
   const isAdmin = isOpsAdmin(me.role)
@@ -155,6 +159,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       initialTab={initialTab}
       meetingCounts={meetingCounts}
       initialCircle={circle ?? null}
+      lights={<LightsStrip board={lights} />}
       pmSuggestions={pm.suggestions}
       pmActions={pm.actions}
       decisions={pm.rows}

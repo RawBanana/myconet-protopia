@@ -6,6 +6,7 @@ import { useEach } from '@/core/lib/use-each'
 import { useServerState } from '@/core/lib/use-server-state'
 import { plural } from '@/core/lib/format'
 import AnswerField, { gapCall } from './AnswerField'
+import GuestQuestions from '@/modules/whatsapp/ai/GuestQuestions'
 import SavedLately from './SavedLately'
 import ToSort from './ToSort'
 import { grouped, HERE, KIND_LABEL, OPEN, openLink, type Capture, type Gap, type GapPerson, type GapSettings, type Person } from './store'
@@ -18,6 +19,7 @@ import './gaps.css'
  */
 export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string
   /** Anyone who can be chosen as a lead or for a task */ everyone: Person[]; /** The full question of prices and payments, by gap */ questions: Record<string, string>; captures: Capture[]; today: string
+  /** Whether guests' WhatsApp questions show here (admins, with WhatsApp on) */ guests?: boolean
   /** Opened from "Ask people who are here now" */ here?: boolean }) {
   const { run, busy, error: failed } = useEach()
   const [gaps, setGaps] = useServerState(props.gaps)
@@ -60,6 +62,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
 
       <ToSort captures={captures.filter(c => c.status !== 'saved')} gaps={gaps} everyone={everyone} today={props.today} busy={busy} failed={failed} act={act}
         onSorted={(id, label, made) => { setCaptures(all => all.filter(c => c.id !== id)); setLast({ said: `Saved: ${label}.`, undo: { action: 'capture', id: made, what: 'undo' } }) }} />
+      {props.guests && <GuestQuestions first={3} />}
       {groups.length > 1 && <div className="gap-chips" id="gaps"><ChipRow>
         <Chip on={shown === groups} onClick={() => setOnly(null)} count={missing}>All gaps</Chip>
         {groups.map(g => <Chip key={g.key} on={shown !== groups && only === g.key} onClick={() => setOnly(g.key)} count={count(g)}>{g.title}</Chip>)}

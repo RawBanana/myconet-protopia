@@ -2,9 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, amountsIn, bookingLink, checkReply,
+  DEFAULT_KNOWLEDGE, DEFAULT_SETTINGS, FALLBACK_REPLY, INJECTION_REPLY, CAP_REPLY, aiMayAnswer, teamInChat, ADMIN_STOP, STRIKES_STOP, CAP_STOP, amountsIn, bookingLink, checkReply,
   cleanGuestText, cleanRoom, decide, mergeSlots, newConversation, normaliseConversation, normaliseSettings, parseOutput, systemPrompt, userPrompt,
-  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, PAYMENT_REPLY, noQuestions, retreatClashes, payable, linksText, type AiSettings, type ModelOutput,
+  EMPTY_SLOTS, OUTPUT_SCHEMA, TAUGHT_TITLE, similarity, WAITING_REACTION, teachFacts, withKnowledge, normaliseFacts, compileFacts, funnelText, DEFAULT_STEPS, DEFAULT_FACTS, PAYMENT_REPLY, noQuestions, retreatClashes, payable, linksText, type AiSettings, type ModelOutput, type TeamInChat,
 } from './engine.ts'
 
 const NOW = Date.parse('2026-12-11T22:00:00Z')
@@ -174,8 +174,13 @@ test('the daily cap hands off', () => {
   assert.equal(decide({ ...c, replies_day: '2026-12-10' }, out({}), settings, 'more', NOW).conversation.replies_today, 1)
 })
 
-test('the AI stays quiet after a hand-off or a person’s reply', () => {
-  assert.equal(aiMayAnswer({ ...conv(), status: 'handed_off' }, null, settings, NOW).ok, false)
+test('the AI stays quiet when an admin stopped it, at the daily limit, or right after a person’s reply; a hand-off alone doesn’t silence it', () => {
+  const handed = (handoff_reason: string | null, replies_day: string | null = null) => aiMayAnswer({ ...conv(), status: 'handed_off', handoff_reason, replies_day }, null, settings, NOW).ok
+  assert.equal(handed(ADMIN_STOP), false)
+  assert.equal(handed(STRIKES_STOP), false)
+  assert.equal(handed(CAP_STOP, TODAY), false)
+  assert.equal(handed(CAP_STOP, '2026-12-10'), true)
+  assert.equal(handed('Wants to change a booking'), true)
   assert.equal(aiMayAnswer(conv(), new Date(NOW - 3600_000).toISOString(), settings, NOW).ok, false)
   assert.equal(aiMayAnswer(conv(), new Date(NOW - 13 * 3600_000).toISOString(), settings, NOW).ok, true)
 })
@@ -274,7 +279,7 @@ test('funnel steps, approved links, tone and rules come from the settings', () =
   assert.ok(compileFacts([]) === '')
 })
 
-test('not sure: no reply, eyes on the message, the team is told, and the AI waits until a person has replied', () => {
+test('not sure: no reply, eyes on the message, the team is told, and it waits until a person has replied', () => {
   const p = decide(conv(), out({ action: 'wait_for_team', handoff_reason: 'Mentions a deposit paid in November we have no record of', reply: 'ignored' }), settings, 'Did you get my deposit?', NOW)
   assert.deepEqual(p.replies, [])
   assert.equal(p.react, WAITING_REACTION)
@@ -282,9 +287,11 @@ test('not sure: no reply, eyes on the message, the team is told, and the AI wait
   assert.equal(p.conversation.status, 'ai')
   assert.ok(p.conversation.waiting_since)
   const waiting = p.conversation
-  assert.equal(aiMayAnswer(waiting, null, settings, NOW + 60_000).ok, false)
-  // a person replied before the wait: still waiting
-  assert.equal(aiMayAnswer(waiting, new Date(NOW - 60_000).toISOString(), settings, NOW + 60_000).ok, false)
+  assert.equal(aiMayAnswer(waiting, null, settings, NOW + 60_000).ok, true)
+  assert.deepEqual(teamInChat(waiting, null, []), { reason: waiting.handoff_reason, told: false, since: waiting.waiting_since })
+  // a person replied before the wait: still waiting; after it: the wait is over
+  assert.equal(teamInChat(waiting, new Date(NOW - 60_000).toISOString(), [])?.since, waiting.waiting_since)
+  assert.equal(teamInChat(waiting, new Date(NOW + 1000).toISOString(), []), null)
   // a person replied after it, and the pause after a person's reply has passed: the AI picks up again
   const s0 = { ...settings, human_pause_hours: 0 }
   assert.equal(aiMayAnswer(waiting, new Date(NOW + 1000).toISOString(), s0, NOW + 60_000).ok, true)
@@ -383,9 +390,65 @@ test('after a team reply the AI stays quiet, and steps back in when the guest wr
   assert.equal(aiMayAnswer(c, later, settings, NOW + 30 * 60_000, guestAt).ok, false)
   // Turned off (0): the old pause holds
   assert.equal(aiMayAnswer(c, teamAt, { ...settings, human_step_in_minutes: 0 }, NOW + 60 * 60_000, guestAt).ok, false)
-  // Handed off stays with the team
-  assert.equal(aiMayAnswer({ ...c, status: 'handed_off' }, teamAt, settings, NOW + 60 * 60_000, guestAt).ok, false)
+  // Handed off is the same: the team gets its 30 minutes, then the AI looks (teamInChat limits what it answers)
+  assert.equal(aiMayAnswer({ ...c, status: 'handed_off' }, teamAt, settings, NOW + 60_000, guestAt).ok, false)
+  assert.equal(aiMayAnswer({ ...c, status: 'handed_off' }, teamAt, settings, NOW + 30 * 60_000, guestAt).ok, true)
   // Read from the settings row
   assert.equal(normaliseSettings({ human_step_in_minutes: 45 }).human_step_in_minutes, 45)
   assert.equal(normaliseSettings({}).human_step_in_minutes, 30)
+})
+
+/* ---------- A person on the team is in the chat ---------- */
+
+const handedOver = () => ({ ...conv(), status: 'handed_off' as const, stage: 'handed_off' as const, handoff_team: 'bookings' as const, handoff_reason: 'Wants other dates' })
+const inChat = (o: Partial<TeamInChat> = {}) => ({ records_from: null, team: { reason: 'Wants other dates', told: false, since: null, ...o } })
+
+test('with a person in the chat, a general question is answered and the team keeps what it has', () => {
+  const p = decide(handedOver(), out({ topic: 'general', intent: 'info', reply: 'Yes, there is Starlink in every building.' }), settings, 'Hi Ana, is there wifi?', NOW, [], inChat())
+  assert.deepEqual(p.replies, ['Yes, there is Starlink in every building.'])
+  assert.equal(p.notify, null)
+  assert.deepEqual((({ status, stage, handoff_team, handoff_reason, waiting_since }) => ({ status, stage, handoff_team, handoff_reason, waiting_since }))(p.conversation), { status: 'handed_off', stage: 'handed_off', handoff_team: 'bookings', handoff_reason: 'Wants other dates', waiting_since: null })
+})
+
+test('with a person in the chat, an answer to the team’s matter is dropped and the team is told', () => {
+  for (const o of [{ topic: 'team' }, { topic: 'mixed' }, {}] as const) {
+    const p = decide(handedOver(), out({ ...o, reply: 'Sure, those dates are fine!' }), settings, 'Can I come the 11th instead?', NOW, [], inChat())
+    assert.deepEqual(p.replies, [FALLBACK_REPLY])
+    assert.match(p.notify?.text ?? '', /Can I come the 11th instead/)
+    assert.equal(p.conversation.waiting_since, new Date(NOW).toISOString())
+    assert.equal(p.log.action, 'ask_team')
+  }
+})
+
+test('the guest hears once that the team will answer, then sees the eyes; a mixed message still gets its answer', () => {
+  const since = new Date(NOW - 3600_000).toISOString()
+  const pass = out({ topic: 'team', action: 'ask_team', handoff_team: 'bookings', handoff_reason: 'Amount left to pay', reply: 'I passed it to the team, they will reply here.' })
+  const first = decide(handedOver(), pass, settings, 'How much is left?', NOW, [], inChat())
+  assert.deepEqual(first.replies, ['I passed it to the team, they will reply here.'])
+  assert.equal(first.react, undefined)
+  const again = decide(handedOver(), pass, settings, 'And how do I pay it?', NOW, [], inChat({ told: true, since }))
+  assert.deepEqual(again.replies, [])
+  assert.equal(again.react, WAITING_REACTION)
+  assert.match(again.notify?.text ?? '', /Amount left to pay/)
+  assert.equal(again.conversation.waiting_since, since)
+  assert.equal(again.conversation.replies_today, 1)
+  const mixed = decide(handedOver(), { ...pass, topic: 'mixed', reply: 'The bus leaves from Terminal 7-10. I passed the dates to the team.' }, settings, 'Which bus? And other dates?', NOW, [], inChat({ told: true, since }))
+  assert.deepEqual(mixed.replies, ['The bus leaves from Terminal 7-10. I passed the dates to the team.'])
+})
+
+test('with a person in the chat, thanks stays quiet and the daily limit still stops it', () => {
+  const quiet = decide(handedOver(), out({ action: 'stay_quiet', topic: 'team', reply: '' }), settings, 'thanks!', NOW, [], inChat())
+  assert.deepEqual([quiet.replies, quiet.notify, quiet.react], [[], null, undefined])
+  const capped = decide({ ...handedOver(), replies_day: TODAY, replies_today: settings.daily_reply_cap }, out({ topic: 'general' }), settings, 'hi', NOW, [], inChat())
+  assert.equal(capped.conversation.handoff_reason, CAP_STOP)
+})
+
+test('who is in the chat: handed over, waiting, or a person wrote last', () => {
+  const us = (by: 'ai' | 'team', at: number) => ({ from: 'us' as const, by, text: 'hello', at: new Date(at).toISOString() })
+  assert.equal(teamInChat(conv(), null, [us('team', NOW - 2000), us('ai', NOW - 1000)]), null)
+  assert.deepEqual(teamInChat(conv(), null, [us('ai', NOW - 2000), us('team', NOW - 1000)]), { reason: null, told: false, since: null })
+  const waiting_since = new Date(NOW - 5000).toISOString()
+  assert.deepEqual(teamInChat({ ...handedOver(), waiting_since }, null, [us('ai', NOW - 4000)]), { reason: 'Wants other dates', told: true, since: waiting_since })
+  const u = userPrompt(handedOver(), [{ from: 'guest', text: 'hi', at: new Date(NOW).toISOString() }], TODAY, 'Friday', inChat())
+  assert.match(u ?? '', /a person on the team is in the chat: yes, they have: Wants other dates/)
 })

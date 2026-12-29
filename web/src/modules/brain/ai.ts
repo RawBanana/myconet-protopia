@@ -9,7 +9,7 @@ import { KIND_LABEL, NOTE_COLUMNS, readSorted, STEP_COLUMNS, withUnit, type Meas
 const MODEL = 'MiniMax-M3.1-Flash'
 export const aiReady = () => !!process.env.MINIMAX_API_KEY
 
-async function askJson(prompt: string, timeoutMs: number): Promise<unknown> {
+export async function askJson(prompt: string, timeoutMs: number): Promise<unknown> {
   // On the live server the signal below didn't stop an answer that was still coming in, so the wait has its own end
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('The AI took too long')), timeoutMs) })

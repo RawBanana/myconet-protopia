@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — WhatsApp assistant beside the team, and queued messages asked for again (Claude, for Roux)
+- What: general questions are answered while the team is in the conversation; a message that stays queued is asked for again.
+- Files: `web/src/modules/whatsapp/ai/`, `instance/migrations/20270425900000_protopia_whatsapp_queue_retry.sql`.
+
 ## 2026-12-29 — Operations board in the order of events (Claude, for Roux)
 - What: cards sorted by their step, overrides with who and why, questions about what has no place. How: `web/src/modules/m07-ops/README.md`.
 - Files: `web/src/modules/m07-ops/`, `web/src/modules/gaps/`, `web/src/app/operations/page.tsx`,
@@ -23,6 +27,11 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 ## 2026-12-29 — Chat: what needs someone shows in the inbox (Claude, for Roux)
 - What: unanswered questions, problems and requests from the topics the portal may read, in Admin › Inbox. How: `web/src/modules/chat/README.md`.
 - Files: `web/src/modules/chat/`, `web/src/modules/inbox/`, `web/src/app/api/chat/read/route.ts`, `web/worker.ts`, `instance/migrations/20270423900000_protopia_chat_inbox.sql`.
+
+## 2026-12-29 — Traffic lights (Claude, for Roux)
+- What: `/lights`, the main numbers as green, amber or red by part and circle, each opening down to what's behind it; one row on Today and Operations. How: `web/src/modules/lights/README.md`.
+- Files: `web/src/modules/lights/`, `web/src/app/lights/`, `web/src/core/lib/nav.ts`, `web/src/modules/m00-dashboard/TodayV4.tsx`, `web/src/app/operations/page.tsx`,
+  `instance/migrations/20270420900000_protopia_traffic_lights.sql` (run it first).
 
 ## 2026-12-29 — Chat: people start their own groups (Claude, for Roux)
 - What: anyone starts a group and chooses who is in it; admins don't see it. How: `web/src/modules/chat/README.md`.
@@ -443,7 +452,25 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Core later? Could be, once used.
 
 ## 2026-12-29: The portal in Spanish (Roux)
-- What: every page in the reader's language, Spanish first, with a language choice in the top bar.
+- What: every page in the reader's language, Spanish first, with a language choice in the top bar. The same day also Portuguese, French, German, Italian and Dutch, for what guests and members see.
 - Why only here: asked for by Roux for Protopia.
 - Files: `web/src/core/i18n/`, `web/src/app/api/i18n/`, `web/scripts/i18n.mjs` and `i18n-lists.json`, `core/components/LanguagePicker.tsx`, `tsconfig.json` (`jsxImportSource`), `app/layout.tsx`, `AppTopBar.tsx`, `FocusShell.tsx`, `TopBarSearch.tsx`, `core/lib/places.ts`, `AuthReview.tsx`, `JoinNow.tsx`, `StaysShell.tsx`, `CalendarBoard.tsx` (weekday letters).
 - Core later? Could be: nothing in it is Protopia's own.
+
+## 2026-12-29: Guests' open questions, grouped (Roux)
+- What: the WhatsApp assistant's open questions as topics to confirm or answer by voice; a line on Today, the first three on Data gaps.
+- Why only here: the WhatsApp assistant is Protopia's own.
+- Files: `web/src/modules/whatsapp/ai/` (`topics.ts`, `topics-server.ts`, `GuestQuestions.tsx`, `questions.css`, `AiAdmin.tsx`), `web/src/app/api/admin/whatsapp/ai/topics/`, `core/lib/use-speech.ts` (shared with `schedule/VoiceBox.tsx`), one line each in `NeedsTeam.tsx`, `TodayV4.tsx`, `GapsPage.tsx`, `brain/ai.ts`, `instance/migrations/20270426900000_protopia_guest_questions.sql`, `supabase/tests/guest-questions-boundary.sql`.
+- Core later? No.
+
+## 2026-12-29: WhatsApp questions for every role (Roux)
+- What: people who live or stay here use the central tools on WhatsApp with a short list; a "Try a question" box.
+- Why only here: builds on Protopia's central tools.
+- Files: `web/src/modules/whatsapp/team/`, `web/src/app/api/admin/whatsapp/hub/`, `web/src/modules/whatsapp/ai/engine.ts`, `instance/migrations/20270422900000_protopia_hub_roles.sql`, `supabase/tests/hub-boundary.sql`.
+- Core later? With the central tools.
+
+## 2026-12-29: Marketing assets into Postiz, reason and use (Roux)
+- What: approved files go into the Postiz schedule from `/marketing`, and what became of them comes back; a reason and uses to filter by.
+- Why only here: Protopia posts through Postiz.
+- Files: `web/src/modules/marketing/`, `web/src/app/api/marketing/posts/`, `core/types/supabase.ts`, `LEXICON.md`, `design/decisions.md`, `instance/migrations/20270417900000_protopia_marketing_posts.sql`, `supabase/tests/marketing-posts-boundary.sql`.
+- Core later? Could be, once used.

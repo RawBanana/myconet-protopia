@@ -12,7 +12,7 @@ it for something else; the note says what to use there. *rename*: the name says 
 
 Changes marked **Done here** are in this branch and only show with `"designReview": true` (Protopia).
 
-## The set · 84 icons
+## The set · 85 icons
 
 | Icon | Means | Uses | Where | Verdict | Note |
 |---|---|---:|---|---|---|
@@ -54,6 +54,7 @@ Changes marked **Done here** are in this branch and only show with `"designRevie
 | `sprout` | Joining (growing in), Applications (menu) | 11 | m04-blueprint/AboutV4×2, home/HomeClient×2, home/lib/at-a-glance, m19-map/lib/places, app/LandingClient, app/auth/login/page, app/auth/reset-password/page, m00-dashboard/DashboardV4, m09-governance/GovernanceClient | keep, move a use | Also Food & gardens, food, land care, "What we are", the login mark and every EmptyState's default. Joining keeps it; food gets `bowl`, gardens a leaf/`tree`. |
 | `alert` | Needs attention: a warning, late, a concern | 19 | m04-blueprint/BlueprintClient×5, m15-bookings/ItemModal×2, m09-governance/GovernanceClient×2, home/HomeClient×2, app/LandingClient, m04-blueprint/AboutV4, m14-events/CalendarFeedsModal, m14-events/PhotoImportModal, m18-meetings/MeetingDetail, m07-ops/DeliverablesTab, m07-ops/OpsClient, m07-ops/ProjectDetailClient | keep |  |
 | `unlock` | Opens for your role | 1 | m09-governance/GovernanceClient | keep | One use (old Governance banner). |
+| `lights` | Traffic lights (menu): how each part is doing | 2 | menu (Traffic lights), app/lights/page | keep |  |
 | `flag` | Your next step (menu rail) / where we are now | 6 | m04-blueprint/AboutV4×2, home/lib/at-a-glance, app/LandingClient, shell/MenuV4, m05-join/JoinClient | keep |  |
 | `eye` | You can see it (preview) | 3 | m04-blueprint/AboutV4, m09-governance/GovernanceClient, home/HomeV4 | keep, move a use | Also "Our vision" on About. Vision is fine as an eye but then preview needs another. |
 | `party` | Done! A celebration | 4 | m06-agreements/NewProjectModal, m06-agreements/AgreementsClient, home/HomeClient, m05-join/JoinClient | keep |  |

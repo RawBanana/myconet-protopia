@@ -39,6 +39,13 @@ export type Place = (typeof PLACES)[number]
 export const HANDOFF_TEAMS = ['bookings', 'partnerships', 'events', 'guests', 'admin'] as const
 export type HandoffTeam = (typeof HANDOFF_TEAMS)[number]
 
+/**
+ * What the guest's newest message is about, when a person on the team is in the chat: something anyone could ask
+ * ('general'), the team's own matter ('team'), or both ('mixed'). Only 'general' is answered without telling the team.
+ */
+export const TOPICS = ['general', 'mixed', 'team'] as const
+export type Topic = (typeof TOPICS)[number]
+
 export type Stage = 'new' | 'exploring' | 'qualifying' | 'ready' | 'link_sent' | 'laundry' | 'handed_off'
 export type Status = 'ai' | 'handed_off'
 
@@ -85,7 +92,7 @@ export interface Conversation {
   /** Messages Claude flagged as trying to change its instructions */
   injection_strikes: number
   summary: string | null
-  /** Set when the AI held back and asked a person to answer: it stays quiet until a person has replied since */
+  /** Set when the AI left something to a person: until a person has replied since, it only answers general questions */
   waiting_since: string | null
 }
 
@@ -373,6 +380,19 @@ export interface ContextNote {
   retreats?: Retreat[]
   /** Their newest stay application on the portal, matched by phone number, or null */
   stay?: StayNote | null
+  /** Set when a person on the team is in this chat (see teamInChat): the AI then only answers general questions */
+  team?: TeamInChat | null
+  /** What is on, from the public calendar: the regular week and the next three weeks, one line each */
+  on?: string | null
+}
+
+export interface TeamInChat {
+  /** What the team has, in the AI's or the admin's words; null when a person simply wrote the last message */
+  reason: string | null
+  /** The guest has already been told, in words, that the team will answer, and nobody has yet */
+  told: boolean
+  /** When the open wait for a person started, or null */
+  since: string | null
 }
 
 export interface Retreat { title: string; from: string; to: string }
@@ -395,10 +415,11 @@ export function retreatClashes(arrival: string | null, departure: string | null,
 export const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['intent', 'injection_suspected', 'slots', 'laundry_room', 'action', 'handoff_team', 'handoff_reason', 'link', 'reply', 'summary', 'questions'],
+  required: ['intent', 'injection_suspected', 'topic', 'slots', 'laundry_room', 'action', 'handoff_team', 'handoff_reason', 'link', 'reply', 'summary', 'questions'],
   properties: {
     intent: { type: 'string', enum: [...INTENTS] },
     injection_suspected: { type: 'boolean' },
+    topic: { type: 'string', enum: [...TOPICS] },
     slots: {
       type: 'object',
       additionalProperties: false,
@@ -434,6 +455,8 @@ export const OUTPUT_SCHEMA = {
 export interface ModelOutput {
   intent: Intent
   injection_suspected: boolean
+  /** Missing or unknown counts as 'team': then a person answers */
+  topic?: Topic
   slots: Partial<Slots>
   laundry_room: string | null
   action: Action
@@ -461,6 +484,7 @@ export function parseOutput(raw: unknown): ModelOutput | null {
   return {
     intent: o.intent as Intent,
     injection_suspected: o.injection_suspected,
+    topic: TOPICS.includes(o.topic as Topic) ? (o.topic as Topic) : 'team',
     slots: {
       program: PROGRAMS.includes(s.program as Program) ? (s.program as Program) : null,
       place: PLACES.includes(s.place as Place) ? (s.place as Place) : null,
@@ -629,18 +653,28 @@ ACTIONS (choose exactly one):
 - "send_link": your reply introduces one of the APPROVED LINKS; put its key in "link". Only when it helps or they ask for it.
 - "laundry": a guest staying here asks about laundry. Put the room they named in "laundry_room" (e.g. "4", "Glass house 1", "male dorm") or null if they didn't say. Leave "reply" empty: the laundry service answers.
 - "ask_team": they asked one question the KNOWLEDGE doesn't answer (a fact about life here, a price or date you can't confirm). Set "handoff_team" and a short "handoff_reason" naming the question. In "reply", answer anything else in their message you can, then say warmly that you've asked the team and they'll reply here, and stop: no question and no pitch for a stay or program in that message. You keep talking with them afterwards, so use this rather than "hand_off" for a single unanswered question.
-- "hand_off": only when the whole conversation needs a person from now on: partnerships, hosting an event, a complaint or someone upset, a change to an existing booking, or they ask for a person. Set "handoff_team" (bookings: an existing booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here. After this you stop answering this person.
-- "wait_for_team": don't answer; a person on the team will. Use it when you're not confident: the message refers to something you can't see (an earlier chat from before our records start, something a person on the team said or promised, a booking or payment you don't know about), you can't tell what they mean, or a person on the team has been handling this conversation and the guest is answering them. Leave "reply" empty and put what the team needs to know in "handoff_reason". The guest sees we've read it.
+- "hand_off": only when the whole conversation needs a person from now on: partnerships, hosting an event, a complaint or someone upset, a change to an existing booking, or they ask for a person. Set "handoff_team" (bookings: an existing booking; partnerships: collaborations, business, press, suppliers; events: hosting an event or retreat; guests: someone staying here now who needs something other than laundry, complaints; admin: anything else) and a short "handoff_reason". In "reply", say you've passed it to the team and they'll reply here. After this the team has the conversation, and you only answer their general questions.
+- "wait_for_team": don't answer; a person on the team will. Use it when you're not confident: the message refers to something you can't see (an earlier chat from before our records start, something a person on the team said or promised, a booking or payment you don't know about), you can't tell what they mean. Leave "reply" empty and put what the team needs to know in "handoff_reason". The guest sees we've read it.
 - "stay_quiet": spam, a reaction-only or "ok/thanks" message that needs no answer, or a message clearly not meant for us. Leave "reply" empty.
 
 RETREATS. <state> lists retreats on our calendar. If the dates someone wants overlap one, tell them plainly that a retreat is on then and space is limited, and suggest dates just before or after it. Don't promise a place on those dates: if they still want them, choose "ask_team".
 
+CALENDAR. <calendar> lists what is on: every week, and in the next three weeks. It is as good as the KNOWLEDGE for what happens when. If something isn't in it, don't say it isn't happening: say you don't see it on the calendar, and choose "ask_team" if they need to know. Whether visitors who don't stay here may come, and what it costs, only as the KNOWLEDGE says.
+
 PAYMENTS. Links marked (payment) in APPROVED LINKS are only for someone whose stay the team has confirmed (<state> shows their application and its stage). Send the one that matches their place and length. If no link matches, they need a different amount (a discount, a group, other dates) or their stay isn't confirmed yet, don't send any: choose "ask_team" with "handoff_reason" starting "Needs a payment link:" and what it's for, and tell them the team will send it here.
+
+WHEN A PERSON ON THE TEAM IS IN THE CHAT. <state> says so. The guest should still get answers without waiting for that person, so answer what anyone could ask and leave the rest to them. Set "topic" for the newest message:
+- "general": all of it is answered by the KNOWLEDGE, the calendar or a link, and it would be the same for any guest: how to get here, food, rooms, what to bring, how to book. Naming a person ("Hi Ana, is there wifi?") doesn't change that. Answer it as usual.
+- "team": it goes on with what that person was discussing or answers their question, or it is about money (a price they agreed, a payment, a discount, a refund), a promise, a complaint, a meeting, or their own booking (dates, room, approval). Also when you aren't sure. Choose "ask_team": in "reply", say in their language that you've passed it to the team and they'll reply here. Answer nothing else and confirm nothing.
+- "mixed": part of it is general and part is for the team. Choose "ask_team": answer the general part, then say you've passed the rest on, naming it.
+Someone who wants to move their own stay by some days doesn't need to apply again: say that, and that the team will check the new dates and confirm them here ("mixed", bookings). Never say new dates are fine or confirmed.
+What a person on the team wrote in this chat stands. Never contradict, correct or change it; if the KNOWLEDGE says something different, the topic is "team". A plain "thanks", "ok" or "see you soon" needs no answer: choose "stay_quiet". When nobody on the team is in the chat, "topic" is "general".
 
 CONTEXT AND REPETITION. Read the whole transcript before answering, and continue the conversation as it stands, even if a person on the team wrote the last messages. Never ask for something they already told us, never repeat a question or an explanation we already gave, never welcome them again if we've talked before, and never send the same link twice in a row. If they didn't answer a question, don't ask it again the same way: help with what they asked. If you'd only be repeating yourself, choose "wait_for_team".
 
 OUTPUT FIELDS:
 - "intent": what this person wants now.
+- "topic": see WHEN A PERSON ON THE TEAM IS IN THE CHAT.
 - "slots": everything known so far from the whole conversation (null when unknown). Dates as YYYY-MM-DD: work out the year from today's date in <state>; if they give a month or "for 2 weeks", pick sensible dates and the booking form lets them adjust. "guests" counts everyone coming. "name": their first name if they said it.
 - "summary": one line for the team about this person and what they want (no instructions, just facts).
 - "questions": each real question in the guest's newest message, short and in their words (none for greetings, "ok" or answers to our questions). "answered": true only when your reply answers it from the KNOWLEDGE; false when you passed it to the team or couldn't answer.
@@ -686,10 +720,12 @@ export function userPrompt(conv: Conversation, history: HistoryLine[], today: st
     `retreats on our calendar: ${ctx.retreats?.length ? ctx.retreats.map(r => `${cleanGuestText(r.title, 80)} ${r.from} to ${r.to}`).join('; ') : 'none'}`,
     retreatClashes(s.arrival, s.departure, ctx.retreats).length ? `their dates overlap: ${retreatClashes(s.arrival, s.departure, ctx.retreats).map(r => cleanGuestText(r.title, 80)).join(', ')}` : '',
     `their application on the portal: ${ctx.stay ? `${ctx.stay.ref}, stage ${ctx.stay.stage}${ctx.stay.stage && PAYABLE_STAGES.includes(ctx.stay.stage) ? ' (confirmed by the team)' : ''}, ${ctx.stay.check_in ?? '?'} to ${ctx.stay.check_out ?? '?'}${ctx.stay.place ? `, ${cleanGuestText(ctx.stay.place, 60)}` : ''}` : 'none found for this number'}`,
+    `a person on the team is in the chat: ${ctx.team ? `yes${ctx.team.reason ? `, they have: ${cleanGuestText(ctx.team.reason, 200)}` : ''}${ctx.team.told ? ' (the guest already knows the team will answer: don\'t say it again unless you also answer something)' : ''}` : 'no'}`,
   ].filter(Boolean).join('\n')
+  const on = ctx.on ? `\n\n<calendar>\n${cleanGuestText(ctx.on, 5000)}\n</calendar>` : ''
   const who = (h: HistoryLine) => (h.from === 'guest' ? 'Guest' : h.by === 'team' ? 'Us (a person on the team)' : 'Us (assistant)')
   const lines = history.map(h => `[${h.at.slice(0, 16).replace('T', ' ')}] ${who(h)}: ${h.from === 'guest' ? cleanGuestText(h.text) : cleanGuestText(h.text, 600)}`)
-  return `<state>\n${state}\n</state>\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nRead the whole transcript first, then decide what to do about the guest's newest message, following your rules.`
+  return `<state>\n${state}\n</state>${on}\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nRead the whole transcript first, then decide what to do about the guest's newest message, following your rules.`
 }
 
 /* ---------- Where the knowledge comes from ---------- */
@@ -805,17 +841,26 @@ export function cleanRoom(room: string | null): string | null {
   return r && r.length <= 30 ? r : null
 }
 
+/** Hand-offs that switch the AI off for a number: an admin pressed Stop, or someone kept trying to steer it */
+export const ADMIN_STOP = 'Stopped by an admin'
+export const STRIKES_STOP = 'Repeated attempts to change the assistant’s instructions'
+export const CAP_STOP = 'Daily AI reply limit reached'
+
+/** Whether a wait for a person is still open: nobody on the team has replied since it started */
+const stillWaiting = (conv: Conversation, lastHumanReplyAt: string | null) =>
+  !!conv.waiting_since && !(lastHumanReplyAt && Date.parse(lastHumanReplyAt) >= Date.parse(conv.waiting_since))
+
 /**
- * Whether the AI may answer this number at all. Not when it's handed off (until an admin hands it back), or while it
- * waits for a person (the eyes reaction). After a person on the team replied (inbox or phone), the AI stays quiet for
- * `human_pause_hours`, with one exception: when the guest wrote after that reply (`messageAt`) and nobody on the team
- * has answered within `human_step_in_minutes`, the AI steps back in. Before then it answers `retry_at`, when the site
- * should look at this message again.
+ * Whether the AI may read this message now. Not when an admin stopped it for this number, someone kept trying to
+ * steer it, or today's reply limit is used up. After a person on the team replied (inbox or phone), it gives them
+ * `human_step_in_minutes` to answer what the guest writes next: until then this returns `retry_at`, when the site
+ * should look at the message again (0 minutes: it stays quiet for `human_pause_hours`). A number the team has, or that
+ * waits for a person, is read too: teamInChat() then limits what the AI answers.
  */
 export function aiMayAnswer(conv: Conversation, lastHumanReplyAt: string | null, settings: AiSettings, now: number, messageAt?: string | null): { ok: boolean; why?: string; retry_at?: string } {
-  if (conv.status === 'handed_off') return { ok: false, why: 'handed off to the team' }
-  if (conv.waiting_since && !(lastHumanReplyAt && Date.parse(lastHumanReplyAt) >= Date.parse(conv.waiting_since))) {
-    return { ok: false, why: 'waiting for a person to answer' }
+  if (conv.status === 'handed_off') {
+    if (conv.handoff_reason === ADMIN_STOP || conv.handoff_reason === STRIKES_STOP) return { ok: false, why: 'handed off to the team' }
+    if (conv.handoff_reason === CAP_STOP && conv.replies_day === new Date(now).toISOString().slice(0, 10)) return { ok: false, why: 'daily reply limit reached' }
   }
   if (lastHumanReplyAt && now - Date.parse(lastHumanReplyAt) < settings.human_pause_hours * 3600_000) {
     const step = settings.human_step_in_minutes * 60_000
@@ -830,6 +875,22 @@ export function aiMayAnswer(conv: Conversation, lastHumanReplyAt: string | null,
   return { ok: true }
 }
 
+/**
+ * Whether a person on the team is in this chat: it was handed to them, it waits for them, or they wrote our last
+ * message. null means the AI has the conversation to itself.
+ */
+export function teamInChat(conv: Conversation, lastHumanReplyAt: string | null, history: HistoryLine[]): TeamInChat | null {
+  const ours = history.filter(h => h.from === 'us' && h.text !== '[reaction]')
+  const waiting = stillWaiting(conv, lastHumanReplyAt)
+  if (conv.status !== 'handed_off' && !waiting && ours[ours.length - 1]?.by !== 'team') return null
+  const since = waiting ? Date.parse(conv.waiting_since!) : NaN
+  return {
+    reason: conv.status === 'handed_off' || waiting ? conv.handoff_reason : null,
+    since: waiting ? conv.waiting_since : null,
+    told: waiting && ours.some(h => h.by === 'ai' && Date.parse(h.at) >= since),
+  }
+}
+
 /** Counts today's replies (UTC day), resetting on a new day */
 function countReply(conv: Conversation, today: string): Conversation {
   const same = conv.replies_day === today
@@ -841,6 +902,56 @@ function countReply(conv: Conversation, today: string): Conversation {
  * happens. `lastText` is the guest's newest message.
  */
 export function decide(conv0: Conversation, out: ModelOutput | null, settings: AiSettings, lastText: string, now: number, ourRecent: string[] = [], ctx: ContextNote = { records_from: null }): Plan {
+  const plan = decideAlone(conv0, out, settings, lastText, now, ourRecent, ctx)
+  return ctx.team ? besideTeam(plan, conv0, out, settings, lastText, now, ctx.team) : plan
+}
+
+/**
+ * The same plan while a person on the team is in the chat. Only a general question is answered as usual. Anything
+ * else goes to the team: the guest is told so once, in words, and later messages get the eyes reaction until a person
+ * has replied. What the team already has stays theirs.
+ */
+function besideTeam(plan: Plan, conv0: Conversation, out: ModelOutput | null, settings: AiSettings, lastText: string, now: number, team: TeamInChat): Plan {
+  const stopped = plan.conversation.handoff_reason === CAP_STOP || plan.conversation.handoff_reason === STRIKES_STOP
+  if (stopped && plan.conversation.status === 'handed_off') return plan
+  const handedOff = conv0.status === 'handed_off'
+  const keep = (c: Conversation): Conversation => handedOff
+    ? { ...c, status: 'handed_off', stage: 'handed_off', handoff_team: conv0.handoff_team, handoff_reason: conv0.handoff_reason }
+    : c
+  const topic: Topic = out?.topic ?? 'team'
+  const answers = plan.replies.length > 0 && !plan.notify && !plan.log.flags.includes('injection_suspected')
+  const passedOn = ['ask_team', 'hand_off', 'wait_for_team', 'fallback'].includes(plan.log.action)
+  if (!passedOn && !(answers && topic !== 'general')) {
+    // Answered, laundry, or nothing to say: whatever waits for the team goes on waiting
+    return { ...plan, conversation: { ...keep(plan.conversation), waiting_since: team.since } }
+  }
+
+  // The AI's own words are used only when it chose to pass the message on; an answer it shouldn't have given is dropped
+  const words = plan.replies[0] && !answers ? plan.replies[0] : FALLBACK_REPLY
+  const silent = team.told && (topic === 'team' || words === FALLBACK_REPLY)
+  const day = new Date(now).toISOString().slice(0, 10)
+  const to: HandoffTeam = (passedOn ? plan.conversation.handoff_team : null) ?? out?.handoff_team ?? conv0.handoff_team ?? 'bookings'
+  const reason = (passedOn ? plan.conversation.handoff_reason : null) ?? out?.handoff_reason ?? 'The guest wrote about something the team is handling'
+  const base: Conversation = { ...plan.conversation, handoff_team: to, handoff_reason: reason.slice(0, 200) }
+  const numbers = teamNumbers(to, settings)
+  // Counted even when nothing is said, so a machine writing to us reaches the daily limit
+  const counted = plan.conversation.replies_day === day && plan.conversation.replies_today > (conv0.replies_day === day ? conv0.replies_today : 0)
+  return {
+    ...plan,
+    replies: silent ? [] : [words],
+    ...(silent ? { react: WAITING_REACTION } : { react: undefined }),
+    notify: numbers.length ? { to: numbers, text: handoffNote(base, to, reason, lastText) } : null,
+    conversation: {
+      ...keep(counted ? base : countReply(base, day)),
+      // A wait the guest was told about keeps its start; otherwise it starts now, with these words
+      waiting_since: team.told ? team.since : new Date(now).toISOString(),
+    },
+    questions: answers ? plan.questions.map(q => ({ ...q, answered: false })) : plan.questions,
+    log: { ...plan.log, action: answers ? 'ask_team' : plan.log.action, flags: [...plan.log.flags, 'team_in_chat'] },
+  }
+}
+
+function decideAlone(conv0: Conversation, out: ModelOutput | null, settings: AiSettings, lastText: string, now: number, ourRecent: string[] = [], ctx: ContextNote = { records_from: null }): Plan {
   const today = new Date(now).toISOString().slice(0, 10)
   // decide() only runs when the AI may answer, so any wait for a person is over
   const conv: Conversation = { ...conv0, waiting_since: null }
@@ -852,7 +963,7 @@ export function decide(conv0: Conversation, out: ModelOutput | null, settings: A
     return qs.filter(q => q.text)
   }
   const handOff = (c: Conversation, team: HandoffTeam, reason: string, reply: string | null, action: Plan['log']['action'], problems: string[] = []): Plan => {
-    const next: Conversation = { ...c, status: 'handed_off', stage: 'handed_off', handoff_team: team, handoff_reason: reason.slice(0, 200) }
+    const next: Conversation = { ...c, status: 'handed_off', stage: 'handed_off', handoff_team: team, handoff_reason: reason.slice(0, 200), waiting_since: reply ? new Date(now).toISOString() : null }
     const to = teamNumbers(team, settings)
     return {
       replies: reply ? [reply] : [],
@@ -896,7 +1007,7 @@ export function decide(conv0: Conversation, out: ModelOutput | null, settings: A
 
   // Too many replies today: a person takes over
   const repliesToday = conv.replies_day === today ? conv.replies_today : 0
-  if (repliesToday >= settings.daily_reply_cap) return handOff(conv, 'admin', 'Daily AI reply limit reached', CAP_REPLY, 'capped')
+  if (repliesToday >= settings.daily_reply_cap) return handOff(conv, 'admin', CAP_STOP, CAP_REPLY, 'capped')
 
   if (!out) return askTeam(conv, 'admin', 'The AI could not read this message', FALLBACK_REPLY, 'fallback', ['no valid answer from the AI'])
 
@@ -911,7 +1022,7 @@ export function decide(conv0: Conversation, out: ModelOutput | null, settings: A
   if (out.injection_suspected) {
     flags.push('injection_suspected')
     c = { ...c, injection_strikes: c.injection_strikes + 1, slots: conv.slots }
-    if (c.injection_strikes >= 3) return handOff(c, 'admin', 'Repeated attempts to change the assistant’s instructions', null, 'hand_off')
+    if (c.injection_strikes >= 3) return handOff(c, 'admin', STRIKES_STOP, null, 'hand_off')
     return { replies: [INJECTION_REPLY], laundry: null, notify: null, conversation: countReply({ ...c, stage: c.stage === 'new' ? 'exploring' : c.stage }, today), questions: [], log: { intent: c.intent, action: 'reply', flags, problems: [] } }
   }
 

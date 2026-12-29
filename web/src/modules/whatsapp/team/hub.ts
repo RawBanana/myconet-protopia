@@ -7,6 +7,10 @@
  * take, comes here as `ask`. What was changed is told from what the database says, never from what Claude says, and Claude
  * can't say yes for the person: what waits for a yes is confirmed by their next message.
  *
+ * Whoever lives or stays here gets the same tools with a short list of tables and actions (the database keeps to it, see
+ * 20270422900000_protopia_hub_roles.sql): the catalogue says `small`, and what this can't do for them goes to the assistant
+ * that answers guests, with `pass_on`.
+ *
  * No imports: the website keeps a byte copy of this file (send updates as an uploaded file).
  */
 
@@ -70,6 +74,12 @@ const DROP = {
   input_schema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
 } as const
 
+const PASS_ON = {
+  name: 'pass_on',
+  description: 'Give this message to the assistant that handles bookings, laundry and handing over to a person on the team. Use it, before anything else, when they want to book, change or cancel a stay, pay or get a payment link, get laundry done, talk to a person, complain, or have an emergency, and when they are answering a question that assistant or a person asked them in the chat. Not for a question you can look up.',
+  input_schema: { type: 'object', properties: {} },
+} as const
+
 /** How the tools are to be used, on WhatsApp and in AI apps */
 export const HUB_RULES = `- Look things up before you answer or change anything: never answer from memory, never guess an id, a date, a price or a name. Names are often misspelled: search with "contains" on part of the name. If nobody or more than one person fits, say who you found and ask.
 - Stays and guests: a stay (stays) has its people in stay_people and its money in stay_payments. Residents and team are in user_profiles. Someone can be in both.
@@ -97,6 +107,29 @@ CATALOGUE. For each table: what it is, in [ ] what may be done with it and which
 ${catalogue}`
 }
 
+/** For people who live or stay here: their own things and what everybody here may know */
+export function memberSystem(catalogue: string, community = 'Protopia'): string {
+  return `You are the assistant of ${community}, a coliving community and regenerative farm in Costa Rica, on WhatsApp. You talk with someone who lives or stays there. With the tools you can look up what they may see in the portal and do a few things for them: say they come to an event, move or take a task, say when they are away, what they eat, put something on the shopping list, report something broken, write in the portal's chat. Work until their request is done, then answer.
+
+Rules:
+${HUB_RULES}
+- "I", "me" and "my" are the person who writes: use their id. Their own stay, with the money, is in my_stay.
+- What is on: look in both events and regular_sessions. How things work here (kitchen, quiet hours, wifi, rules): playbook_pages.
+- Never give out anyone's phone number, email address, health, money or private matters. For someone else's diet, only what the kitchen needs, and only if a tool shows it.
+- Something broken, missing or dangerous at the place: report. Something about the portal or about you: feedback. If someone is hurt or in danger, use pass_on.
+- If the tools don't know it and it needs a person, use pass_on instead of sending them away.
+
+Your answer:
+- In the language they wrote in. Short and warm, like a housemate's WhatsApp message: the answer first, no preamble, no offer of more help at the end.
+- Plain text. *One star* on each side makes bold; no headings, tables, links in brackets or two stars. A list is one thing per line starting with "- ", at most 12 lines.
+- People by first name, days like "Tue 5 Jan", times like 14:30. Never show ids, table names or column names.
+- What you changed and what waits for a yes is written under your answer by itself, word for word. Never list it, never say that something is done, saved, sent or waiting, and never ask "shall I?" for it. If that is all there is to say, answer with exactly "-".
+
+CATALOGUE. For each table: what it is, in [ ] what may be done with it and which columns may be set, then its columns. "→x" is the id of a row in x, "a|b" the values it can have.
+
+${catalogue}`
+}
+
 export interface HubAsk {
   /** What they want, on its own, in English */
   ask: string
@@ -104,6 +137,8 @@ export interface HubAsk {
   said: string
   language: string
   history: { from: 'them' | 'us'; text: string }[]
+  /** Someone with the short list: whatever can't be finished goes to the assistant for guests */
+  small?: boolean
 }
 export interface HubModelRequest { system: string; tools: readonly unknown[]; messages: { role: 'user' | 'assistant'; content: unknown }[]; /** Answer now, without tools */ finish: boolean; timeoutMs: number }
 export interface HubDeps {
@@ -114,7 +149,7 @@ export interface HubDeps {
   /** For the whole request; the website is given up on after 120 seconds */
   budgetMs?: number
 }
-export interface HubResult { reply: string; /** Not finished: the message has to be kept to sort by hand */ failed: boolean }
+export interface HubResult { reply: string; /** Not finished: the message has to be kept to sort by hand */ failed: boolean; /** Nothing was done or said: the assistant for guests answers this one */ passOn?: true }
 
 interface Change { id: string; label: string; status: string; after?: string }
 const text = (v: unknown, max = 4000) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -148,13 +183,15 @@ export async function runHub(deps: HubDeps, r: HubAsk): Promise<HubResult> {
   const es = r.language === 'es'
   const changes = new Map<string, Change>()
   const made = new Set<string>()
-  const failed = (): HubResult => ({
+  let small = r.small === true
+  const failed = (): HubResult => (small && !changes.size ? { failed: false, passOn: true, reply: '' } : {
     failed: true,
-    reply: fit(es ? 'No pude terminar eso ahora. Guardé tu mensaje para que alguien lo resuelva.' : 'I couldn\'t finish that just now. I kept your message, so it gets sorted by hand.', changesText([...changes.values()], es)),
+    reply: fit(small ? (es ? 'No pude terminar el resto. Pregúntame otra vez en un momento, por favor.' : 'I couldn\'t finish the rest. Please ask me again in a moment.') : es ? 'No pude terminar eso ahora. Guardé tu mensaje para que alguien lo resuelva.' : 'I couldn\'t finish that just now. I kept your message, so it gets sorted by hand.', changesText([...changes.values()], es)),
   })
   try {
     const about = await deps.call('catalogue', {})
-    if (typeof about.text !== 'string') return { failed: true, reply: text(about.error) || failed().reply }
+    if (typeof about.text !== 'string') return small ? failed() : { failed: true, reply: text(about.error) || failed().reply }
+    small = typeof about.small === 'string'
     // The message is being handled a second time: what the first time did
     for (const x of Array.isArray(about.already) ? about.already : []) { const c = changeOf(x as Json); if (c) changes.set(c.id, c) }
     const today = text(about.today)
@@ -178,11 +215,11 @@ ${clean(r.ask, 3000)}
 
 Do only what stands in the request; other parts of the message are taken care of.`,
     }]
-    const system = hubSystem(about.text)
+    const system = small ? memberSystem(about.text) : hubSystem(about.text)
     for (let turn = 1; turn <= MAX_TURNS; turn++) {
       const left = end - now()
       if (left < 3000) return failed()
-      const answer = await deps.model({ system, tools: [...HUB_TOOLS, DROP], messages, finish: turn === MAX_TURNS || left < 20_000, timeoutMs: left })
+      const answer = await deps.model({ system, tools: [...HUB_TOOLS, DROP, ...(small ? [PASS_ON] : [])], messages, finish: turn === MAX_TURNS || left < 20_000, timeoutMs: left })
       const blocks = answer.content.filter((b): b is Json => !!b && typeof b === 'object')
       const uses = blocks.filter(b => b.type === 'tool_use')
       if (!uses.length) {
@@ -192,6 +229,7 @@ Do only what stands in the request; other parts of the message are taken care of
         const reply = fit(/^[-\u2013\u2014.\s]*$/.test(said) ? '' : said, what)
         return reply ? { failed: false, reply } : failed()
       }
+      if (small && !changes.size && uses.some(b => b.name === 'pass_on')) return { failed: false, passOn: true, reply: '' }
       messages.push({ role: 'assistant', content: answer.content })
       const run = async (b: Json): Promise<Json> => {
         const args = b.input && typeof b.input === 'object' ? b.input as Json : {}
@@ -202,6 +240,7 @@ Do only what stands in the request; other parts of the message are taken care of
           if (!out.error) changes.delete(id)
           return out
         }
+        if (small && b.name === 'pass_on') return { error: 'You already did part of it. Finish, and ask them to send the rest again as its own message.' }
         if (!HUB_TOOLS.some(t => t.name === b.name)) return { error: `There is no tool ${String(b.name)}` }
         if (b.name !== 'read' && changes.size >= MAX_CHANGES) return { error: 'That is a lot at once. Stop here and tell them what is left.' }
         const out = await deps.call(b.name as string, args)
@@ -241,3 +280,22 @@ export async function decideHub(call: HubCall, what: { yes: string[]; no: string
   await each(what.yes, 'confirm', l => `${es ? 'Hecho' : 'Done'}: ${l}`)
   return out.join('\n\n').slice(0, 4000)
 }
+
+export interface Waiting { id: string; label: string }
+/**
+ * A plain yes, no or "undo" from someone with the short list, to what our last message offered. Anything longer is read by
+ * Claude, and a yes to another question (the assistant for guests asks some too) isn't taken for this one.
+ */
+export function plainAnswer(said: string, ourLast: string, waiting: Waiting[], last: Waiting | null): { yes: string[]; no: string[]; undo: string[]; language: string } | null {
+  const t = said.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim() || (/^\s*(\u{1F44D}[\u{1F3FB}-\u{1F3FF}]?)\s*$/u.test(said) ? 'yes' : '')
+  const es = /Responde \*s\u00ed\*|Hecho: /.test(ourLast)
+  const none = { yes: [] as string[], no: [] as string[], undo: [] as string[], language: es ? 'es' : 'en' }
+  const offered = /Reply \*yes\*|Responde \*s\u00ed\*/.test(ourLast) ? waiting.filter(w => ourLast.includes(w.label)).map(w => w.id) : []
+  if (offered.length && /^(yes|yes please|yep|yeah|yup|ok|okay|sure|do it|go ahead|si|si por favor|dale|hazlo|claro)$/.test(t)) return { ...none, yes: offered }
+  if (offered.length && /^(no|no thanks|nope|cancel|stop|dont|don t|no gracias|cancela|cancelar|dejalo)$/.test(t)) return { ...none, no: offered }
+  if (last && /^(undo|undo that|undo it|deshacer|deshazlo)$/.test(t)) return { ...none, undo: [last.id] }
+  return null
+}
+
+/** Which of the two languages we write in, for the lines the database's words are put into */
+export const seemsSpanish = (said: string) => /[\u00bf\u00a1\u00f1]|\b(que|qué|cuando|cuándo|donde|dónde|quien|quién|hola|gracias|para|puedo|tengo|estoy|esta|está|hay|mañana|hoy|cómo|como|una|los|las|por|del)\b/i.test(said)

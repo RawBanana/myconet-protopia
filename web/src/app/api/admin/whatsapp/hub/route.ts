@@ -7,7 +7,7 @@ import { readHub, undoHubChange } from '@/modules/whatsapp/team/hub-store'
 /**
  * Admin › WhatsApp › Team, "Ask and change anything" (admins only).
  * GET: who may, what was changed lately, and the admin's own keys for AI apps.
- * POST { action }: 'allow' | 'undo' | 'key_make' (the answer holds the key, once) | 'key_stop'.
+ * POST { action }: 'allow' | 'members' (whoever lives or stays here can ask too) | 'undo' | 'key_make' (the answer holds the key, once) | 'key_stop'.
  */
 const answer = async (db: SupabaseClient, extra: Record<string, unknown> = {}) => NextResponse.json({ ...await readHub(db, await createClient() as unknown as SupabaseClient), ...extra }, { headers: noStore })
 const failed = (e: unknown, status: number) => {
@@ -31,6 +31,11 @@ export async function POST(req: NextRequest) {
       case 'allow': {
         const on = body.on === true, now = new Date().toISOString()
         const { error } = await gate.db.from('whatsapp_team_people').update({ anything: on, ...(on ? { anything_since: now } : {}), updated_at: now, updated_by: gate.id }).eq('user_id', String(body.user_id ?? ''))
+        if (error) throw new Error(error.message)
+        return await answer(gate.db)
+      }
+      case 'members': {
+        const { error } = await gate.db.from('whatsapp_team_settings').update({ members_on: body.on === true }).eq('id', true)
         if (error) throw new Error(error.message)
         return await answer(gate.db)
       }
