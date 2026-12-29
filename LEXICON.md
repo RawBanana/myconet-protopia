@@ -51,6 +51,7 @@ Where its names differ from the table above, these win, and each has its own add
 | **The year** | `/calendar/year`: the team's plan for a year, in three layers: **Open space** (what always runs) · **Flagship programs** (ours) · **Outside organisers** (hosted by others). A program is an **Idea**, **Held** (dates kept, not public), **Confirmed** (on the public calendar) or **Dropped** | Master calendar, planner, Roadmap |
 | **Coming up** | `/coming-up`: public: confirmed programs, and ideas people can say **I'm interested** in | Upcoming events, Waitlist (that's a stay's status) |
 | **Core team** | `/circles/core-team`: the roles that keep the place running: **Lead** · **Backup** (can stand in) · **Helps**. **To agree** until the core team said yes | Org chart, positions |
+| **Everything** · **Mine** · **Here now** · **With nobody yet** | Order of events: whose work to show. Add a person, a role of the core team, a circle or a group (volunteers, arriving in two weeks) | Assignee, Unassigned, Filter by |
 | **Find** · **Art** · **Special place** | the Map: what people made or came across, added with **Add a find** | Artifact, POI, marker |
 | **Trail**, its **stops** and **clues** | the Map: finds and places joined into a walk, shown one at a time | Route, tour |
 | **Path** (of a trail), **walked** or **drawn** | the Map: the line between a trail’s stops | Track, route |

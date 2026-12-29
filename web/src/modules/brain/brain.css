@@ -110,6 +110,29 @@
 /* On a narrow screen what's beside the steps comes after now and next, not after the whole order */
 @media (min-width: 980px) { .brn-order { grid-template-rows: auto 1fr; } .brn-order .brn-beside { grid-column: 2; grid-row: 1 / span 2; } }
 
+/* Whose work to show */
+.brn-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 22px; }
+.brn-who .v4-chip { min-height: 38px; }
+.brn-who__add { flex: 0 1 270px; min-width: 220px; }
+.brn-who__add .cb-field { min-height: 38px; border-radius: 999px; font-size: 14px; }
+.brn-who .cb-search { flex: none; }
+.brn-who .cb-search input { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.brn-who__day { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.brn-who__day input { width: auto; }
+.brn-rail .is-other { opacity: .42; }
+.brn-step--who h3 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
+.brn-step--who .brn-step__card { padding: 16px 18px; gap: 10px; }
+.brn-step--who .brn-dot { margin-top: 12px; }
+.brn-step--who .brn-tasks { gap: 10px; }
+.brn-step--who .brn-tasks li { align-items: baseline; }
+.brn-step--who .brn-tasks li > span { min-width: 0; }
+.brn-step--who .brn-tasks li > small { flex: 0 1 40%; text-align: right; }
+.brn-step--who .brn-tasks span small { display: block; }
+.brn-has button { width: 100%; border: 0; background: none; font: inherit; font-size: 14px; text-align: left; align-items: center; cursor: pointer; }
+.brn-has button + button { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
+.brn-has button:hover span { text-decoration: underline; }
+.brn-has svg { flex: none; }
+
 /* The whole order in one line, above the steps */
 .brn-rail { margin: 0 0 24px; overflow-x: auto; }
 .brn-rail ol { list-style: none; margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 1fr); }
@@ -194,6 +217,8 @@ a.brn-now:hover i { text-decoration: underline; }
 
 /* Phones (Roux, 25 Dec 2026): forms stay inside the screen, and everything tapped is thumb size */
 @media (max-width: 640px) {
+  .brn-who .v4-chip, .brn-who__add .cb-field { min-height: 44px; }
+  .brn-who__add { flex: 1 1 100%; }
   .yr-form.brn-form { grid-template-columns: minmax(0, 1fr); }
   .brn-form > *, .brn-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
   .brn-step__tools > button:not(.v4-btn) { width: 44px; height: 44px; }
@@ -201,3 +226,16 @@ a.brn-now:hover i { text-decoration: underline; }
   :is(.brn-more, .brn-step__card details, .brs-room, .brs-list) summary { min-height: 44px; align-content: center; }
 }
 small.brn-error[role], .brn-signal .brn-error { color: var(--red-ink, #ae3a35); }
+
+/* What's next for one person, above the order */
+.brn-missions ol { list-style: none; margin: 0; padding: 4px 18px; }
+.brn-missions li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 9px 0; box-sizing: border-box; }
+.brn-missions li + li { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
+.brn-missions li > span { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.brn-missions li a, .brn-missions li b { color: inherit; font-weight: 500; text-decoration: none; }
+.brn-missions li a:hover { text-decoration: underline; }
+.brn-missions li:first-child > span { font-size: 18px; }
+.brn-missions small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.brn-missions .is-off a { text-decoration: line-through; color: var(--ink-3, #6b7180); }
+.brn-missions li > :last-child:not(span) { flex: none; }
+.brn-missions__go { width: 44px; height: 44px; display: grid; place-items: center; }

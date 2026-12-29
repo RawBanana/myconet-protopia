@@ -21,7 +21,9 @@
 "For kitchen",
 "For schedule",
 "For laundry",
-"For money"
+"For money",
+"nobody",
+"{0} later"
 ],
 "not": [
 "use client",
