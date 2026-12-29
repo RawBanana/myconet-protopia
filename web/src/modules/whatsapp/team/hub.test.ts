@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decideHub, runHub, type HubModelRequest } from './hub.ts'
+import { decideHub, plainAnswer, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
 import { answerMcp } from './mcp.ts'
 import { anythingFrom, readAnything, systemFor } from './anything.ts'
 
@@ -119,4 +119,43 @@ test('AI apps: the new protocol, the older ones, and what isn\'t there', async (
   assert.equal((await send('tools/call', { name: 'hub_key_make' })).status, 400)
   assert.deepEqual(await answerMcp({ jsonrpc: '2.0', method: 'notifications/initialized' }, null, call), { status: 202, body: null })
   assert.deepEqual(calls, ['catalogue', 'read'])
+})
+
+const small = { ...about, small: 'member' }
+const asMember = (f: ReturnType<typeof fake>) => ({ ...f, call: async (tool: string, args: Json) => (tool === 'catalogue' ? small : f.call(tool, args)) })
+
+test('someone who lives here gets their own rules, and what isn\'t for the tools goes on', async () => {
+  const f = fake([say('Pizza night is Friday.')], () => ({}))
+  assert.equal((await runHub(asMember(f), { ...ask, small: true })).reply, 'Pizza night is Friday.')
+  assert.match(f.asked[0].system, /lives or stays there/)
+  assert.ok(f.asked[0].tools.some(t => (t as Json).name === 'pass_on'))
+  const on = fake([{ content: [use('1', 'pass_on', {})], stop_reason: 'tool_use' }], () => ({}))
+  assert.deepEqual(await runHub(asMember(on), { ...ask, small: true }), { failed: false, passOn: true, reply: '' })
+})
+
+test('for them, breaking before anything changed passes it on; after a change it says so', async () => {
+  const none = fake([], () => ({}))
+  assert.equal((await runHub(asMember(none), { ...ask, small: true })).passOn, true)
+  const closed = { ...fake([], () => ({})), call: async () => ({ error: 'This isn\'t open for them yet.' }) }
+  assert.equal((await runHub(closed, { ...ask, small: true })).passOn, true)
+  const f = fake([
+    { content: [use('1', 'do', { name: 'my_task' })], stop_reason: 'tool_use' }, { content: [use('2', 'pass_on', {})], stop_reason: 'tool_use' },
+  ], () => ({ status: 'done', id: 'a', label: 'my task: Fix gate' }))
+  const r = await runHub(asMember(f), { ...ask, small: true })
+  assert.equal(r.passOn, undefined)
+  assert.match(r.reply, /ask me again[^]*Done: my task: Fix gate/)
+})
+
+test('a plain yes, no or undo', () => {
+  const w = [{ id: 'w', label: 'delete X' }, { id: 'old', label: 'something older' }], last = { id: 'l', label: 'Fix gate' }
+  const offer = 'Reply *yes* to do this: delete X'
+  assert.deepEqual(plainAnswer('Yes please!', offer, w, last)?.yes, ['w'])
+  assert.deepEqual(plainAnswer('\u{1F44D}\u{1F3FD}', offer, w, last)?.yes, ['w'])
+  assert.deepEqual(plainAnswer('S\u00ed', 'Responde *s\u00ed* para hacerlo: delete X', w, last), { yes: ['w'], no: [], undo: [], language: 'es' })
+  assert.deepEqual(plainAnswer('no', offer, w, last)?.no, ['w'])
+  assert.deepEqual(plainAnswer('undo', '', w, last)?.undo, ['l'])
+  assert.equal(plainAnswer('yes', 'Shall I send the booking link?', w, last), null)
+  assert.equal(plainAnswer('yes but at 8', offer, w, last), null)
+  assert.equal(plainAnswer('undo', '', w, null), null)
+  assert.ok(seemsSpanish('hola, cu\u00e1ndo es la cena?') && !seemsSpanish('when is dinner?'))
 })

@@ -373,6 +373,8 @@ export interface ContextNote {
   retreats?: Retreat[]
   /** Their newest stay application on the portal, matched by phone number, or null */
   stay?: StayNote | null
+  /** What is on, from the public calendar: the regular week and the next three weeks, one line each */
+  on?: string | null
 }
 
 export interface Retreat { title: string; from: string; to: string }
@@ -635,6 +637,8 @@ ACTIONS (choose exactly one):
 
 RETREATS. <state> lists retreats on our calendar. If the dates someone wants overlap one, tell them plainly that a retreat is on then and space is limited, and suggest dates just before or after it. Don't promise a place on those dates: if they still want them, choose "ask_team".
 
+CALENDAR. <calendar> lists what is on: every week, and in the next three weeks. It is as good as the KNOWLEDGE for what happens when. If something isn't in it, don't say it isn't happening: say you don't see it on the calendar, and choose "ask_team" if they need to know. Whether visitors who don't stay here may come, and what it costs, only as the KNOWLEDGE says.
+
 PAYMENTS. Links marked (payment) in APPROVED LINKS are only for someone whose stay the team has confirmed (<state> shows their application and its stage). Send the one that matches their place and length. If no link matches, they need a different amount (a discount, a group, other dates) or their stay isn't confirmed yet, don't send any: choose "ask_team" with "handoff_reason" starting "Needs a payment link:" and what it's for, and tell them the team will send it here.
 
 CONTEXT AND REPETITION. Read the whole transcript before answering, and continue the conversation as it stands, even if a person on the team wrote the last messages. Never ask for something they already told us, never repeat a question or an explanation we already gave, never welcome them again if we've talked before, and never send the same link twice in a row. If they didn't answer a question, don't ask it again the same way: help with what they asked. If you'd only be repeating yourself, choose "wait_for_team".
@@ -687,9 +691,10 @@ export function userPrompt(conv: Conversation, history: HistoryLine[], today: st
     retreatClashes(s.arrival, s.departure, ctx.retreats).length ? `their dates overlap: ${retreatClashes(s.arrival, s.departure, ctx.retreats).map(r => cleanGuestText(r.title, 80)).join(', ')}` : '',
     `their application on the portal: ${ctx.stay ? `${ctx.stay.ref}, stage ${ctx.stay.stage}${ctx.stay.stage && PAYABLE_STAGES.includes(ctx.stay.stage) ? ' (confirmed by the team)' : ''}, ${ctx.stay.check_in ?? '?'} to ${ctx.stay.check_out ?? '?'}${ctx.stay.place ? `, ${cleanGuestText(ctx.stay.place, 60)}` : ''}` : 'none found for this number'}`,
   ].filter(Boolean).join('\n')
+  const on = ctx.on ? `\n\n<calendar>\n${cleanGuestText(ctx.on, 5000)}\n</calendar>` : ''
   const who = (h: HistoryLine) => (h.from === 'guest' ? 'Guest' : h.by === 'team' ? 'Us (a person on the team)' : 'Us (assistant)')
   const lines = history.map(h => `[${h.at.slice(0, 16).replace('T', ' ')}] ${who(h)}: ${h.from === 'guest' ? cleanGuestText(h.text) : cleanGuestText(h.text, 600)}`)
-  return `<state>\n${state}\n</state>\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nRead the whole transcript first, then decide what to do about the guest's newest message, following your rules.`
+  return `<state>\n${state}\n</state>${on}\n\n<transcript>\n${lines.join('\n')}\n</transcript>\n\nRead the whole transcript first, then decide what to do about the guest's newest message, following your rules.`
 }
 
 /* ---------- Where the knowledge comes from ---------- */

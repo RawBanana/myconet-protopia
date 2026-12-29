@@ -458,3 +458,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: the WhatsApp assistant is Protopia's own.
 - Files: `web/src/modules/whatsapp/ai/` (`topics.ts`, `topics-server.ts`, `GuestQuestions.tsx`, `questions.css`, `AiAdmin.tsx`), `web/src/app/api/admin/whatsapp/ai/topics/`, `core/lib/use-speech.ts` (shared with `schedule/VoiceBox.tsx`), one line each in `NeedsTeam.tsx`, `TodayV4.tsx`, `GapsPage.tsx`, `brain/ai.ts`, `instance/migrations/20270426900000_protopia_guest_questions.sql`, `supabase/tests/guest-questions-boundary.sql`.
 - Core later? No.
+
+## 2026-12-29: WhatsApp questions for every role (Roux)
+- What: people who live or stay here use the central tools on WhatsApp with a short list; a "Try a question" box.
+- Why only here: builds on Protopia's central tools.
+- Files: `web/src/modules/whatsapp/team/`, `web/src/app/api/admin/whatsapp/hub/`, `web/src/modules/whatsapp/ai/engine.ts`, `instance/migrations/20270422900000_protopia_hub_roles.sql`, `supabase/tests/hub-boundary.sql`.
+- Core later? With the central tools.
