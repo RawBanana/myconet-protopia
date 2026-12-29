@@ -60,7 +60,7 @@ export function StayList({ who, stays, today, admin, here }: { who: Who; stays: 
             <StatusPill status={s.status} />
             {admin && open.includes(s) && s.legs.length > 0 && (
               <div className="ppl-does">
-                <MoveButton who={{ stayId: s.id, name: who.name, stage: s.stage, legs: s.legs }} today={today} />
+                <MoveButton who={{ stayId: s.id, name: who.name, stage: s.stage, legs: s.legs }} today={today} /> <MoveButton split who={{ stayId: s.id, name: who.name, stage: s.stage, legs: s.legs }} today={today} />
                 <MoveButton dates who={{ stayId: s.id, name: who.name, stage: s.stage, legs: s.legs }} today={today} />
               </div>
             )}

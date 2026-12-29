@@ -229,3 +229,36 @@ button.sh-type--btn:hover, button.sh-type--btn:focus-visible { box-shadow: inset
 @media (hover: hover) { .mg-row--add:hover:not(.mg-row--over) { background: var(--bg-2, #f6f8fd); } }
 .mg-row--none { min-height: 26px; }
 @media (max-width: 640px) { .mg .mg-add { height: 44px; padding: 0 16px; font-size: 14px; } }
+
+/* ── Splitting a stay, and what fits where while a bar is up (Roux, 29 Dec 2026) ── */
+.mg-fit { align-self: stretch; margin: 1px; border-radius: 6px; pointer-events: none; }
+.mg-fit--free { background: var(--green, #d3f1dc); }
+/* Over the bars of whoever is there: they stay readable under it */
+.mg-fit--shared { z-index: 1; background: color-mix(in srgb, #f2b600 30%, transparent); box-shadow: inset 0 0 0 2px #c98f00; }
+.mg-fit--full { z-index: 1; background: repeating-linear-gradient(135deg, color-mix(in srgb, #d23b22 34%, transparent) 0 5px, transparent 5px 10px); box-shadow: inset 0 0 0 2px #d23b22; }
+/* Empty nights left beside it */
+.mg-fit--gap { border: 2px dashed var(--ink-3, #6b7280); }
+.mg-row--over.mg-row--free, .mg-row--over.mg-row--free .mg-room { background: color-mix(in srgb, var(--green, #d3f1dc) 45%, var(--surface, #fff)); color: var(--green-ink, #2e7a4a); }
+.mg-row--over.mg-row--shared, .mg-row--over.mg-row--shared .mg-room { background: color-mix(in srgb, var(--yellow, #fff0b3) 35%, var(--surface, #fff)); }
+.mg-row--over.mg-row--full, .mg-row--over.mg-row--full .mg-room { background: color-mix(in srgb, #d23b22 12%, var(--surface, #fff)); color: var(--red-ink, #a3321f); }
+.mg-row > .mg-room > .rf-tag { margin-left: auto; }
+.mg--lifting .mg-row--lines .mg-room { gap: 6px; }
+
+.mg--cutting .mg-bar { cursor: not-allowed; }
+.mg--cutting .mg-bar--nocut { opacity: .4; }
+.mg .mg--cutting .mg-bar--cuttable, .mg--cutting .mg-bar.mg-bar--cuttable { position: relative; cursor: col-resize; outline: 1px dashed var(--st-dot, var(--ink-3)); outline-offset: -1px; }
+.mg-cutline { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--ink, #111317); pointer-events: none; }
+.mg .mg-bar--piece { outline: 2px solid var(--ink, #111317); outline-offset: -2px; }
+.mg .mg-bar--piece-a { margin-right: 4px; border-top-right-radius: 7px; border-bottom-right-radius: 7px; }
+.mg .mg-bar--piece-b { margin-left: 4px; border-top-left-radius: 7px; border-bottom-left-radius: 7px; }
+.ct-chip.mg-add.on { background: var(--ink); color: #fff; }
+.mg-step, .mg-parts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mg-step button { width: 34px; height: 34px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.mg-step button:disabled { opacity: .35; cursor: default; }
+.mg-step b { min-width: 52px; text-align: center; font-size: 15px; }
+.mg-ghost .rf-say { display: block; margin: 5px -5px 0; padding: 2px 7px; border-radius: 6px; background: #fff; font-size: 12px; }
+.mg-said .ct-chip { background: var(--ctl, #e3e8f4); color: var(--ink); }
+@media (max-width: 640px) { .mg-step button { width: 44px; height: 44px; } .mg-parts .ct-chip, .mg-says .ct-chip { min-height: 44px; } .mg-ghost { white-space: normal; max-width: 78vw; } }
+/* The line stands on top while a stay is being split, or it would cover the rows it is about */
+.mg.mg--cutting .mg-says, .mg.mg--cut .mg-says { bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: max-content; -webkit-user-select: none; user-select: none; }
+@media (max-width: 640px) { .mg--lifting .mg-room:has(.rf-tag) { padding: 0 5px; } }

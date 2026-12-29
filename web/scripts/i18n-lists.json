@@ -161,7 +161,10 @@
 "Open tasks without a person.",
 "Stuck",
 "{0} (suggested)",
-"Weekly planning sessions in the last 7 days"
+"Weekly planning sessions in the last 7 days",
+"1 empty night",
+"with",
+"taken"
 ],
 "not": [
   "WAVEfmt",
@@ -684,6 +687,19 @@
 "lista de secos",
 "the bulk list",
 "la lista de compras",
-"the shopping list"
+"the shopping list",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--dragging mg-bar--lifted mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--dragging mg-bar--lifted",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--dragging mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--dragging",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--lifted mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--lifted",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--cuttable",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging mg-bar--lifted mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging mg-bar--lifted",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging mg-bar--open",
+"mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging",
+"mg-bar--piece mg-bar--piece-{0}"
 ]
 }

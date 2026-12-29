@@ -33,3 +33,34 @@
 .rp-btn .rp-quiet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .rp-undo { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .pp-legs { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }
+
+/* Does it fit (admin/RoomFit.tsx): words, the tag beside a room, and the nights drawn room by room */
+.rf-say { font-weight: 600; }
+.rf-say--free { color: var(--green-ink, #2e7a4a); }
+.rf-say--shared { color: var(--yellow-ink, #7a5b00); }
+.rf-say--full { color: var(--red-ink, #a3321f); }
+.rf-gap { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; color: var(--ink-3); }
+.rf-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 600; line-height: 1.2; }
+.rf-tag i { font-style: normal; }
+.rf-tag--free { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
+.rf-tag--shared { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+.rf-tag--full { background: color-mix(in srgb, #d23b22 16%, #fff); color: var(--red-ink, #a3321f); }
+@media (max-width: 640px) { .rf-tag { padding: 0; background: none; font-size: 15px; } .rf-tag span { display: none; } }
+.rf { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--bg-2, #f1f4fc); }
+.rf-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; align-items: center; }
+.rf-room { font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.rf-track { position: relative; display: block; border-radius: 8px; background: var(--surface, #fff); overflow: hidden; }
+.rf-bar { position: absolute; height: 18px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-bar--other { background: var(--ctl, #dfe4f0); color: var(--ink-2); }
+.rf-bar--me { height: 22px; line-height: 22px; background: var(--ink, #111317); color: #fff; }
+.rf-bar--none { background: transparent; color: var(--red-ink, #a3321f); box-shadow: inset 0 0 0 2px currentColor; }
+.rf-bar--was { height: 22px; box-shadow: inset 0 0 0 1px var(--ink-4, #9aa0ad); opacity: .7; }
+.rf-over { position: absolute; top: 0; bottom: 0; border-radius: 6px; pointer-events: none; }
+.rf-over--shared { background: color-mix(in srgb, #f2b600 22%, transparent); box-shadow: inset 0 0 0 2px #c98f00; }
+.rf-over--full { background: repeating-linear-gradient(135deg, color-mix(in srgb, #d23b22 30%, transparent) 0 5px, transparent 5px 10px); box-shadow: inset 0 0 0 2px #d23b22; }
+/* The slider stands exactly under the stay: the middle of its button is the day */
+.rf-slide { position: relative; display: block; height: 44px; }
+.rf-slide > span { position: absolute; top: 0; height: 44px; }
+.rp .rf-range:not(#_) { position: absolute; border: 0; padding: 0; background: none !important; box-shadow: none !important; left: -14px; width: calc(100% + 28px); height: 44px; margin: 0; accent-color: var(--ink); cursor: ew-resize; touch-action: pan-y; }
+.rf-range::-webkit-slider-thumb { width: 28px; height: 28px; }
+.rf-left { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }

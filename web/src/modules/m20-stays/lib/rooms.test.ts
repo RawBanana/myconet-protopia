@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { byRoom, legsOf, othersIn, planEdge, planEnds, planMove, planShift, type Leg } from './rooms.ts'
+import { ahead, fitIn, gapsAround, worst, byRoom, legsOf, othersIn, planEdge, planEnds, planMove, planShift, type Leg } from './rooms.ts'
 
 const one: Leg[] = [{ item: 'A', from: '2027-03-01', to: '2027-03-20' }]
 const say = (p: Leg[]) => p.map(l => `${l.item ?? '-'} ${Number(l.from.slice(8))}-${Number(l.to.slice(8))}`).join(', ')
@@ -45,4 +45,33 @@ test('several rooms are several places for the clash rule, one room stays as it 
   assert.deepEqual(byRoom([s], rows).map(x => [x.item_id, x.check_in, x.booking_id]), [['A', '2027-03-01', 'k1'], ['B', '2027-03-05', 'k2']])
   assert.equal(say(legsOf(s, rows)), 'A 1-5, B 5-20')
   assert.equal(say(legsOf(s, [])), 'A 1-20')
+})
+
+test('how nights fit into a room: free, shared or a clash, cut where the people change', () => {
+  const beds = [{ item: 'B', from: '2027-03-01', to: '2027-03-08', stayId: 's2', name: 'Oli' }, { item: 'B', from: '2027-03-06', to: '2027-03-10', stayId: 's3', name: 'Gus' }]
+  const at = (capacity: number) => fitIn('B', '2027-03-05', '2027-03-12', 's1', beds, capacity).map(x => `${x.fit} ${Number(x.from.slice(8))}-${Number(x.to.slice(8))} ${x.people.map(p => p.name).join('+')}`)
+  assert.deepEqual(at(2), ['shared 5-6 Oli', 'shared 6-8 Oli+Gus', 'shared 8-10 Gus', 'free 10-12 '])
+  assert.deepEqual(at(1), ['full 5-6 Oli', 'full 6-8 Oli+Gus', 'full 8-10 Gus', 'free 10-12 '])
+  assert.equal(worst(fitIn('B', '2027-03-05', '2027-03-12', 's1', beds, 1)), 'full')
+  assert.equal(worst(fitIn('B', '2027-03-10', '2027-03-12', 's1', beds, 1)), 'free')
+  // Their own nights are no clash; a booking with no stay can't be shared
+  assert.deepEqual(fitIn('B', '2027-03-01', '2027-03-06', 's2', beds, 1).map(x => x.fit), ['free'])
+  assert.deepEqual(fitIn('B', '2027-03-06', '2027-03-08', 's1', [{ ...beds[0], stayId: null }], 2).map(x => x.fit), ['full'])
+  assert.deepEqual(fitIn('B', '2027-03-06', '2027-03-06', 's1', beds, 2), [])
+})
+
+test('empty nights before and after', () => {
+  const beds = [{ item: 'B', from: '2027-03-01', to: '2027-03-04', stayId: 's2', name: 'Oli' }, { item: 'B', from: '2027-03-15', to: '2027-03-20', stayId: 's3', name: 'Gus' }]
+  const names = (from: string, to: string) => { const g = gapsAround('B', from, to, 's1', beds); return [g.before?.name ?? null, g.after?.name ?? null] }
+  assert.deepEqual(names('2027-03-06', '2027-03-12'), ['Oli', 'Gus'])
+  assert.deepEqual(names('2027-03-04', '2027-03-15'), [null, null])
+  assert.deepEqual(names('2027-03-03', '2027-03-16'), [null, null])
+  assert.deepEqual(names('2027-03-20', '2027-03-22'), [null, null])
+  assert.deepEqual(names('2027-03-21', '2027-03-22'), ['Gus', null])
+})
+
+test('someone already here moves only the nights ahead', () => {
+  assert.deepEqual(ahead({ from: '2027-03-01', to: '2027-03-09' }, true, '2027-03-04'), { from: '2027-03-04', to: '2027-03-09' })
+  assert.deepEqual(ahead({ from: '2027-03-01', to: '2027-03-09' }, false, '2027-03-04'), { from: '2027-03-01', to: '2027-03-09' })
+  assert.equal(ahead({ from: '2027-03-01', to: '2027-03-04' }, true, '2027-03-04'), null)
 })

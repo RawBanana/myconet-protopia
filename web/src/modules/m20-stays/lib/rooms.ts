@@ -89,6 +89,42 @@ export function othersIn(plan: Leg[], stayId: string | null, beds: InRoom[]): { 
   return out
 }
 
+/** free: nobody. shared: someone, and the room has a place for one more. full: a bed for one, or held by a booking with no stay */
+export type Fit = 'free' | 'shared' | 'full'
+export interface Stretch { from: string; to: string; fit: Fit; people: InRoom[] }
+
+/** How the nights [from, to) fit into one room: cut into stretches where who is there changes */
+export function fitIn(item: string, from: string, to: string, stayId: string | null, beds: InRoom[], capacity: number): Stretch[] {
+  if (from >= to) return []
+  const there = beds.filter(b => b.item === item && (!stayId || b.stayId !== stayId) && b.from < to && b.to > from)
+  const cuts = [...new Set([from, to, ...there.flatMap(b => [b.from, b.to]).filter(d => d > from && d < to)])].sort()
+  return cuts.slice(0, -1).map((a, i) => {
+    const people = there.filter(b => b.from < cuts[i + 1] && b.to > a)
+    return { from: a, to: cuts[i + 1], people, fit: !people.length ? 'free' as const : capacity < 2 || people.some(p => !p.stayId) ? 'full' as const : 'shared' as const }
+  })
+}
+
+/** The worst of them says it for the whole: one night taken is a clash */
+export const worst = (list: Stretch[]): Fit => (list.some(x => x.fit === 'full') ? 'full' : list.some(x => x.fit === 'shared') ? 'shared' : 'free')
+
+/**
+ * The nights a room stands empty right before and right after a stretch: who leaves before it and who comes after it.
+ * Nothing when nobody is on that side, or they follow straight on.
+ */
+export function gapsAround(item: string, from: string, to: string, stayId: string | null, beds: InRoom[]): { before: InRoom | null; after: InRoom | null } {
+  const near = beds.filter(b => b.item === item && (!stayId || b.stayId !== stayId))
+  // Someone still there on the first or the last night: no gap on that side
+  const before = near.filter(b => b.from < from).sort((a, b) => b.to.localeCompare(a.to))[0]
+  const after = near.filter(b => b.to > to).sort((a, b) => a.from.localeCompare(b.from))[0]
+  return { before: before && before.to < from ? before : null, after: after && after.from > to ? after : null }
+}
+
+/** The nights of a stay a drag moves: the part under the finger, and for someone already here only what's still ahead */
+export function ahead(span: { from: string; to: string }, here: boolean, today: string): { from: string; to: string } | null {
+  const from = here && span.from < today ? today : span.from
+  return from < span.to ? { from, to: span.to } : null
+}
+
 /** Stays as the clash rule needs them (lib/clash.ts): one entry for each room of a stay */
 export function byRoom<S extends ClashStay>(stays: S[], rows: StayRoomRow[]): S[] {
   if (!rows.length) return stays

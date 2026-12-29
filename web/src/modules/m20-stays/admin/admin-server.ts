@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { legsOf, type StayRoomRow } from '../lib/rooms'
 
 export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
-export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown
+export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown; capacity?: number | null
   /** The bed's short name said to guests (D1-1 = Dorm 1, bed 1); undefined until 20270210900000_protopia_beds.sql */
   code?: string | null }
 /** `account`: their own account (a confirmed email, not a placeholder); `approved`: shown in Members */
@@ -62,7 +62,7 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').order('sort_order'),
     supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role'),
     supabase.from('stay_payments').select('*').order('created_at'),
-    supabase.from('booking_items').select('id, name, tags, is_active, stay_prices').eq('category', 'accommodation').order('name'),
+    supabase.from('booking_items').select('id, name, tags, is_active, stay_prices, capacity').eq('category', 'accommodation').order('name'),
     supabase.from('stay_incoming_payments').select('id, received_at, created_at, amount, currency, sender, reference').is('stay_id', null).is('set_aside_at', null).order('created_at').limit(50),
     // Empty until the stay_charges migration is applied (the read errors and gives no rows)
     supabase.from('stay_charges').select('*').order('created_at'),

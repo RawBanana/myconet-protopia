@@ -10,14 +10,18 @@
  * from a day, so one stay can go room, then room, then room), along its own row to move its dates, or an end to change
  * one of them; between two rooms the end is the day they change. On a phone press and hold a bar, then drag. Every
  * drop asks first (RoomPlan.tsx) and can be undone. A free night opens "Add someone" (AddPerson.tsx). Someone booked or
- * here without a room waits in "No room yet" on top. Dragging is never the only way: the side panel has the same window.
+ * here without a room waits in "No room yet" on top.
+ *
+ * Splitting a stay and seeing what fits (Roux, 29 Dec 2026): "Split a stay" turns a press on a bar into a cut on that
+ * day; the two parts then move on their own, and nothing is saved until one is dropped and confirmed. While a bar is up,
+ * every room shows its nights: free, shared or taken, with who is there and the gaps in words (RoomFit.tsx). Dragging is never the only way: the side panel has the same window.
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { addDays, dates, day } from '../lib/show'
-import { planEdge, planShift, samePlan, type Leg } from '../lib/rooms'
+import { ahead, fitIn, planEdge, planShift, samePlan, worst, type InRoom, type Leg, type Stretch } from '../lib/rooms'
 import { EARLY, STATUS_LABEL, STATUSES, type Stage, type Status } from '../lib/stages'
 import { AddPerson } from './AddPerson'
 import type { ContactRow } from './contacts-server'
@@ -25,6 +29,7 @@ import type { Ctx } from './ContactsTable'
 import { Fold } from './Fold'
 import { PersonPanel } from './PersonPanel'
 import { MoveDialog, type MoveStart, type Mover } from './RoomPlan'
+import { FitTag, FitWords, gaps, GapWords } from './RoomFit'
 import { setRooms, undoAdd } from './rooms-client'
 import { stc } from './status-ui'
 import { useKept } from './use-kept'
@@ -33,7 +38,9 @@ import '../status.css'
 import { fmtDate } from '@/core/lib/format'
 import { tr } from '@/core/i18n/current'
 
-export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null; stage: Stage | null; legs: Leg[]; leg: number }
+export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null; stage: Stage | null; legs: Leg[]; leg: number
+  /** One of the two parts of a bar that is cut here, not saved yet */
+  piece?: 'a' | 'b' }
 
 /** The stays an admin can move: booked, from Approved to On site, and requests, which only name a room until Approve */
 const MOVABLE: Stage[] = [...EARLY, 'waiting_list', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
@@ -70,9 +77,12 @@ function bedLabel(name: string) {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
+/** A bar in two: the icon of "Split a stay" */
+const CutMark = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 8H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4M15 8h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4M12 4v3M12 10.5v3M12 17v3" /></svg>
+
 export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, nextLabel, days, today, rooms, groups, segs, losing, rows, ctx }: {
   month?: string; monthLabel: string; rangeLabel: string; prev: string; next: string; prevLabel: string; nextLabel: string
-  days: string[]; today: string; rooms: { id: string; name: string; group: string }[]; groups: string[]
+  days: string[]; today: string; rooms: { id: string; name: string; group: string; capacity: number }[]; groups: string[]
   segs: CalSeg[]; losing: { key: string; name: string; dates: string; room: string; stayId: string | null }[]
   rows: ContactRow[]; ctx: Ctx
 }) {
@@ -85,6 +95,14 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const fold = (list: Iterable<string>) => setKept([...list].join('|'))
   const toggle = (g: string) => { const next = new Set(folded); if (!next.delete(g)) next.add(g); fold(next) }
   const shownSegs = useMemo(() => segs.filter(x => requests || !x.request), [segs, requests])
+  // "Split a stay": the next press on a bar cuts it. The cut lives only here until one of the parts is moved
+  const [cutting, setCutting] = useState(false)
+  const [cut, setCut] = useState<{ key: string; day: string } | null>(null)
+  const [aim, setAim] = useState<{ key: string; day: string } | null>(null)
+  const cutSeg = cut ? segs.find(x => x.key === cut.key && x.from < cut.day && cut.day < x.to) : undefined
+  const drawn = useMemo(() => (cut ? shownSegs.flatMap((x): CalSeg[] => (x.key === cut.key && x.from < cut.day && cut.day < x.to
+    ? [{ ...x, key: `${x.key}|a`, to: cut.day, piece: 'a' }, { ...x, key: `${x.key}|b`, from: cut.day, piece: 'b' }] : [x])) : shownSegs), [shownSegs, cut])
+  const beds = useMemo(() => segs.filter(x => !x.request && x.itemId && x.stage !== 'left').map((x): InRoom => ({ item: x.itemId, from: x.from, to: x.to, stayId: x.stayId, name: x.name })), [segs])
   const first = days[0]
   const col = (d: string) => Math.max(0, Math.min(days.length, Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86400000)))
   const on = (x: CalSeg, n: string) => x.from <= n && n < x.to
@@ -108,7 +126,26 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   // The press before it is a drag, and the last place of the finger, which moves faster than the screen is drawn
   const press = useRef<{ x: CalSeg; el: HTMLElement; id: number; x0: number; y0: number; px: number; py: number; cell: number; night: string; timer?: ReturnType<typeof setTimeout>; lifted: boolean; touch: boolean; roll?: number } | null>(null)
   const dropped = useRef(false)
-  const movable = (x: CalSeg) => ctx.access.admin && !!x.stayId && !!x.stage && MOVABLE.includes(x.stage) && x.legs.length > 0
+  const movable = (x: CalSeg) => ctx.access.admin && !!x.stayId && !!x.stage && MOVABLE.includes(x.stage) && x.legs.length > 0 && (!x.piece || !!moving(x))
+  const isHere = (x: CalSeg) => x.stage === 'on_site' && x.legs[0].from < today
+  /** The nights a drop in another room would move, as the window opens filled in */
+  const moving = (x: CalSeg) => ahead({ from: x.from, to: x.to }, isHere(x), today)
+  /** The days a bar can be cut on: a night on each side, and nothing already slept */
+  const cutRange = (x: CalSeg) => {
+    const lo = addDays(x.from, 1), hi = addDays(x.to, -1)
+    return { lo: isHere(x) && lo < today ? today : lo, hi }
+  }
+  const canCut = (x: CalSeg) => !x.request && !x.piece && movable(x) && cutRange(x).lo <= cutRange(x).hi
+  /** The line between two days nearest to a point */
+  const cutNear = (x: CalSeg, clientX: number) => {
+    const day0 = scroller.current?.querySelector<HTMLElement>('.mg-row--head .mg-day')?.getBoundingClientRect(), { lo, hi } = cutRange(x)
+    const d = day0 ? addDays(first, Math.round((clientX - day0.left) / day0.width)) : lo
+    return d < lo ? lo : d > hi ? hi : d
+  }
+  const askPart = (x: CalSeg, item?: string | null) => {
+    const span = moving(x)
+    if (span) setAsk({ who: mover(x), start: { kind: 'move', item, span: { ...span, edge: x.piece === 'a' ? 'to' : 'from' } } })
+  }
   const mover = (x: CalSeg): Mover => ({ stayId: x.stayId!, name: x.name, stage: x.stage!, legs: x.legs })
   const cellWidth = () => scroller.current?.querySelector<HTMLElement>('.mg-row--head .mg-day')?.getBoundingClientRect().width || 32
   /** The night under a point of the grid */
@@ -119,15 +156,28 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const edgePlan = (x: CalSeg, d: Drag) => planEdge(x.legs, x.leg, d.edge, addDays(d.edge === 'from' ? x.from : x.to, d.delta), x.stage === 'on_site' ? today : undefined)
   const dragSeg = drag?.delta ? segs.find(x => x.key === drag.key) : undefined
   const dragPlan = dragSeg && drag ? edgePlan(dragSeg, drag) : null
-  const liftSeg = lift ? segs.find(x => x.key === lift.key) : undefined
+  const liftSeg = lift ? drawn.find(x => x.key === lift.key) : undefined
   const liftPlan = liftSeg && lift?.by ? planShift(liftSeg.legs, lift.by) : null
   /** Where a bar is drawn: moved while it, or the room beside it in the same stay, is being dragged */
   const spanOf = (x: CalSeg) => {
+    if (x.piece) return { from: x.from, to: x.to }
     const plan = x.stayId && x.stayId === dragSeg?.stayId ? dragPlan : x.stayId && x.stayId === liftSeg?.stayId ? liftPlan : null
     return plan?.[x.leg] ?? { from: x.from, to: x.to }
   }
+  // What the drag would mean in each room: the moved nights when it goes to another one, else the new dates where they are
+  const away = !!lift && !!liftSeg && lift.over !== liftSeg.itemId
+  const liftSpan = liftSeg ? moving(liftSeg) : null
+  const trial = (roomId: string): Stretch[] => {
+    const capacity = rooms.find(r => r.id === roomId)?.capacity ?? 1
+    if (!roomId) return []
+    if (lift && liftSeg && !liftPlan) return liftSpan && roomId !== liftSeg.itemId ? fitIn(roomId, liftSpan.from, liftSpan.to, liftSeg.stayId, beds, capacity) : []
+    const plan = dragPlan ?? liftPlan, whose = dragSeg ?? liftSeg
+    return plan && whose ? plan.filter(l => l.item === roomId).flatMap(l => fitIn(roomId, l.from, l.to, whose.stayId, beds, capacity)).filter(x => x.fit !== 'free') : []
+  }
+  // The new dates run into someone, in whichever of their rooms
+  const datesClash = (dragPlan ?? liftPlan)?.map(l => l.item).filter((x, i, a): x is string => !!x && a.indexOf(x) === i).flatMap(trial) ?? []
   const done = (text: string, undo?: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
-    setAsk(null); setAdding(null)
+    setAsk(null); setAdding(null); setCut(null); setCutting(false)
     setSaid({ tone: 'good', text, undo: undo && (() => {
       setSaving(true); setSaid(null)
       void undo().then(r => { setSaving(false); setSaid(r.ok ? { tone: 'good', text: 'Put back as it was' } : { tone: 'bad', text: `Not undone: ${r.error}` }); router.refresh() })
@@ -160,16 +210,20 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
 
   // The whole bar. The ghost under the finger and the rolling at the edges run outside React; the screen is drawn
   // again only when the room or the day under it changes
+  function under(p: { x: CalSeg; px: number; py: number; x0: number; cell: number }) {
+    // The row under everything that floats over it (this line, the assistant's button)
+    const rowEl = document.elementsFromPoint(p.px, p.py).map(el => el.closest<HTMLElement>('[data-room]')).find(el => el)
+    const over = rowEl ? rowEl.dataset.room! : null
+    // A part of a cut stay goes to another room; its dates move with the whole
+    return { over, by: over === p.x.itemId && !p.x.piece ? Math.round((p.px - p.x0) / p.cell) : 0 }
+  }
   function track() {
     const p = press.current
     if (!p?.lifted) return
     const g = ghost.current
     // Above a finger, which would hide it, and never off the screen
     if (g) g.style.transform = `translate(${Math.max(8, Math.min(p.px + 12, window.innerWidth - g.offsetWidth - 8))}px, ${p.touch ? Math.max(8, p.py - g.offsetHeight - 26) : p.py + 14}px)`
-    // The row under everything that floats over it (this line, the assistant's button)
-    const rowEl = document.elementsFromPoint(p.px, p.py).map(el => el.closest<HTMLElement>('[data-room]')).find(el => el)
-    const over = rowEl ? rowEl.dataset.room! : null
-    const by = over === p.x.itemId ? Math.round((p.px - p.x0) / p.cell) : 0
+    const { over, by } = under(p)
     setLift(l => (l && (l.over !== over || l.by !== by) ? { ...l, over, by } : l))
   }
   function roll() {
@@ -206,7 +260,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   }
   const hold = (x: CalSeg) => (e: React.PointerEvent<HTMLElement>) => {
     dropped.current = false
-    if (e.button !== 0 || saving || !movable(x)) return
+    if (e.button !== 0 || saving || cutting || !movable(x)) return
     const p = { x, el: e.currentTarget, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, cell: cellWidth(), night: nightAt(e.clientX), lifted: false, touch: e.pointerType !== 'mouse' }
     press.current = e.pointerType === 'mouse' ? p : { ...p, timer: setTimeout(pickUp, HOLD_MS) }
   }
@@ -223,12 +277,14 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const putDown = (e: React.PointerEvent) => {
     const p = press.current
     if (!p || e.pointerId !== p.id) return
-    const was = p.lifted ? lift : null
+    // Read where it is let go, not where the screen was last drawn: a quick drop is one too
+    const was = p.lifted ? under(p) : null
     letGo()
     if (!p.lifted) return
     dropped.current = true
     if (!was || was.over === null) return
-    if (was.over !== p.x.itemId) setAsk({ who: mover(p.x), start: { kind: 'move', item: was.over || null, leg: p.x.legs.length > 1 ? p.x.leg : undefined, day: was.night } })
+    if (was.over !== p.x.itemId && p.x.piece) askPart(p.x, was.over || null)
+    else if (was.over !== p.x.itemId) setAsk({ who: mover(p.x), start: { kind: 'move', item: was.over || null, leg: p.x.legs.length > 1 ? p.x.leg : undefined, day: p.night } })
     else if (was.by) setAsk({ who: mover(p.x), start: { kind: 'plan', next: planShift(p.x.legs, was.by) } })
   }
   const roomShort = (id: string | null) => (id === null ? null : id === NO_ROOM ? 'No room yet' : rooms.find(r => r.id === id)?.name ?? null)
@@ -244,14 +300,14 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
     box.scrollLeft = cell && room ? Math.max(0, cell.offsetLeft - room.offsetWidth - cell.offsetWidth) : 0
     fitNames(box)
   }, [first])
-  useLayoutEffect(() => fitNames(scroller.current), [shownSegs, group, kept])
+  useLayoutEffect(() => fitNames(scroller.current), [drawn, group, kept])
   // While a bar is up the page under the finger stays still, and a long press opens no menu; Escape puts it back
   useEffect(() => {
     const box = scroller.current
     if (!box) return
     const still = (e: Event) => { if (press.current?.lifted) e.preventDefault() }
     const menu = (e: Event) => { if (press.current) e.preventDefault() }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && press.current) { dropped.current = true; letGo() } }
+    const esc = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (press.current) { dropped.current = true; letGo() } else { setCutting(false); setAim(null) } }
     box.addEventListener('touchmove', still, { passive: false })
     box.addEventListener('contextmenu', menu)
     window.addEventListener('keydown', esc)
@@ -262,7 +318,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const lanesOf = useMemo(() => {
     const out = new Map<string, { segs: { x: CalSeg; lane: number }[]; lines: number; shared: boolean }>()
     for (const r of [{ id: NO_ROOM }, ...rooms]) {
-      const mine = shownSegs.filter(x => x.itemId === r.id).sort((a, b) => Number(a.request) - Number(b.request) || a.from.localeCompare(b.from))
+      const mine = drawn.filter(x => x.itemId === r.id).sort((a, b) => Number(a.request) - Number(b.request) || a.from.localeCompare(b.from))
       const ends: string[] = []
       const segs = mine.map(x => {
         let lane = ends.findIndex(e => e <= x.from)
@@ -273,26 +329,33 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
       out.set(r.id, { segs, lines: Math.max(1, ends.length), shared: held.some(a => held.some(b => a !== b && a.from < b.to && b.from < a.to)) })
     }
     return out
-  }, [rooms, shownSegs])
+  }, [rooms, drawn])
 
   /** One bed's nights: its bars, and free nights an admin clicks to add someone */
   function bedRow(id: string, name: string) {
     const { segs: placed, lines, shared } = lanesOf.get(id) ?? { segs: [], lines: 1, shared: false }
-    const canAdd = ctx.access.admin && id !== NO_ROOM
+    const canAdd = ctx.access.admin && id !== NO_ROOM && !cutting
+    const around = lift?.over === id && away && id && liftSpan && liftSeg ? gaps(id, liftSpan.from, liftSpan.to, liftSeg.stayId!, beds) : null
+    // The empty nights it would leave on either side, in the room under the finger
+    const holes = around && liftSpan ? [around.before && { from: around.before.to, to: liftSpan.from }, around.after && { from: liftSpan.to, to: around.after.from }].filter(x => x !== null) : []
+    const fits = trial(id), fit = lift && !liftPlan && fits.length ? worst(fits) : null
     return (
-      <div key={id} data-room={id} className={`mg-row${lines > 1 ? ' mg-row--lines' : ''}${canAdd ? ' mg-row--add' : ''}${lift?.over === id && liftSeg?.itemId !== id ? ' mg-row--over' : ''}`}
+      <div key={id} data-room={id} className={`mg-row${lines > 1 ? ' mg-row--lines' : ''}${canAdd ? ' mg-row--add' : ''}${lift?.over === id && liftSeg?.itemId !== id ? ` mg-row--over${fit ? ` mg-row--${fit}` : ''}` : ''}`}
         onClick={canAdd ? e => { if (e.target === e.currentTarget && !dropped.current) setAdding({ item: id, day: nightAt(e.clientX) }); dropped.current = false } : undefined}>
         <span className="mg-room" title={name} style={lines > 1 ? { gridRow: `1 / span ${lines}` } : undefined}>
           <span>{bedLabel(name)}{lines > 1 && name && <small>{shared ? 'Shared' : `${lines} lines`}</small>}</span>
+          {fit && <FitTag fit={fit} />}
         </span>
+        {[...holes.map(x => ({ ...x, fit: 'gap' })), ...fits].map(x => { const a = col(x.from), b = col(x.to); return a < b && <span key={`fit${x.from}`} className={`mg-fit mg-fit--${x.fit}`} aria-hidden="true" style={{ gridColumn: `${a + 2} / ${b + 2}`, gridRow: `1 / span ${lines}` }} /> })}
         {placed.map(({ x, lane }) => {
           const { from, to } = spanOf(x)
           const a = col(from), b = Math.max(a + 1, col(to))
           const cutL = from < first, cutR = col(to) >= days.length && to > days[days.length - 1]
           const canDrag = movable(x)
           // A room change inside the stay: the bar is straight there, so it reads as going on in another room
-          const goesOn = x.leg < x.legs.length - 1, cameFrom = x.leg > 0
-          const cls = `mg-bar ${stc(x.status)}${x.request ? ' mg-bar--ask' : ''}${cutL ? ' cut-l' : ''}${cutR ? ' cut-r' : ''}${goesOn ? ' mg-bar--on' : ''}${cameFrom ? ' mg-bar--came' : ''}${canDrag ? ' mg-bar--resize mg-bar--move' : ''}${drag?.key === x.key ? ' mg-bar--dragging' : ''}${lift?.key === x.key ? ' mg-bar--lifted' : ''}${open?.stayId && open.stayId === x.stayId ? ' mg-bar--open' : ''}`
+          const goesOn = x.piece === 'a' || x.leg < x.legs.length - 1, cameFrom = x.piece === 'b' || x.leg > 0
+          const cuttable = cutting && canCut(x)
+          const cls = `mg-bar ${stc(x.status)}${x.request ? ' mg-bar--ask' : ''}${cutL ? ' cut-l' : ''}${cutR ? ' cut-r' : ''}${goesOn ? ' mg-bar--on' : ''}${cameFrom ? ' mg-bar--came' : ''}${canDrag && !cutting ? ' mg-bar--resize mg-bar--move' : ''}${x.piece ? ` mg-bar--piece mg-bar--piece-${x.piece}` : ''}${cutting ? cuttable ? ' mg-bar--cuttable' : ' mg-bar--nocut' : ''}${drag?.key === x.key ? ' mg-bar--dragging' : ''}${lift?.key === x.key ? ' mg-bar--lifted' : ''}${open?.stayId && open.stayId === x.stayId ? ' mg-bar--open' : ''}`
           const style = { gridColumn: `${a + 2} / ${b + 2}`, gridRow: lane + 1 }
           // A grip at each end on screen: dragging it moves that day; a click on it opens nothing
           const grip = (edge: 'from' | 'to') => (
@@ -304,21 +367,31 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           // The name stays in view at the left edge when the bar starts before the dates on screen
           // (the grip being dragged stays, even past the dates on screen, or it would lose the pointer)
           const held = (edge: 'from' | 'to') => drag?.key === x.key && drag.edge === edge
-          const grips = canDrag && !x.request
-          const label = <>{grips && (!cutL || held('from')) && grip('from')}<span className="mg-name">{x.request ? '?' : ''}{x.name}</span>{grips && (!cutR || held('to')) && grip('to')}</>
+          const grips = canDrag && !x.request && !x.piece && !cutting
+          const label = <>{grips && (!cutL || held('from')) && grip('from')}<span className="mg-name">{x.request ? '?' : ''}{x.name}</span>{grips && (!cutR || held('to')) && grip('to')}
+            {cuttable && aim?.key === x.key && <span className="mg-cutline" aria-hidden="true" style={{ left: `${((col(aim.day) - a) / (b - a)) * 100}%` }} />}</>
           const who = x.rowKey ? rows.find(rr => rr.key === x.rowKey) : undefined
           const moves = canDrag ? { onPointerDown: hold(x), onPointerMove: carry, onPointerUp: putDown, onPointerCancel: letGo } : {}
+          const aims = cuttable ? { onPointerMove: (e: React.PointerEvent) => { const d = cutNear(x, e.clientX); if (aim?.key !== x.key || aim.day !== d) setAim({ key: x.key, day: d }) }, onPointerLeave: () => setAim(null) } : {}
           // The click that ends a drag opens nothing
-          const click = (e: React.MouseEvent, go?: () => void) => { if (dropped.current) { e.preventDefault(); dropped.current = false } else go?.() }
-          if (who) return <button key={x.key} type="button" className={cls} style={style} title={x.title} {...moves} onClick={e => click(e, () => setOpen({ key: who.key, stayId: x.stayId, row: who }))}>{label}</button>
-          return x.stayId ? <Link prefetch={false} key={x.key} href={`/admin/stays/${x.stayId}`} draggable={false} className={cls} style={style} title={x.title} {...moves} onClick={e => click(e)}>{label}</Link> : <span key={x.key} className={cls} style={style} title={x.title}>{label}</span>
+          const click = (e: React.MouseEvent, go?: () => void) => { if (dropped.current) { e.preventDefault(); dropped.current = false; return }
+            if (!cutting) return go?.()
+            e.preventDefault()
+            if (!canCut(x)) return setSaid({ tone: 'bad', text: `${x.name} has no day left to split on. Pick a longer stay.` })
+            // From the keyboard there is no point under a pointer: in the middle, then − and +
+            const { lo, hi } = cutRange(x)
+            setCut({ key: x.key, day: e.detail === 0 ? addDays(lo, Math.floor((Date.parse(hi) - Date.parse(lo)) / 172800000)) : cutNear(x, e.clientX) })
+            setCutting(false); setAim(null); setSaid(null)
+          }
+          if (who) return <button key={x.key} type="button" className={cls} style={style} title={cutting ? undefined : x.title} {...moves} {...aims} onClick={e => click(e, () => setOpen({ key: who.key, stayId: x.stayId, row: who }))}>{label}</button>
+          return x.stayId ? <Link prefetch={false} key={x.key} href={`/admin/stays/${x.stayId}`} draggable={false} className={cls} style={style} title={cutting ? undefined : x.title} {...moves} {...aims} onClick={e => click(e)}>{label}</Link> : <span key={x.key} className={cls} style={style} title={x.title}>{label}</span>
         })}
       </div>
     )
   }
 
   return (
-    <div className={`mg${lift ? ' mg--lifting' : ''}`}>
+    <div className={`mg${lift ? ' mg--lifting' : ''}${cutting ? ' mg--cutting' : ''}${cutSeg ? ' mg--cut' : ''}`}>
       <div className="mg-filters">
         <span className="mg-month">
           <Link prefetch={false} className="ct-chip" href={`/admin/bookings?month=${prev}`} aria-label={`Previous month, ${prevLabel}`}>←</Link>
@@ -331,6 +404,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
         <label className="mg-f mg-toggle"><input type="checkbox" checked={requests} onChange={e => setRequests(e.target.checked)} /> Show requests</label>
         <button type="button" className="ct-chip" onClick={() => fold(allFolded ? [...folded].filter(g => !groupsHere.includes(g)) : [...folded, ...groupsHere.filter(g => !folded.has(g))])}>{allFolded ? 'Open all' : 'Fold all'}</button>
         {ctx.access.admin && <button type="button" className="ct-chip ct-chip--go mg-add" onClick={() => setAdding({})}><Icon name="plus" size={14} /> Add someone</button>}
+        {ctx.access.admin && <button type="button" className={`ct-chip mg-add${cutting ? ' on' : ''}`} aria-pressed={cutting} onClick={() => { setCut(null); setAim(null); setSaid(null); setCutting(!cutting) }}><CutMark /> Split a stay</button>}
         <details className="mg-keybox">
           <summary className="ct-chip"><Icon name="info" size={14} /> Colours and tips</summary>
           <div className="mg-keybox__in">
@@ -338,21 +412,35 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
               {legend.map(st => <span key={st}><i className={`stc-dot ${stc(st)}`} aria-hidden="true" />{STATUS_LABEL[st]}</span>)}
               {requests && segs.some(x => x.request) && <span><i className="mg-key mg-key--request" aria-hidden="true" />?Name: a request, holds nothing</span>}
             </span>
-            <p>Click a name to open and change the booking.{ctx.access.admin ? ' Drag a name to another room, for the whole stay or from a day; along its row to move the dates; an end to change one of them (on a phone, press and hold first). Click a free night to add someone. It always asks before it saves.' : ''}</p>
+            <p>Click a name to open and change the booking.{ctx.access.admin ? ' Drag a name to another room, for the whole stay or from a day; along its row to move the dates; an end to change one of them (on a phone, press and hold first). “Split a stay” cuts one in two where you press, so each part can go to its own room. While you drag, green nights are free, yellow ones are shared and striped red ones are taken. Click a free night to add someone. It always asks before it saves.' : ''}</p>
           </div>
         </details>
       </div>
       {/* Only while something is happening: it floats, so the calendar doesn't jump */}
       <div className="mg-says" role="status" aria-live="polite">
-        {(dragPlan || lift || saving || said) && (
+        {(dragPlan || lift || saving || said || cutting || cutSeg) && (
           <p className={`mg-said${said?.tone === 'bad' && !dragPlan && !lift ? ' mg-said--bad' : ''}`}>
-            {dragPlan && dragSeg ? (dragSeg.legs.length > 1 && dragPlan[0].from === dragSeg.legs[0].from && dragPlan[dragPlan.length - 1].to === dragSeg.legs[dragSeg.legs.length - 1].to
+            {dragPlan && dragSeg ? <>{dragSeg.legs.length > 1 && dragPlan[0].from === dragSeg.legs[0].from && dragPlan[dragPlan.length - 1].to === dragSeg.legs[dragSeg.legs.length - 1].to
               ? <span>{dragSeg.name} changes rooms on <b>{day(drag!.edge === 'from' ? dragPlan[dragSeg.leg].from : dragPlan[dragSeg.leg].to)}</b></span>
-              : <span>{dragSeg.name}: {dates(dragSeg.legs[0].from, dragSeg.legs[dragSeg.legs.length - 1].to)} → <b>{dates(dragPlan[0].from, dragPlan[dragPlan.length - 1].to)}</b></span>)
-              : lift && liftSeg ? <span>{liftPlan ? <>{liftSeg.name}: → <b>{dates(liftPlan[0].from, liftPlan[liftPlan.length - 1].to)}</b></> : lift.over !== null && lift.over !== liftSeg.itemId ? <>{liftSeg.name} → <b>{roomShort(lift.over)}</b></> : <>{liftSeg.name}: drag to another room, or along the row for other dates</>}</span>
+              : <span>{dragSeg.name}: {dates(dragSeg.legs[0].from, dragSeg.legs[dragSeg.legs.length - 1].to)} → <b>{dates(dragPlan[0].from, dragPlan[dragPlan.length - 1].to)}</b></span>}{datesClash.length > 0 && <FitWords list={datesClash} />}</>
+              : lift && liftSeg ? (
+                liftPlan ? <><span>{liftSeg.name}: → <b>{dates(liftPlan[0].from, liftPlan[liftPlan.length - 1].to)}</b></span>{datesClash.length > 0 && <FitWords list={datesClash} />}</>
+                : away && lift.over !== null ? <><span>{liftSeg.name} → <b>{roomShort(lift.over)}</b>{liftSpan && <>, {dates(liftSpan.from, liftSpan.to)}</>}</span>
+                  {lift.over && liftSpan && <><FitWords list={trial(lift.over)} /><GapWords item={lift.over} from={liftSpan.from} to={liftSpan.to} stayId={liftSeg.stayId!} beds={beds} /></>}</>
+                : <span>{liftSeg.name}: {liftSeg.piece ? 'drag this part to another room' : 'drag to another room, or along the row for other dates'}</span>)
               : saving ? 'Saving…'
-              : said && <>{said.text}{said.undo && <button type="button" className="ct-chip" onClick={said.undo}>Undo</button>}
-                <button type="button" className="mg-said__x no-min-height" aria-label="Close" onClick={() => setSaid(null)}><Icon name="x" size={14} /></button></>}
+              : said ? <>{said.text}{said.undo && <button type="button" className="ct-chip" onClick={said.undo}>Undo</button>}
+                <button type="button" className="mg-said__x no-min-height" aria-label="Close" onClick={() => setSaid(null)}><Icon name="x" size={14} /></button></>
+              : cutSeg && cut ? <>
+                <span className="mg-step"><span>{cutSeg.name} is split on</span>
+                  <button type="button" aria-label="A day earlier" disabled={cut.day <= cutRange(cutSeg).lo} onClick={() => setCut({ ...cut, day: addDays(cut.day, -1) })}>−</button>
+                  <b>{day(cut.day)}</b>
+                  <button type="button" aria-label="A day later" disabled={cut.day >= cutRange(cutSeg).hi} onClick={() => setCut({ ...cut, day: addDays(cut.day, 1) })}>+</button></span>
+                <span className="mg-parts"><span>Drag a part to its room, or pick one for</span>
+                  {drawn.filter(x => x.piece && x.stayId === cutSeg.stayId && moving(x)).map(x => <button key={x.key} type="button" className="ct-chip" onClick={() => askPart(x)}>{dates(moving(x)!.from, moving(x)!.to)}</button>)}
+                  <button type="button" className="ct-chip" onClick={() => setCut(null)}>Don’t split</button></span></>
+              : cutting && <><span>{aim ? <>Split on <b>{day(aim.day)}</b></> : 'Press a stay on the day it should be split'}</span>
+                <button type="button" className="ct-chip" onClick={() => { setCutting(false); setAim(null) }}>Cancel</button></>}
           </p>
         )}
       </div>
@@ -416,7 +504,8 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
         </Fold>
       )}
       {row && <PersonPanel key={open?.stayId ?? open?.key} docked r={row} ctx={ctx} stayId={open?.stayId ?? undefined} onClose={() => setOpen(null)} />}
-      {lift && liftSeg && <div ref={ghost} className={`mg-ghost ${stc(liftSeg.status)}`} aria-hidden="true">{liftSeg.name}<small>{liftPlan ? dates(liftPlan[0].from, liftPlan[liftPlan.length - 1].to) : lift.over !== liftSeg.itemId ? roomShort(lift.over) : null}</small></div>}
+      {lift && liftSeg && <div ref={ghost} className={`mg-ghost ${stc(liftSeg.status)}`} aria-hidden="true">{liftSeg.name}<small>{liftPlan ? dates(liftPlan[0].from, liftPlan[liftPlan.length - 1].to) : away ? roomShort(lift.over) : liftSeg.piece ? dates(liftSeg.from, liftSeg.to) : null}</small>
+        {away && lift.over && liftSpan && <FitWords list={trial(lift.over)} />}{liftPlan && datesClash.length > 0 && <FitWords list={datesClash} />}</div>}
       {ask && <MoveDialog who={ask.who} start={ask.start} today={today} onClose={() => setAsk(null)} onDone={d => done(d.text, () => setRooms(d.stayId, d.was, true))} />}
       {adding && <AddPerson start={adding} today={today} onClose={() => setAdding(null)} onDone={d => done(d.text, () => undoAdd(d.stayId))} />}
     </div>

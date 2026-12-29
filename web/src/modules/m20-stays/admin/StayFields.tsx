@@ -205,7 +205,7 @@ export function StayFields({ d, ctx, actions, reload }: { d: StayDetail; ctx: Ct
           <dt>{d.legs.length > 1 ? 'Rooms' : 'Room'}</dt>
           <dd>
             {d.legs.length > 1 ? <ul className="pp-legs">{d.legs.map(l => <li key={l.from}>{placeName(l.item) ?? 'No room'} <span className="sty-quiet">{dates(l.from, l.to)}</span></li>)}</ul> : placeName(d.legs[0].item) ?? quiet('No room yet')}
-            {admin && <div><MoveButton who={{ stayId: stay.id, name: booker ? fullName(booker) : stay.ref, stage: stay.stage, legs: d.legs }} today={today} reload={reload} /></div>}
+            {admin && <div><MoveButton who={{ stayId: stay.id, name: booker ? fullName(booker) : stay.ref, stage: stay.stage, legs: d.legs }} today={today} reload={reload} /> <MoveButton split who={{ stayId: stay.id, name: booker ? fullName(booker) : stay.ref, stage: stay.stage, legs: d.legs }} today={today} reload={reload} /></div>}
           </dd>
         </> : <Inline label="Room" kind="select" value={stay.item_id ?? ''} options={roomOptions} can={admin && asking} show={room ? placeName(room.id) : null} save={moveRoom} />}
         <dt>Dates</dt><dd><StayDates stay={stay} n={n} can={admin && (asking || booked)} booked={booked} today={today}
