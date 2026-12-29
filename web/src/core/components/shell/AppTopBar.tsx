@@ -150,7 +150,9 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       const own = pageTitle ? null : main.querySelector<HTMLHeadingElement>('h1.v4-ph__title')
       const name = pageTitle || own?.textContent?.trim() || COMMUNITY_NAME
       if (!pageTitle && titleRef.current && titleRef.current.textContent !== name) titleRef.current.textContent = name
-      main.querySelectorAll('h1').forEach(h => h.classList.toggle('v4-h1--in-bar', h === own || (!!pageTitle && norm(h.textContent) === norm(pageTitle))))
+      // In another language both the bar and the heading are translated: compare with what the bar shows
+      const inBar = [norm(pageTitle), norm(titleRef.current?.textContent)]
+      main.querySelectorAll('h1').forEach(h => h.classList.toggle('v4-h1--in-bar', h === own || (!!pageTitle && inBar.includes(norm(h.textContent)))))
     }
     mark()
     const mo = new MutationObserver(mark)
