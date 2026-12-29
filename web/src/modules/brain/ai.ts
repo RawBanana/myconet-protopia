@@ -4,6 +4,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { grounded, oldPrompt } from './intake'
 import { KIND_LABEL, NOTE_COLUMNS, readSorted, STEP_COLUMNS, withUnit, type Measure, type Note, type Sorted, type Step } from './lib'
 
 const MODEL = 'MiniMax-M3.1-Flash'
@@ -100,10 +101,10 @@ export async function readPicture(jpeg: ArrayBuffer): Promise<string> {
   return r.text
 }
 
-/** Takes one told note apart. `old`: when a note from the community's own notes was written, so only what lasts is kept */
-export async function sortNote(db: SupabaseClient, body: string, from?: { old: string }): Promise<Sorted> {
+/** Takes one told note apart */
+export async function sortNote(db: SupabaseClient, body: string): Promise<Sorted> {
   const k = await known(db)
-  return readSorted(await askJson(`You keep the living brain of ${COMMUNITY_NAME}, a community that hosts guests, volunteers and programs. ${from ? `This is one of the community's older written notes, from ${from.old}. Keep only what most likely still holds or what was learned from it: skip finished to-dos, past dates, drafts, and anything the newer knowledge below contradicts. Make no proposals. No notes is a good answer.` : 'Someone on the team told you something. Sort it.'}
+  return readSorted(await askJson(`You keep the living brain of ${COMMUNITY_NAME}, a community that hosts guests, volunteers and programs. Someone on the team told you something. Sort it. Every note comes from what they told you, never from the order of events or anything else listed here.
 
 ${RULES}
 
@@ -113,6 +114,17 @@ What they told you:
 <told>
 ${body}
 </told>`, 60_000), k.circles)
+}
+
+/**
+ * What still holds of one of the community's own written notes. It sees what is known only to leave it out, and gives the
+ * words each thing came from: what can't be found in the note (it once gave the order of events back as news) is dropped
+ */
+export async function sortOld(db: SupabaseClient, title: string, text: string, written: string | null): Promise<Sorted['notes']> {
+  const { data, error } = await db.from('brain_notes').select('kind, body').eq('status', 'kept').neq('kind', 'told').order('created_at', { ascending: false }).limit(200)
+  if (error) throw new Error(error.message)
+  const raw = await askJson(oldPrompt(COMMUNITY_NAME, title, text, written, (data ?? []).map(n => `- ${(n.body as string).slice(0, 200)}`).join('\n')), 60_000)
+  return grounded(raw, `${title}\n${text}`)
 }
 
 /** The daily look: the new meetings, against everything it knows */

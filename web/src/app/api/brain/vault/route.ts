@@ -4,7 +4,7 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { fetchNote, list } from '@/modules/assistant/lib/brain'
 import { secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { teamUser, type TeamUser } from '@/modules/year/gate'
-import { aiReady, saveSorted, sortNote } from '@/modules/brain/ai'
+import { aiReady, saveSorted, sortOld } from '@/modules/brain/ai'
 import { forTeam, MAX_PARTS, parts, portalWrote, VAULT, vaultLine } from '@/modules/brain/intake'
 
 // Brings the community's own notes (the second brain, a folder of notes people open in Obsidian) into the living brain:
@@ -63,8 +63,7 @@ export async function POST(req: NextRequest) {
     const now = new Date().toISOString()
     // A note only its circle may read leaves no trace of its name here, only that it was looked at
     const mine = forTeam(note.visibility) && note.body.length > 40
-    const sorted = mine ? await Promise.all(parts(note.body).slice(0, MAX_PARTS).map(p => sortNote(who.db, `${note.title}\n\n${p}`, { old: note.date ?? 'an unknown day' }))) : []
-    const notes = sorted.flatMap(s => s.notes)
+    const notes = mine ? (await Promise.all(parts(note.body).slice(0, MAX_PARTS).map(p => sortOld(who.db, note.title, p, note.date)))).flat() : []
     const { data: parent, error } = await admin.from('brain_notes')
       .insert({ body: vaultLine(forTeam(note.visibility) ? next.path : next.sha), kind: 'told', source: 'person', sorted_at: now, created_by: who.id }).select('id').single()
     if (error) throw new Error(error.message)
