@@ -8,8 +8,11 @@ import { Button, Icon, PageHeader, Result, Tag } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Measure, type PathStep } from './lib'
+import { useKnown } from './Arrivals'
+import { knows, knowsAll } from './arrivals'
+import ScenarioAsk from './ScenarioAsk'
 import { Compare } from './ScenarioList'
-import { dropExtra, ideas, keyOf, lines, moved, numbers, play, stuck, take, type Changes, type Idea, type Plan, type Scenario, type Stuck } from './scenario'
+import { dropExtra, effect, ideas, keyOf, lines, moved, numbers, play, stuck, take, type Changes, type Plan, type Scenario, type Stuck } from './scenario'
 import { offered, type Work } from './who'
 import './brain.css'
 
@@ -44,11 +47,16 @@ export default function ScenarioEditor({ scenario: s, plan, measures, today }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [sure, setSure] = useState<'plan' | 'delete' | null>(null)
+  const [asking, setAsking] = useState(false)
   const [fresh, setFresh] = useState<{ name: string; circle: string } | null>(null)
   const day = plan.world.day
   const played = useMemo(() => play(plan, c, measures), [plan, c, measures])
   const held = useMemo(() => stuck(played), [played])
-  const could = useMemo(() => ideas(played), [played])
+  const known = useKnown(day, true)
+  // What people here and people coming wrote or picked themselves: another reason to think of someone
+  const knowing = useMemo(() => new Map([...(known ? knowsAll(played.world.here, known.stays, known.bios) : []), ...c.extra.map(e => [e.id, knows([], [e.name])] as const)]), [known, played, c.extra])
+  const could = useMemo(() => ideas(played, 60, knowing, new Set([...c.here, ...c.extra.map(e => e.id)])), [played, knowing, c.here, c.extra])
+  const does = useMemo(() => effect(plan, played), [plan, played])
   const changes = lines(plan, c)
   const real = changes.filter(l => l.real), only = changes.filter(l => !l.real)
   const day2 = day > today ? day : null
@@ -143,28 +151,92 @@ export default function ScenarioEditor({ scenario: s, plan, measures, today }: {
 
   const around = [...new Set([...plan.world.here, ...c.here, ...c.extra.map(e => e.id)])]
   const comes = offered(plan.world.people).filter(p => !around.includes(p.id))
-  const say = (i: Idea) => (i.stuck.work ? <>{i.to.name} takes “{i.stuck.work.title}”</> : <>{i.to.name} leads “{i.stuck.step.title}”</>)
   const line = (l: (typeof changes)[number]) => <li key={l.key}><span>{l.text}</span><button type="button" className="brs-x" aria-label={`Take back: ${l.text}`} onClick={() => setC(l.undo(c))}><Icon name="x" size={14} /></button></li>
+  // The question it asks, apart from what we'd do about it
+  const supposed = (l: (typeof changes)[number]) => !l.real || l.key === 'order' || l.key.startsWith('park-')
+  const asked = changes.filter(supposed), answers = changes.filter(l => !supposed(l))
+  const idea = new Map(could.map(i => [i.key, i]))
+  const takes = (list: Stuck[]) => list.flatMap(h => idea.get(h.key) ?? [])
+  const coming = new Set([...c.here, ...c.extra.map(e => e.id)])
+  // Someone who arrives takes from what was stuck already: that's what they're good for
+  const helped = does.before.filter(h => coming.has(idea.get(h.key)?.to.id ?? ''))
+  const solve = [...does.held, ...helped], rest = does.before.filter(h => !helped.includes(h))
+  const takeAll = takes(solve)
+  const newly = does.held.filter(h => h.kind === 'gone')
+  /** One thing that's stuck: what, why, the best idea, and a list for someone else */
+  const problem = (h: Stuck) => {
+    const i = idea.get(h.key), title = h.work?.title ?? h.step.title
+    return (
+      <li key={h.key}>
+        <span>{h.work ? title : <>Someone to lead “{title}”</>}<small>{h.kind === 'gone' ? <>It’s with {person(h.who!)}, who isn’t here. </> : h.work ? 'Nobody has it. ' : 'Nobody leads it. '}{h.work && <>Part of “{h.step.title}”.</>}</small>{i && <small className="brs-idea"><b translate="no">{i.to.name}</b> could take it. {i.why}.</small>}</span>
+        <span className="brs-solve">
+          {i && <Button size="sm" variant="secondary" aria-label={`Give “${title}” to ${i.to.name}`} onClick={() => setC(take(c, i))}>Give it to {i.to.name.split(' ')[0]}</Button>}
+          <select className="v4-input" aria-label={`Give “${title}” to someone else`} value="" onChange={e => { if (e.target.value) setC(take(c, { key: h.key, stuck: h, to: { id: e.target.value, name: '' }, why: '' })) }}>
+            <option value="">{i ? 'Someone else…' : 'Choose someone…'}</option>
+            {offered(played.world.people).filter(p => played.world.here.includes(p.id) || played.world.remote.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </span>
+      </li>
+    )
+  }
+  const nothing = !does.now && !does.next && !newly.length && !does.held.length && !does.loose.length
   return (
-    <div className="v4-page brn">
-      <PageHeader title="Scenario" back={{ href: '/order/scenarios', label: 'Scenarios' }} subtitle="Change anything here: the plan stays as it is until you make this the plan."
-        actions={<><span className="v4-hint" role="status">{error ? 'Not saved' : dirty || saving ? 'Saving…' : 'Saved'}</span><Button disabled={busy || !real.length} onClick={() => setSure('plan')}>Make this the plan</Button></>} />
+    <div className="v4-page brn brs-one">
+      <PageHeader title="What if…" back={{ href: '/order/scenarios', label: 'Scenarios' }} subtitle="Nothing here touches the plan until you make it the plan."
+        actions={<span className="v4-hint" role="status">{error ? 'Not saved' : dirty || saving ? 'Saving…' : 'Saved'}</span>} />
       {error && <p className="brn-error" role="alert">{error}</p>}
-      <label className="brs-field brs-name">What if…<input className="v4-input" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
-      <section><Compare columns={[{ key: 'plan', name: 'The plan', n: numbers(plan) }, { key: 'this', name: 'This scenario', n: numbers(played) }]} /></section>
+      <label className="brs-field brs-name"><input className="v4-input" aria-label="What this scenario is called" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
 
+      <section>
+        {asked.length > 0 && <ul className="brs-lines brs-asked">{asked.map(line)}</ul>}
+        {asked.length > 0 && !asking
+          ? <Button size="sm" variant="quiet" icon="plus" onClick={() => setAsking(true)}>And what if something else happens too?</Button>
+          : <ScenarioAsk plan={plan} played={played} c={c} busy={false} go="Add it" label="What else" onStart={next => { setC(next); setAsking(false) }} />}
+      </section>
+
+      <section>
+        <div className="brn-head"><h2>What happens then</h2></div>
+        <ul className="v4-card brs-happens">
+          {does.now && <li>{does.now.is ? <>We’d work on <b>“{does.now.is}”</b> now{does.now.was && <>, instead of “{does.now.was}”</>}.</> : <>There’d be nothing left to do now.</>}</li>}
+          {does.next && does.next.is && <li>After that comes <b>“{does.next.is}”</b>{does.next.was && <>, instead of “{does.next.was}”</>}.</li>}
+          {does.held.length > 0 && <li><b>{plural(does.held.length, 'thing')} would stop</b>{newly.length === does.held.length && <>, because the person who has it isn’t here</>}.</li>}
+          {does.loose.length > 0 && <li><b>{plural(does.loose.length, 'thing')} would move again</b> that nobody could do before.</li>}
+          {helped.length > 0 && <li><b>{plural(helped.length, 'thing that stands still now', 'things that stand still now')}</b> could be taken by who arrives.</li>}
+          {coming.size > 0 && !helped.length && !does.loose.length && <li>Nothing that stands still fits who arrives. You can still give them something below.</li>}
+          {nothing && !helped.length && !coming.size && <li>{asked.length ? 'Nothing changes: no step moves, and nothing gets stuck by it.' : 'Choose what to try out, and the answer comes here.'}</li>}
+          {asked.length > 0 && !does.held.length && !nothing && <li>Nothing gets stuck by it.</li>}
+        </ul>
+      </section>
+
+      {solve.length > 0 && (
+        <section>
+          <div className="brn-head"><h2>What we could do about it</h2>{takeAll.length > 1 && <Button size="sm" variant="secondary" onClick={() => setC(takeAll.reduce(take, c))}>Take all {takeAll.length} ideas</Button>}</div>
+          <ul className="v4-card brs-problems">{solve.slice(0, 12).map(problem)}</ul>
+          {solve.length > 12 && <details className="brn-more brs-more"><summary>{solve.length - 12} more</summary><ul className="v4-card brs-problems">{solve.slice(12).map(problem)}</ul></details>}
+        </section>
+      )}
+
+      {(real.length > 0 || answers.length > 0) && (
+        <section>
+          <div className="brn-head"><h2>What would change in the plan</h2></div>
+          <div className="v4-card brs-final">
+            {answers.length > 0 && <ul className="brs-lines">{answers.map(line)}</ul>}
+            {real.some(supposed) && <ul className="brs-lines">{real.filter(supposed).map(l => <li key={l.key}><span>{l.text}</span></li>)}</ul>}
+            <div className="brn-actions"><Button disabled={busy || !real.length} onClick={() => setSure('plan')}>Make this the plan</Button><span className="v4-hint">You see it all once more first, and you can undo it later.</span></div>
+          </div>
+        </section>
+      )}
+
+      {rest.length > 0 && <details className="brn-more brs-more"><summary>{plural(rest.length, 'thing stands still already, with or without this', 'things stand still already, with or without this')}</summary><ul className="v4-card brs-problems">{rest.map(problem)}</ul></details>}
+      <details className="brn-more brs-more"><summary>Compare it with the plan, in numbers</summary><Compare columns={[{ key: 'plan', name: 'The plan', n: numbers(plan) }, { key: 'this', name: 'This scenario', n: numbers(played) }]} /></details>
+
+      <details className="brn-more brs-more"><summary>Change anything by hand: every step, every task, who is here</summary>
       <div className="brn-cols">
         <section>
           <div className="brn-head"><h2>{held.length ? `${plural(held.length, 'thing')} stuck` : 'Nothing is stuck'}</h2></div>
           <ol className="brn-path">{played.steps.filter(x => x.layer !== 'goal').map(step)}</ol>
         </section>
         <div className="brn-beside brs-side">
-          {could.length > 0 && (
-            <section>
-              <div className="brn-head"><h2>Who could take it</h2>{could.length > 1 && <Button size="sm" variant="secondary" onClick={() => setC(could.reduce(take, c))}>Take all {could.length}</Button>}</div>
-              <div className="v4-card brn-numbers">{could.slice(0, 6).map(i => <div key={i.key}><span>{say(i)}<small>{i.why}</small></span><Button size="sm" variant="secondary" aria-label={`Take: ${i.to.name}, ${i.stuck.work?.title ?? i.stuck.step.title}`} onClick={() => setC(take(c, i))}>Take</Button></div>)}</div>
-            </section>
-          )}
           <section>
             <div className="brn-head"><h2>Who is here</h2><label className="brn-who__day">Day <input type="date" className="v4-input" value={day} min={today} onChange={e => { if (e.target.value) another(e.target.value) }} /></label></div>
             <p className="v4-hint">Tap a name to try it without them.</p>
@@ -181,16 +253,10 @@ export default function ScenarioEditor({ scenario: s, plan, measures, today }: {
               </form>
             )}
           </section>
-          {changes.length > 0 && (
-            <section>
-              <div className="brn-head"><h2>What’s different</h2></div>
-              {real.length > 0 && <ul className="brs-lines">{real.map(line)}</ul>}
-              {only.length > 0 && <><p className="v4-hint">Only for trying out, never part of the plan:</p><ul className="brs-lines">{only.map(line)}</ul></>}
-            </section>
-          )}
-          <section><Button size="sm" variant="quiet" onClick={() => setSure('delete')}>Delete this scenario</Button></section>
         </div>
       </div>
+      </details>
+      <section className="brs-end"><Button size="sm" variant="quiet" onClick={() => setSure('delete')}>Delete this scenario</Button></section>
 
       {sure === 'plan' && (
         <ModalShell title="Make this the plan?" onClose={() => setSure(null)} maxWidth={520}>

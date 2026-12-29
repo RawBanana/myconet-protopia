@@ -3,6 +3,7 @@
  * the order of events with other people, another order or things supposed done, next to the real one. Pure functions, no
  * database: trying something out never changes the plan. Table: brain_scenarios. Tests: scenario.test.ts.
  */
+import { shared, subjectsOfStep, subjectsOfWork, type Knows } from './arrivals.ts'
 import { path, type Check, type Measure, type PathStep } from './lib.ts'
 import { loads, type LeadOf, type Load, type Person, type Work, type World } from './who.ts'
 
@@ -111,13 +112,15 @@ const everyone = (p: Plan): Load[] => loads(p.world.people.map(x => x.id), p.wor
 
 export interface Idea { key: string; stuck: Stuck; to: Person; why: string }
 /**
- * Who could take what is stuck: someone here with a reason to (in that circle, or already on that step), the one with
- * the least to do now. Nobody fits: no idea, never a random name. Each idea counts for the next, so it spreads
+ * Who could take what is stuck: someone here with a reason to (in that circle, already on that step, or it's what their
+ * application or profile says), the one with the least to do now. Nobody fits: no idea, never a random name. Each idea
+ * counts for the next, so it spreads. `coming`: who the scenario asks about, so what fits them goes to them first
  */
-export function ideas(p: Plan, limit = 12): Idea[] {
+export function ideas(p: Plan, limit = 12, known?: Map<string, Knows>, coming: Set<string> = new Set()): Idea[] {
   const busy = new Map(everyone(p).map(l => [l.id, l.now * 2 + l.later]))
   const here = p.world.here.flatMap(x => p.world.people.find(q => q.id === x) ?? [])
   const pick = (from: { q: Person; why: string }[]) => from.sort((a, b) => (busy.get(a.q.id) ?? 0) - (busy.get(b.q.id) ?? 0) || a.q.name.localeCompare(b.q.name))[0]
+  const can = (about: string[]) => (known ? here.flatMap(q => { const hit = shared(known.get(q.id), about); return hit ? [{ q, why: `Their application or profile says “${hit.word}”` }] : [] }) : [])
   const out: Idea[] = []
   for (const s of stuck(p)) {
     if (out.length >= limit) break
@@ -126,12 +129,17 @@ export function ideas(p: Plan, limit = 12): Idea[] {
     let best: { q: Person; why: string } | undefined
     if (s.work) {
       const circle = p.world.circles.find(t => t.key === s.work!.circle)
-      best = pick(here.filter(q => circle?.people.includes(q.id)).map(q => ({ q, why: `Is in the circle ${circle!.name}` })))
+      const inIt = here.filter(q => circle?.people.includes(q.id)).map(q => ({ q, why: `Is in the circle ${circle!.name}` }))
+      best = pick([...inIt, ...can(subjectsOfWork(s.work))].filter(x => coming.has(x.q.id)))
+        ?? pick(inIt)
         ?? pick(here.filter(q => on(q) > 0 || p.lead[s.step.id] === q.id).map(q => ({ q, why: 'Is already on this step' })))
+        ?? pick(can(subjectsOfWork(s.work)))
     } else {
       // Who does most of the step knows it best
       const most = Math.max(0, ...here.map(on))
       if (most) best = pick(here.filter(q => on(q) === most).map(q => ({ q, why: `Has ${most} of its tasks` })))
+      // "A farm lead", made up for the scenario, may lead: a real person isn't put forward for that by a word they wrote
+      best ??= pick(can(subjectsOfStep(s.step)).filter(x => x.q.id.startsWith('x-')))
     }
     if (!best) continue
     out.push({ key: s.key, stuck: s, to: best.q, why: best.why })
@@ -140,6 +148,23 @@ export function ideas(p: Plan, limit = 12): Idea[] {
   return out
 }
 export const take = (c: Changes, i: Idea): Changes => (i.stuck.work ? { ...c, owners: { ...c.owners, [i.key]: i.to.id } } : { ...c, leads: { ...c.leads, [i.stuck.step.id]: i.to.id } })
+
+/** What a scenario does to the plan, for the sentences on top: what comes first, what gets stuck by it, what comes loose */
+export interface Effect { now: { was: string | null; is: string | null } | null; next: { was: string | null; is: string | null } | null; held: Stuck[]; loose: Stuck[]; before: Stuck[] }
+export function effect(plan: Plan, played: Plan): Effect {
+  const a = stuck(plan), b = stuck(played), was = new Map(a.map(s => [s.key, s])), is = new Set(b.map(s => s.key))
+  const title = (p: Plan, state: string) => p.steps.find(x => x.state === state)?.title ?? null
+  const change = (state: string) => (title(plan, state) === title(played, state) ? null : { was: title(plan, state), is: title(played, state) })
+  // What was stuck in a step that's finished or parked now didn't come loose: it's simply gone
+  // Something nobody had that now sits with someone who isn't there is a new problem too
+  const fresh = (s: Stuck) => { const w = was.get(s.key); return !w || w.kind !== s.kind || w.who !== s.who }
+  return { now: change('now'), next: change('next'), held: b.filter(fresh), before: b.filter(s => !fresh(s)), loose: a.filter(s => !is.has(s.key) && ACTIVE.includes(played.steps.find(x => x.id === s.step.id)?.state ?? 'done')) }
+}
+
+/** What would be done, all at once, if a step were finished */
+export const finishing = (s: PathStep) => s.checks.filter(k => !k.met).map(k => k.id)
+/** A step before all the others */
+export const first = (steps: Pick<PathStep, 'id' | 'layer'>[], step: string) => [step, ...steps.filter(s => s.layer === 'path' && s.id !== step).map(s => s.id)]
 
 export interface Line { key: string; text: string; /** Goes into the plan when it's made the plan */ real: boolean; undo: (c: Changes) => Changes }
 const without = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([x]) => x !== k))

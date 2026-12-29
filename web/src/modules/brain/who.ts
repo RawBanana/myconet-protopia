@@ -2,6 +2,7 @@
  * Who has what in the order of events: the filter on /order (Roux, 29 Dec 2026): by role, person
  * or group, from who is here and who has been given what. Pure functions, no database. Tests: who.test.ts.
  */
+import type { Arrival } from './arrivals.ts'
 import type { PathStep } from './lib.ts'
 
 /** One open thing to do behind a step: a task on the board (card), or a task of its own or a subtask (task) */
@@ -34,6 +35,8 @@ export interface World {
   types: Team[]
   /** On site on the day looked at; `soon`: arriving in the two weeks after it */
   here: string[]; soon: string[]
+  /** The same people as `soon`, and those with no account yet, with the day they come */
+  arrivals: Arrival[]
   /** Whose role can be done from elsewhere: not being here doesn't stop their work */
   remote: string[]
   day: string
