@@ -5,6 +5,8 @@
 import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { priceChange } from './asked-dates'
 import type { StayRow } from './types'
+import { byRoom, byRoomOn, type StayRoomRow } from './rooms'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Db } from '@/core/types/database'
 
 /** The price difference by the price list (null without a priced place), as the guest's page and the stay page show it */
@@ -23,15 +25,18 @@ export async function askedPriceChange(service: Db, stay: StayRow, to: { checkIn
   }, { checkIn: stay.check_in, checkOut: stay.check_out }, to)
 }
 
-/** The first new night the stay's bed is held by another booking (waiting or confirmed), or null when it's all theirs */
+/** The first new night a room of the stay is held by another booking (waiting or confirmed), or null when it's all theirs. With several rooms each is asked for its own nights */
 export async function bedTakenFrom(service: Db, stay: StayRow, to: { checkIn: string; checkOut: string }): Promise<string | null> {
-  if (!stay.item_id) return null
-  let q = service.from('bookings').select('starts_at').eq('item_id', stay.item_id).in('status', ['pending', 'confirmed'])
-    .lt('starts_at', `${to.checkOut}T00:00:00Z`).gt('ends_at', `${to.checkIn}T00:00:00Z`).order('starts_at').limit(1)
-  if (stay.booking_id) q = q.neq('id', stay.booking_id)
-  const { data } = await q
-  const first = data?.[0]?.starts_at as string | undefined
-  if (!first) return null
-  // A booking that started before the new arrival holds the first new night
-  return first.slice(0, 10) < to.checkIn ? to.checkIn : first.slice(0, 10)
+  const { data } = await (service as unknown as SupabaseClient).from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').eq('stay_id', stay.id)
+  const rows = (data ?? []) as StayRoomRow[]
+  const own = [stay.booking_id, ...rows.map(r => r.booking_id)].filter(Boolean) as string[]
+  const taken = await Promise.all(byRoomOn(byRoom([stay], rows), to.checkIn, to.checkOut).filter(r => r.item_id).map(async r => {
+    let q = service.from('bookings').select('starts_at').eq('item_id', r.item_id!).in('status', ['pending', 'confirmed'])
+      .lt('starts_at', `${r.check_out}T00:00:00Z`).gt('ends_at', `${r.check_in}T00:00:00Z`).order('starts_at').limit(1)
+    if (own.length) q = q.not('id', 'in', `(${own.join(',')})`)
+    const first = (await q).data?.[0]?.starts_at as string | undefined
+    // A booking that started before they come to that room holds the first new night
+    return !first ? null : first.slice(0, 10) < r.check_in! ? r.check_in : first.slice(0, 10)
+  }))
+  return taken.filter(x => x !== null).sort()[0] ?? null
 }

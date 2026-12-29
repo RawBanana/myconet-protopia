@@ -125,6 +125,16 @@ export function ahead(span: { from: string; to: string }, here: boolean, today: 
   return from < span.to ? { from, to: span.to } : null
 }
 
+/** The rooms of a stay on other dates, as the clash rule needs them: the same rooms, the first starting and the last ending with it */
+export function byRoomOn<S extends ClashStay>(rooms: S[], checkIn: string, checkOut: string): S[] {
+  const legs = rooms.filter(r => r.check_in && r.check_out).map(r => ({ item: r.item_id, from: r.check_in!, to: r.check_out! }))
+  if (!legs.length) return rooms.map(r => ({ ...r, check_in: checkIn, check_out: checkOut }))
+  return planEnds(legs, checkIn, checkOut).map(l => {
+    const was = rooms.find(r => r.item_id === l.item && r.check_in! < l.to && r.check_out! > l.from) ?? rooms.find(r => r.item_id === l.item)!
+    return { ...was, check_in: l.from, check_out: l.to }
+  })
+}
+
 /** Stays as the clash rule needs them (lib/clash.ts): one entry for each room of a stay */
 export function byRoom<S extends ClashStay>(stays: S[], rows: StayRoomRow[]): S[] {
   if (!rows.length) return stays

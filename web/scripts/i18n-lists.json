@@ -167,6 +167,11 @@
 "taken"
 ],
 "not": [
+"English, also when what you looked up is in Spanish",
+"the language of the message",
+"item_id.in.({0})",
+"id.in.({0})",
+"booking_id.in.({0})",
   "WAVEfmt",
   "not a zip",
   "From the file: {0}",

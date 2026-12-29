@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ahead, fitIn, gapsAround, worst, byRoom, legsOf, othersIn, planEdge, planEnds, planMove, planShift, type Leg } from './rooms.ts'
+import { ahead, byRoomOn, fitIn, gapsAround, worst, byRoom, legsOf, othersIn, planEdge, planEnds, planMove, planShift, type Leg } from './rooms.ts'
+import { clashesOf, clashMap } from './clash.ts'
 
 const one: Leg[] = [{ item: 'A', from: '2027-03-01', to: '2027-03-20' }]
 const say = (p: Leg[]) => p.map(l => `${l.item ?? '-'} ${Number(l.from.slice(8))}-${Number(l.to.slice(8))}`).join(', ')
@@ -75,4 +76,23 @@ test('someone already here moves only the nights ahead', () => {
   assert.deepEqual(ahead({ from: '2027-03-01', to: '2027-03-09' }, true, '2027-03-04'), { from: '2027-03-04', to: '2027-03-09' })
   assert.deepEqual(ahead({ from: '2027-03-01', to: '2027-03-09' }, false, '2027-03-04'), { from: '2027-03-01', to: '2027-03-09' })
   assert.equal(ahead({ from: '2027-03-01', to: '2027-03-04' }, true, '2027-03-04'), null)
+})
+
+test('someone in several rooms holds each only on its own nights', () => {
+  const rows = [{ stay_id: 's1', starts_on: '2027-03-02', ends_on: '2027-03-06', item_id: 'A', booking_id: 'k1' }, { stay_id: 's1', starts_on: '2027-03-06', ends_on: '2027-03-23', item_id: 'B', booking_id: 'k2' }]
+  const oli = { id: 's1', ref: 'OLI', item_id: 'A', check_in: '2027-03-02', check_out: '2027-03-23', stage: 'confirmed' as const, booking_id: 'k1' }
+  const gus = { id: 's2', ref: 'GUS', item_id: 'A', check_in: '2027-03-06', check_out: '2027-03-12', stage: 'confirmed' as const, booking_id: 'k3' }
+  const ivy = { ...gus, id: 's3', ref: 'IVY', item_id: 'B', booking_id: 'k4' }
+  const others = byRoom([oli], rows)
+  // Gus comes to A on the day Oli leaves it; Ivy wants B, where Oli is from then on
+  assert.deepEqual(clashesOf([gus], others), [])
+  assert.deepEqual(clashesOf([ivy], others).map(c => [c.ref, c.check_in, c.check_out]), [['OLI', '2027-03-06', '2027-03-23']])
+  // The other way round, from the stay with two rooms
+  assert.deepEqual(clashesOf(others, [gus, ivy]).map(c => c.ref), ['IVY'])
+  assert.deepEqual([...clashMap(byRoom([oli, gus, ivy], rows)).keys()].sort(), ['s1', 's3'])
+  // Both rooms wanted: both are said
+  assert.equal(clashMap(byRoom([oli, { ...gus, check_in: '2027-03-04' }, ivy], rows)).get('s1')?.length, 2)
+  // Other dates: the first room starts and the last ends with the stay, with their own bookings
+  assert.deepEqual(byRoomOn(others, '2027-03-01', '2027-03-25').map(r => [r.item_id, r.check_in, r.check_out, r.booking_id]), [['A', '2027-03-01', '2027-03-06', 'k1'], ['B', '2027-03-06', '2027-03-25', 'k2']])
+  assert.deepEqual(clashesOf(byRoomOn([gus], '2027-03-05', '2027-03-12'), others).map(c => c.ref), ['OLI'])
 })

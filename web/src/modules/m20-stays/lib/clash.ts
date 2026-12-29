@@ -1,5 +1,5 @@
 /**
- * Two stays that want the same place on the same nights (Sonia's QA pass, 29 Nov). One rule for the stay page, the
+ * Two stays that want the same place on the same nights, each room of a stay on its own nights (Sonia's QA pass, 29 Nov). One rule for the stay page, the
  * People review card and the side panel:
  *   · both still count: asking (Lead … Call booked, Waitlist) or booked (Approved … On site, Booked before);
  *   · same place, and their nights overlap ([check-in, check-out): leaving the day someone arrives is fine);
@@ -9,7 +9,7 @@
  * Requests vs requests, requests vs booked and booked vs booked all count; `holds` says whether the other one has the
  * place (an admin said yes), which is what makes Approve impossible.
  */
-import { BOOKED, EARLY, type Stage } from './stages'
+import { BOOKED, EARLY, type Stage } from './stages.ts'
 
 export type ClashStay = { id: string; ref: string; item_id: string | null; check_in: string | null; check_out: string | null; stage: Stage; booking_id?: string | null }
 export interface Clash { id: string; ref: string; stage: Stage; holds: boolean; check_in: string; check_out: string }
@@ -33,6 +33,13 @@ export function clashesWith(stay: ClashStay, others: ClashStay[]): Clash[] {
     .sort((x, y) => Number(y.holds) - Number(x.holds) || x.check_in.localeCompare(y.check_in))
 }
 
+/** The same for a stay with several rooms (lib/rooms.ts › byRoom, both sides): each room against who is in it on those nights */
+export function clashesOf(rooms: ClashStay[], others: ClashStay[]): Clash[] {
+  const out = new Map<string, Clash>()
+  for (const r of rooms) for (const c of clashesWith(r, others)) out.set(`${c.id}|${c.check_in}`, c)
+  return [...out.values()].sort((x, y) => Number(y.holds) - Number(x.holds) || x.check_in.localeCompare(y.check_in))
+}
+
 /** For a list of stays: stay id → its clashes (only stays that have one) */
 export function clashMap(stays: ClashStay[]): Map<string, Clash[]> {
   const out = new Map<string, Clash[]>()
@@ -41,16 +48,19 @@ export function clashMap(stays: ClashStay[]): Map<string, Clash[]> {
   for (const list of byItem.values()) {
     for (const s of list) {
       const c = clashesWith(s, list)
-      if (c.length) out.set(s.id, c)
+      // A stay with several rooms comes once for each
+      if (c.length) out.set(s.id, [...(out.get(s.id) ?? []), ...c])
     }
   }
   return out
 }
 
+const refs = (c: Clash[]) => [...new Set(c.map(x => x.ref))].join(', ')
+
 /** One line for a card or the side panel: "Already booked 30 Nov – 4 Dec by STAY-1007" / "Also wanted by STAY-1234, STAY-5678" */
 export function clashLine(c: Clash[], range: (checkIn: string, checkOut: string) => string): string {
   if (!c.length) return ''
   const held = c.filter(x => x.holds)
-  if (held.length) return `Already booked ${range(held[0].check_in, held[0].check_out)} by ${held.map(x => x.ref).join(', ')}`
-  return `Also wanted by ${c.map(x => x.ref).join(', ')}`
+  if (held.length) return `Already booked ${range(held[0].check_in, held[0].check_out)} by ${refs(held)}`
+  return `Also wanted by ${refs(c)}`
 }

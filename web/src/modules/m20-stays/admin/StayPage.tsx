@@ -12,7 +12,8 @@ import { useCircles } from '@/core/components/CirclesProvider'
 import { apprenticePerMonth, hoursOff, isApprentice, workTradeLength, workTradeOf } from '../lib/work-trade'
 import { stayEstimate } from './estimate'
 import { inclVat, moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
-import { clashesWith } from '../lib/clash'
+import { clashesOf } from '../lib/clash'
+import { byRoomOn } from '../lib/rooms'
 import { ClosedNote } from './ClosedNote'
 import { MinStayNote } from './MinStayNote'
 import { LIVING_QUESTIONS } from '../lib/living-questions'
@@ -71,7 +72,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
   const room = d.rooms.find(r => r.id === stay.item_id)?.name
   const n = nights(stay.check_in, stay.check_out)
   // Same place and nights, not a room they share on purpose (lib/clash.ts: STAY-3535 and STAY-4752 share a room)
-  const clash = clashesWith(stay, d.sameRoom)
+  const clash = clashesOf(d.myRooms, d.sameRoom)
   const closed = ['left', 'not_coming'].includes(stay.stage)
 
   async function run(label: string, fn: () => Promise<{ error: { message: string } | null } | Response>) {
@@ -289,7 +290,7 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
             {clash.length > 0 && !closed && (
               <p className="sty-clash"><Result tone="attention">{clash.some(c => c.holds) ? 'Already booked' : 'Also wanted'}</Result>{' '}
                 {'on some of these nights by '}
-                {clash.map((c, i) => <span key={c.id}>{i ? ', ' : ''}<Link href={`/admin/stays/${c.id}`}>{c.ref}</Link> ({STAGE_LABEL[c.stage]}, {dates(c.check_in, c.check_out)})</span>)}
+                {clash.map((c, i) => <span key={`${c.id}${c.check_in}`}>{i ? ', ' : ''}<Link href={`/admin/stays/${c.id}`}>{c.ref}</Link> ({STAGE_LABEL[c.stage]}, {dates(c.check_in, c.check_out)})</span>)}
               </p>
             )}
             {stay.booking_id && BOOKED.includes(stay.stage)
@@ -535,7 +536,7 @@ function AskedDatesCard({ d, admin, busy, run, error, changeFirst }: { d: StayDe
   const next = canAdd ? Math.max(0, total! + change!) : null
   // Someone else's stay in the same bed on the new nights (the database refuses Approve then; Bookings made by hand
   // aren't stays, so Approve can still say so)
-  const clash = clashesWith({ ...s, check_in: asked.checkIn, check_out: asked.checkOut }, d.sameRoom).filter(c => c.holds)
+  const clash = clashesOf(byRoomOn(d.myRooms, asked.checkIn, asked.checkOut), d.sameRoom).filter(c => c.holds)
   const answer = (body: object) => run('asked', () => fetch(`/api/stays/admin/${s.id}/asked-dates`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))
   return (
     <section id="sty-asked" className="v4-card sty-block sty-asked">

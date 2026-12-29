@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — Room warnings by the nights in that room (Claude, for Roux)
+- What: "Already booked" and the other room checks on screen use each room's own nights for a stay in several rooms.
+- Files: `web/src/modules/m20-stays/` (`lib/clash.ts`, `lib/rooms.ts`, `lib/asked-dates-server.ts`, `admin/admin-server.ts`, `admin/StayPage.tsx`, `admin/PersonPanel.tsx`, `admin/ComingGoing.tsx`).
+
 ## 2026-12-29 — Bookings: split a stay, and see what fits while moving someone (Claude, for Roux)
 - What: "Split a stay" cuts a bar in two; free, shared and taken nights in every room while a bar is dragged; the confirmation draws the nights, sharing and gaps. How: `web/src/modules/m20-stays/README.md`.
 - Files: `web/src/modules/m20-stays/` (`admin/RoomFit.tsx`, `admin/CalendarBoard.tsx`, `admin/RoomPlan.tsx`, `lib/rooms.ts`).
