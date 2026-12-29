@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decideHub, plainAnswer, plainLabel, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
+import { decideHub, languageOf, plainAnswer, plainLabel, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
 import { answerMcp } from './mcp.ts'
 import { anythingFrom, readAnything, systemFor } from './anything.ts'
 
@@ -178,4 +178,16 @@ test('what was done reads like something a person says', () => {
   const w = [{ id: 'w', label: 'chat say: topic General, text "Pizza at 7"' }]
   assert.deepEqual(plainAnswer('yes', `Reply *yes* to do this: ${said(w[0].label)}`, w, null)?.yes, ['w'])
   assert.deepEqual(plainAnswer('s\u00ed', `Responde *s\u00ed* para hacerlo: ${said(w[0].label, true)}`, w, null)?.yes, ['w'])
+})
+
+test('the answer goes by the message, not by the language on the profile', async () => {
+  assert.equal(languageOf('Are those two in a private room too?', 'es'), 'en')
+  assert.equal(languageOf('Hola, \u00bfcu\u00e1ntos somos?', 'en'), 'es')
+  assert.equal(languageOf('S\u00ed', 'en'), 'es')
+  assert.equal(languageOf('Yes', 'es'), 'en')
+  assert.equal(languageOf('ok', 'es'), 'es')
+  const f = fake([say('Both are guests.')], () => ({}))
+  await runHub(f, { ...ask, said: 'Are they guests?', language: 'es' })
+  assert.doesNotMatch(JSON.stringify(f.asked[0].messages), /\(Spanish\)/)
+  assert.match(f.asked[0].system, /voice note, already written out/)
 })
