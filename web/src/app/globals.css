@@ -775,6 +775,8 @@ a:has(.dash-stat-card--link):hover .dash-stat-card--link {
 [data-design="v4"] .modal-shell__backdrop { background: rgba(17, 19, 23, .22) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 [data-design="v4"] .modal-shell__dialog { border-radius: 24px !important; border: 0 !important; box-shadow: 0 30px 80px -20px rgba(30, 35, 60, .35) !important; }
 [data-design="v4"] .modal-shell__head { border-bottom-color: var(--rule-soft) !important; }
+/* The title and the close button stay in sight while a long pop-up scrolls */
+.modal-shell__head { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 @media (max-width: 640px) {
   [data-design="v4"] .modal-shell__backdrop { align-items: flex-end !important; padding: 0 !important; }
   [data-design="v4"] .modal-shell__dialog { max-width: 100% !important; border-radius: 24px 24px 0 0 !important; max-height: 88vh !important; }
