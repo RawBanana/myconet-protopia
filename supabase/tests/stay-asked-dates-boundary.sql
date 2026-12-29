@@ -110,6 +110,14 @@ select tests.ok('admin: on site, other dates than asked also clear it', tests.er
 select tests.ok('the guest still cannot call stay_change_dates', (select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true)) is not null
   and tests.err($q$select public.stay_change_dates('00000000-0000-0000-0000-0000000000b3', '2027-04-01', '2027-04-12')$q$) = '42501');
 
+-- Asking and answering write a line in the stay's history (instance/migrations/20270428900000_protopia_stay_date_lines.sql)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+select tests.ok('admin: the answer is kept in the history', tests.err($q$insert into public.stay_events (stay_id, kind, body) values ('00000000-0000-0000-0000-0000000000b1', 'dates_answered', 'Approved')$q$) = 'ok');
+reset role;
+set local role service_role;
+select tests.ok('the server: the question is kept in the history', tests.err($q$insert into public.stay_events (stay_id, kind, body) values ('00000000-0000-0000-0000-0000000000b1', 'dates_asked', 'Asked')$q$) = 'ok');
+select tests.ok('  a kind nobody knows is still refused', tests.err($q$insert into public.stay_events (stay_id, kind) values ('00000000-0000-0000-0000-0000000000b1', 'something')$q$) = '23514');
+
 -- Safe to run again
 reset role;
 \i supabase/migrations/20270127000000_stay_asked_dates.sql

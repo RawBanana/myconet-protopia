@@ -15,7 +15,7 @@ export default async function BrainPage() {
   const [now, open, notes, rules] = await Promise.all([
     who.db.rpc('brain_now'),
     who.db.from('brain_signals').select('id', { count: 'exact', head: true }).eq('status', 'open').neq('source', 'rule'),
-    who.db.from('brain_notes').select(NOTE_COLUMNS).eq('status', 'kept').or('kind.neq.told,sorted_at.is.null').order('created_at', { ascending: false }).limit(400),
+    who.db.from('brain_notes').select(NOTE_COLUMNS).eq('status', 'kept').or('kind.neq.told,sorted_at.is.null').order('created_at', { ascending: false }).limit(1000),
     who.db.from('brain_rules').select(RULE_COLUMNS).order('key'),
   ])
   if (open.error) {

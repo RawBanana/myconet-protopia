@@ -1,0 +1,41 @@
+/* Room suggestions (admin/RoomMatching.tsx): above the calendar, and one card in the side panel. Phone first */
+.rm { margin-bottom: 14px; }
+.rm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rm-card { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--rule-soft, rgba(17,19,23,.1)); font-size: 14px; min-width: 0; }
+.rm-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.rm-top b { font-size: 15px; font-weight: 600; }
+.rm-gain { font-size: 13px; font-weight: 600; }
+.rm-why, .rm-hint { margin: 0; line-height: 1.4; }
+.rm-hint { font-size: 13px; color: var(--ink-2, #3b3f46); padding-left: 10px; border-left: 2px solid var(--rule, rgba(17,19,23,.2)); }
+.rm-ai { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.rm-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rm-moves > li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; }
+.rm-moves > li > span:first-child { font-weight: 600; }
+.rm-was, .rm-now { grid-column: 1 / -1; display: grid; grid-template-columns: 34px 1fr; font-size: 13px; line-height: 1.45; }
+.rm-was { grid-row: 2; color: var(--ink-3); }
+.rm-now { grid-row: 3; }
+.rm-acts .ct-chip { background: var(--bg-2, #eef1f8); }
+.rm-moves small, .rm-done small, .rm-set small { color: var(--ink-3); font-size: 12px; }
+.rm-plan b { font-weight: 500; }
+.rm-moves .rm-plan > span { display: block; }
+.rm-keep { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+.rm-acts, .rm-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.rm-foot { margin: 10px 0 14px; }
+.rm-foot summary { list-style: none; cursor: pointer; }
+.rm-foot summary::-webkit-details-marker { display: none; }
+.rm-foot details[open] { flex: 1 1 100%; }
+.rm-said { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 14px; }
+.rm-done { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.rm-done li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.rm-set { display: grid; gap: 12px; margin-top: 10px; padding: 14px; max-width: 560px; border-radius: 16px; background: var(--surface, #fff); font-size: 14px; }
+.rm-set label { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.rm-set label > span { display: grid; gap: 2px; min-width: 0; }
+.rm-set .v4-select { flex: none; width: auto; }
+.rm-set input { flex: none; width: 20px; height: 20px; }
+.rm-set p { margin: 0; }
+.rm-list--in { margin-top: 8px; width: 100%; white-space: normal; }
+@media (min-width: 960px) {
+  .rm-gain { margin-left: auto; }
+  .rm > .rm-list { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); align-items: start; }
+}
+.rm-moves .rm-comma { display: none; }

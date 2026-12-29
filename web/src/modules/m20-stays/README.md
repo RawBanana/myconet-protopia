@@ -307,6 +307,19 @@ says per room which nights are free, shared or full (as many people as places, o
 `admin/RoomFit.tsx` puts both in words, tags and the drawing in the window.
 A booking made here for someone without an account has no `bookings.user_id`. Rules: `supabase/tests/stay-rooms-boundary.sql`.
 
+## Room matching (Roux, 29 Dec 2026)
+
+"Room suggestions" above the calendar (`admin/RoomMatching.tsx`), and "Find the best room" on a stay. `lib/match-rooms.ts` works out what is
+possible, looking at every stay together: a bed for someone without one, or fewer room changes, also by swapping up to three guests who
+haven't arrived. Its rules are at the top of the file. `lib/match-server.ts` saves the answers as `room_suggestions`. The AI has two small
+jobs, and the portal does without it when it fails: to pick when several plans fit, and to read which kind of room someone wrote they'd like
+(it must give back their words). It gets no names or contacts, only that one line and kinds and nights.
+
+What happens by itself is set per kind of change in `room_match_settings`: `give` (a bed for someone without one, and only without any room
+change), `later` and `here`. A person's button and the job both go through `public.room_suggestion_apply`: all moves or none, refused when
+anything changed since, undone by `room_suggestion_undo`. Prices and dates never change here. The job `protopia-room-matching` looks every
+ten minutes and calls `/api/stays/rooms` only when something changed. Rules: `supabase/tests/room-matching-boundary.sql`.
+
 ## The look (decision #116)
 
 One colour per status (`admin/status-ui.ts`, `status.css`) in pills, chips (the legend, grouped Asking · Booked · Here ·
