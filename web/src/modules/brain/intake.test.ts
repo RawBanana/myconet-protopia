@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync } from 'node:zlib'
-import { cuts, forTeam, isNote, parts, portalWrote, silent, unzip, wav, wordText } from './intake.ts'
+import { cuts, forTeam, grounded, isNote, parts, portalWrote, silent, unzip, wav, wordText } from './intake.ts'
 
 test('long text is cut where a paragraph or sentence ends, and nothing is lost', () => {
   assert.deepEqual(parts('  short '), ['short'])
@@ -67,4 +67,17 @@ test('of the community’s notes, the portal’s own pages and a circle’s priv
   assert.ok(!portalWrote('ops/boardgames.md', ['ops/board']))
   assert.ok(forTeam(null) && forTeam('leads') && forTeam('members'))
   assert.ok(!forTeam('circle') && !forTeam('admins'))
+})
+
+test('only what a note really says is kept', () => {
+  const note = '# Kitchen\n- **Soup** is on Mondays, so nobody cooks twice.\n- La leña está detrás del taller.'
+  const kept = grounded({ notes: [
+    { quote: 'soup is on mondays', kind: 'fact', body: 'Mondays are soup days.' },
+    { quote: 'La lena está detrás del taller', kind: 'fact', body: 'Firewood is behind the workshop.' },
+    { quote: 'artists agree a zone on the land', kind: 'fact', body: 'Artists agree a zone.' },
+    { quote: 'soup', kind: 'fact', body: 'Too short to prove anything.' },
+    { kind: 'fact', body: 'No quote at all.' }, null,
+  ] }, note)
+  assert.deepEqual(kept.map(k => k.body), ['Mondays are soup days.', 'Firewood is behind the workshop.'])
+  assert.deepEqual(grounded('?', note), [])
 })

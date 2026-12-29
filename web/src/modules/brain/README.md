@@ -47,7 +47,7 @@ knows, and the numbers. The dashboard shows now and next on top.
   or files (text, PDF, Word, pictures, sound, a folder or zip of notes). Everything becomes text the person sees first. Recordings and
   files are never stored. More than five files at once are remembered without making proposals.
 - **The community's notes** (`Vault.tsx`, `/api/brain/vault`): reads the second brain's notes in, one per request. A told note whose body
-  is only the note's path says it was read; what was worth keeping hangs under it. `forTeam` keeps a circle's own notes out.
+  is only the note's path says it was read; what was worth keeping hangs under it. Each thing needs its own words from the note (`grounded`). `forTeam` keeps a circle's own notes out.
 - **Daily** (`/api/brain/sweep`): sorts what's left, looks around, proposes at most a few things, and writes a page in the
   second brain that the assistant reads.
 
