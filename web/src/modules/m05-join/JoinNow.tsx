@@ -2,6 +2,7 @@
 import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import LanguagePicker from '@/core/components/LanguagePicker'
 import { useRouter } from 'next/navigation'
 import { Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
@@ -216,7 +217,8 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   return (
     <div className="jn" data-screen={screen}>
       {pending && <AvatarCropper file={pending} busy={uploading} onCancel={() => setPending(null)} onCropped={cropped} />}
-      <div className="jn-phone">
+      <div className="jn-phone" style={{ position: 'relative' }}>
+        {screen === 'welcome' && <span className="langp-corner"><LanguagePicker signedIn={!!userId} /></span>}
         {screen !== 'welcome' && (
           <header className="jn-top">
             {backTo[screen] && !(screen === 'email' && known)

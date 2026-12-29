@@ -105,7 +105,7 @@ export function AboutEditor({ d, busy, run, error }: Props) {
       <label className="sty-wide">What they&apos;re doing in life<textarea className="v4-input" rows={2} value={about} onChange={e => setAbout(e.target.value)} maxLength={1000} /></label>
       <label className="sty-wide">What brings them<textarea className="v4-input" rows={2} value={brings} onChange={e => setBrings(e.target.value)} maxLength={1000} /></label>
       <label className="sty-wide">They&apos;d like (room, dates, anything)<input className="v4-input" value={wish} onChange={e => setWish(e.target.value)} maxLength={500} /></label>
-      <label className="sty-wide">How they heard, in your words<input className="v4-input" value={heard} onChange={e => setHeard(e.target.value)} maxLength={200} placeholder="Shared by Alban, Instagram…" /></label>
+      <label className="sty-wide">How they heard, in your words<input className="v4-input" value={heard} onChange={e => setHeard(e.target.value)} maxLength={200} placeholder="Shared by Ana, Instagram…" /></label>
       <div className="sty-row">
         <Button size="sm" disabled={!!busy} onClick={() => run('about', async () => {
           const answers = { ...a, about: about.trim() || undefined, what_brings_you: brings.trim() || undefined }

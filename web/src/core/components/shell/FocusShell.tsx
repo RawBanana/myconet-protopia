@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import LanguagePicker from '@/core/components/LanguagePicker'
 import { Icon } from '@/core/components/v4'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import './focus-shell.css'
@@ -18,6 +19,7 @@ export default function FocusShell({ children, isLoggedIn, joined = false }: { c
           {BRAND_MARK ? <img src={BRAND_MARK} alt="" aria-hidden="true" /> : null}
           <b>{COMMUNITY_NAME}</b>
         </Link>
+        <span style={{ marginLeft: 'auto' }}><LanguagePicker signedIn={isLoggedIn} /></span>
         {isLoggedIn
           ? <Link href="/dashboard" className="fx-exit">{joined ? 'Back to the portal' : 'Continue later'}</Link>
           : <Link href="/" className="fx-exit fx-exit--x" aria-label="Close"><Icon name="x" size={18} /></Link>}

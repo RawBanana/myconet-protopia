@@ -31,6 +31,7 @@ import { useKept } from './use-kept'
 import '../sheets.css'
 import '../status.css'
 import { fmtDate } from '@/core/lib/format'
+import { tr } from '@/core/i18n/current'
 
 export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null; stage: Stage | null; legs: Leg[]; leg: number }
 
@@ -66,6 +67,8 @@ function bedLabel(name: string) {
   const bed = /\s[–—-]\s*(bed\s*\d+.*)$/i.exec(name)?.[1]
   return bed ? bed[0].toUpperCase() + bed.slice(1) : name
 }
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, nextLabel, days, today, rooms, groups, segs, losing, rows, ctx }: {
   month?: string; monthLabel: string; rangeLabel: string; prev: string; next: string; prevLabel: string; nextLabel: string
@@ -363,7 +366,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
               const startsMonth = i > 0 && d.endsWith('-01')
               return <span key={d} className={`mg-day${w === 0 || w === 6 ? ' we' : ''}${d === today ? ' now' : ''}${startsMonth ? ' m1' : ''}`} style={{ gridColumn: i + 2 }}>
                 {startsMonth && <em>{fmtDate(`${d}T12:00:00Z`, 'month', { timeZone: 'UTC' })}</em>}
-                <small>{'SMTWTFS'[w]}</small>{Number(d.slice(8))}
+                <small>{tr(WEEKDAYS[w])[0].toUpperCase()}</small>{Number(d.slice(8))}
               </span>
             })}
           </div>

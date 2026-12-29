@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import LanguagePicker from '@/core/components/LanguagePicker'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import '../book.css'
 
@@ -18,6 +19,7 @@ export default function StaysShell({ children, isLoggedIn, pathname }: { childre
           <span>{COMMUNITY_NAME}</span>
         </Link>
         <nav className="sx-links">
+          <LanguagePicker signedIn={isLoggedIn} />
           <a href="/about" target="_blank" rel="noopener">About {COMMUNITY_NAME}</a>
           {isLoggedIn
             ? <Link href="/dashboard" className="sx-strong">The portal</Link>

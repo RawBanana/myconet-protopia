@@ -1,6 +1,7 @@
 'use client'
 import { sectionUrl } from '@/core/lib/section-return'
 import Link from 'next/link'
+import LanguagePicker from '@/core/components/LanguagePicker'
 import { usePathname, useRouter } from 'next/navigation'
 import { isMenuActive, menuGroups } from '@/core/lib/nav'
 import { Icon, type IconName } from '@/core/components/v4'
@@ -149,7 +150,9 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       const own = pageTitle ? null : main.querySelector<HTMLHeadingElement>('h1.v4-ph__title')
       const name = pageTitle || own?.textContent?.trim() || COMMUNITY_NAME
       if (!pageTitle && titleRef.current && titleRef.current.textContent !== name) titleRef.current.textContent = name
-      main.querySelectorAll('h1').forEach(h => h.classList.toggle('v4-h1--in-bar', h === own || (!!pageTitle && norm(h.textContent) === norm(pageTitle))))
+      // In another language both the bar and the heading are translated: compare with what the bar shows
+      const inBar = [norm(pageTitle), norm(titleRef.current?.textContent)]
+      main.querySelectorAll('h1').forEach(h => h.classList.toggle('v4-h1--in-bar', h === own || (!!pageTitle && inBar.includes(norm(h.textContent)))))
     }
     mark()
     const mo = new MutationObserver(mark)
@@ -313,6 +316,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
 
       {/* Right */}
       <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto', flexShrink: 0 }}>
+        <LanguagePicker signedIn={isIn} />
         {/* Bell: what needs you and recent activity (BellPanel) */}
         {user && role && <BellPanel userId={user.id} role={role} />}
 
