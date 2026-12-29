@@ -4,7 +4,7 @@ import { Button, EmptyState, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate, plural } from '@/core/lib/format'
 import { CATEGORIES, catLabel, fmt, fmtMoney, readAmount, spending, total, WEEKDAYS, type Board, type Buyer, type Currency, type Day, type Trip } from './ops'
 import Sending from './Sending'
-import { MoneyInput, tripWhen, type Act } from './ShoppingPage'
+import { MoneyInput, tripWhen, useAct, type Act } from './ShoppingPage'
 
 /** The dates ahead, the weekly days they come from, and who shops */
 export default function Deliveries({ board, act, busy }: { board: Board; act: Act; busy: boolean }) {
@@ -16,9 +16,9 @@ export default function Deliveries({ board, act, busy }: { board: Board; act: Ac
   const p = { board, act, busy }
   return (
     <>
-      {late.length > 0 && <><SectionHead title="Did these happen?" /><div className="shop-cards">{late.map(t => <TripCard key={t.id} t={t} {...p} />)}</div></>}
+      {late.length > 0 && <><SectionHead title="Did these happen?" /><div className="shop-cards">{late.map(t => <TripCard key={t.id} t={t} board={board} />)}</div></>}
       <SectionHead title="Coming up" />
-      {ahead.length ? <div className="shop-cards">{ahead.map(t => <TripCard key={t.id} t={t} {...p} />)}</div> : <EmptyState icon="calendar" title="No dates yet" text="Set the days things are delivered or bought, and the dates are booked here by themselves, three weeks ahead." />}
+      {ahead.length ? <div className="shop-cards">{ahead.map(t => <TripCard key={t.id} t={t} board={board} />)}</div> : <EmptyState icon="calendar" title="No dates yet" text="Set the days things are delivered or bought, and the dates are booked here by themselves, three weeks ahead." />}
 
       <SectionHead title="Every week" />
       <div className="shop-cards">
@@ -36,13 +36,14 @@ export default function Deliveries({ board, act, busy }: { board: Board; act: Ac
       </div>
       {team && !form && <div className="shop-acts"><Button size="sm" variant="secondary" icon="plus" onClick={() => setForm({})}>Add a weekly day</Button><Button size="sm" variant="secondary" icon="plus" onClick={() => setForm({ once: true })}>Add one date</Button></div>}
 
-      {team && past.length > late.length && <><SectionHead title="Before" /><div className="shop-cards">{past.filter(t => t.status === 'done').slice(0, 30).map(t => <TripCard key={t.id} t={t} {...p} />)}</div></>}
+      {team && past.length > late.length && <><SectionHead title="Before" /><div className="shop-cards">{past.filter(t => t.status === 'done').slice(0, 30).map(t => <TripCard key={t.id} t={t} board={board} />)}</div></>}
       {team && <Buyers {...p} />}
     </>
   )
 }
 
-function TripCard({ t, board, act, busy }: { t: Trip; board: Board; act: Act; busy: boolean }) {
+function TripCard({ t, board }: { t: Trip; board: Board }) {
+  const { act, busy, error } = useAct()
   const [open, setOpen] = useState<'move' | 'receipt' | null>(null)
   const [date, setDate] = useState(t.on_date)
   const [from, setFrom] = useState(t.from_time)
@@ -94,6 +95,7 @@ function TripCard({ t, board, act, busy }: { t: Trip; board: Board; act: Act; bu
           {t.status !== 'planned' && <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: 'trip', id: t.id, status: 'planned' })}>{skipped ? 'Bring it back' : 'Not done yet'}</Button>}
         </div>
       )}
+      {error && <p className="shop-error" role="alert">{error}</p>}
     </article>
   )
 }

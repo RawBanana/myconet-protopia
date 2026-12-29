@@ -200,3 +200,4 @@ a.brn-now:hover i { text-decoration: underline; }
   .brn-link { display: inline-flex; align-items: center; min-height: 44px; }
   :is(.brn-more, .brn-step__card details, .brs-room, .brs-list) summary { min-height: 44px; align-content: center; }
 }
+small.brn-error[role], .brn-signal .brn-error { color: var(--red-ink, #ae3a35); }

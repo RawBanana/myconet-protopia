@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Button, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
+import type { Busy, Failed } from '@/core/lib/use-each'
 import SortForm from './SortForm'
 import { suggest } from './sort'
 import type { Capture, Gap, Person } from './store'
@@ -10,8 +11,8 @@ import type { Capture, Gap, Person } from './store'
  * What was said on WhatsApp and nobody could place yet (Roux, 23 Dec 2026), to deal with right here (28 Dec): each has the
  * likely next thing as its first button, "Something else" for the rest, and Done or Not needed. Admins only.
  */
-export default function ToSort({ captures, gaps, everyone, today, busy, act, onSorted }: {
-  captures: Capture[]; gaps: Gap[]; everyone: Person[]; today: string; busy: boolean
+export default function ToSort({ captures, gaps, everyone, today, busy, failed, act, onSorted }: {
+  captures: Capture[]; gaps: Gap[]; everyone: Person[]; today: string; busy: Busy; failed: Failed
   act: (body: Record<string, unknown>, said?: string) => void; onSorted: (id: string, label: string, made: string) => void
 }) {
   const [open, setOpen] = useState<{ id: string; other: boolean } | null>(null)
@@ -31,13 +32,14 @@ export default function ToSort({ captures, gaps, everyone, today, busy, act, onS
                 ? <SortForm key={String(open.other)} c={c} gaps={gaps} everyone={everyone} start={open.other && s.href === undefined ? { kind: s.kind === 'task' ? 'correction' : 'task' } : { kind: s.kind, ...(s.person ? { person: s.person } : {}), ...(s.field ? { field: s.field } : {}) }}
                     onCancel={() => setOpen(null)} onDone={(label, made) => { setOpen(null); onSorted(c.id, label, made) }} />
                 : <div className="gap-acts gap-acts--row">
-                    {s.href ? <Button size="sm" href={s.href}>{s.label}</Button> : <Button size="sm" disabled={busy} onClick={() => setOpen({ id: c.id, other: false })}>{s.label}</Button>}
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen({ id: c.id, other: true })}>Something else</Button>
+                    {s.href ? <Button size="sm" href={s.href}>{s.label}</Button> : <Button size="sm" disabled={busy(c.id)} onClick={() => setOpen({ id: c.id, other: false })}>{s.label}</Button>}
+                    <Button size="sm" variant="secondary" disabled={busy(c.id)} onClick={() => setOpen({ id: c.id, other: true })}>Something else</Button>
                     <span>
-                      <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: 'capture', id: c.id, what: 'sorted' }, 'Marked as done.')}>Done</Button>
-                      <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: 'capture', id: c.id, what: 'drop' }, 'Taken off the list.')}>Not needed</Button>
+                      <Button size="sm" variant="quiet" disabled={busy(c.id)} onClick={() => act({ action: 'capture', id: c.id, what: 'sorted' }, 'Marked as done.')}>Done</Button>
+                      <Button size="sm" variant="quiet" disabled={busy(c.id)} onClick={() => act({ action: 'capture', id: c.id, what: 'drop' }, 'Taken off the list.')}>Not needed</Button>
                     </span>
                   </div>}
+              {failed(c.id) && <p className="gap-failed" role="alert">{failed(c.id)}</p>}
             </article>
           )
         })}

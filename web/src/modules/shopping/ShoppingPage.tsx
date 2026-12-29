@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Result } from '@/core/components/v4'
+import { useEach } from '@/core/lib/use-each'
 import { useServerState } from '@/core/lib/use-server-state'
 import { fmtDate, plural } from '@/core/lib/format'
 import { byTrip, CATEGORIES, catLabel, readAmount, whenWords, type Board, type Category, type Currency, type Needed, type Trip } from './ops'
@@ -24,13 +24,22 @@ type Lens = 'list' | 'bulk' | 'deliveries' | 'costs' | 'stock'
 
 export const tripWhen = (t: Trip, today: string) => `${fmtDate(t.on_date, 'weekday')}${whenWords(t.on_date, today) ? ` (${whenWords(t.on_date, today)})` : ''}, ${t.from_time}–${t.to_time}`
 
+/** Saves one change. A row that calls this itself has its own `busy` and `error`, so the other rows stay usable */
+export function useAct() {
+  const { run, busy, error } = useEach()
+  const act: Act = body => run('it', async () => {
+    const res = await fetch('/api/shopping', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    const data = await res?.json().catch(() => null) as { error?: string } | null
+    return { error: res?.ok ? null : { message: data?.error ?? 'No connection. Try again.' } }
+  })
+  return { act, busy: busy('it'), error: error('it') }
+}
+
 export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: Staple[] | null }) {
-  const router = useRouter()
   const [board] = useServerState(initial)
   const [staples] = useServerState(bulk)
   const [lens, setLensState] = useState<Lens>('list')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { act, busy, error } = useAct()
   const team = board.role === 'team'
   const lenses: { key: Lens; label: string }[] = [{ key: 'list', label: 'List' }, ...(staples ? [{ key: 'bulk' as const, label: 'Bulk' }] : []), { key: 'deliveries', label: 'Deliveries' }, ...(team ? [{ key: 'costs' as const, label: 'Costs' }, { key: 'stock' as const, label: 'What we have' }] : [])]
 
@@ -41,15 +50,6 @@ export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: 
   const setLens = (l: Lens) => {
     setLensState(l)
     const u = new URL(window.location.href); u.searchParams.set('view', l); window.history.replaceState(null, '', u)
-  }
-  const act: Act = async body => {
-    setBusy(true); setError('')
-    const res = await fetch('/api/shopping', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
-    const data = await res?.json().catch(() => null) as { error?: string } | null
-    setBusy(false)
-    if (!res?.ok) { setError(data?.error ?? 'No connection. Try again.'); return false }
-    router.refresh()
-    return true
   }
   const next = board.trips.find(t => t.status === 'planned' && t.on_date >= board.today && new Date(`${t.on_date}T${t.to_time}:00-06:00`) > new Date())
   const shown = lenses.some(l => l.key === lens) ? lens : 'list'
@@ -63,8 +63,8 @@ export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: 
       {shown === 'list' && <ListView board={board} staples={staples ?? []} act={act} busy={busy} />}
       {shown === 'bulk' && staples && <Bulk board={board} staples={staples} act={act} busy={busy} />}
       {shown === 'deliveries' && <Deliveries board={board} act={act} busy={busy} />}
-      {shown === 'costs' && <Costs board={board} act={act} busy={busy} />}
-      {shown === 'stock' && <Stock board={board} act={act} busy={busy} />}
+      {shown === 'costs' && <Costs board={board} />}
+      {shown === 'stock' && <Stock board={board} />}
     </div>
   )
 }

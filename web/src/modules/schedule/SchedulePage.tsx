@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useServerState } from '@/core/lib/use-server-state'
 import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
@@ -54,6 +54,10 @@ export default function SchedulePage(props: {
   const [part, setPart] = useState<(typeof PARTS)[number]['key']>('week')
   const days = weekDays(week)
 
+  // A week button answers at once: it lights up with a spinner and the board dims until that week is in
+  const [loadingWeek, startWeek] = useTransition()
+  const [going, setGoing] = useState<string | null>(null)
+
   const weekLinks = useMemo(() => {
     const out: { monday: string; label: string }[] = [{ monday: addDays(thisWeek, -7), label: 'Last week' }, { monday: thisWeek, label: 'This week' }]
     for (let i = 1; i <= settings.weeks_ahead; i++) {
@@ -80,7 +84,7 @@ export default function SchedulePage(props: {
   }
 
   return (
-    <div className="v4-page sched">
+    <div className={`v4-page sched${loadingWeek ? ' is-loading' : ''}`} aria-busy={loadingWeek || undefined}>
       <PageHeader title="Schedule"
         subtitle={team ? 'Who cooks, cleans and holds which role each day.' : <>Who cooks, cleans and holds which role each day. Next week is up every {publishDay}. Want to change something? Raise it in person with the team.</>} />
       {error && <p className="v4-hint" style={{ color: 'var(--rv-bad, #b91c1c)' }}>{error}</p>}
@@ -93,7 +97,12 @@ export default function SchedulePage(props: {
       )}
 
       {(part === 'week' || part === 'plan') && <ChipRow>
-        {weekLinks.map(w => <Chip key={w.monday} on={w.monday === week} onClick={() => router.push(`/schedule?week=${w.monday}`)}>{w.label}</Chip>)}
+        {weekLinks.map(w => (
+          <Chip key={w.monday} on={loadingWeek && going ? w.monday === going : w.monday === week}
+            onClick={() => { if (w.monday === week && !loadingWeek) return; setGoing(w.monday); startWeek(() => router.push(`/schedule?week=${w.monday}`)) }}>
+            {w.label}{going === w.monday && loadingWeek && <span className="sched-spin" aria-hidden="true" />}
+          </Chip>
+        ))}
       </ChipRow>}
 
       {part === 'week' && <>

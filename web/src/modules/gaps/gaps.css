@@ -75,3 +75,4 @@
 }
 
 .gap-profile { max-width: 1080px; margin: 0 auto; padding: 16px 24px 0; }
+.gap-failed { margin: 6px 0 0; font-size: 13.5px; color: var(--red-ink, #ae3a35); }

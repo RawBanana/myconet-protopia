@@ -41,7 +41,7 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
       void run('order', () => db().rpc('brain_order', { p_ids: ids }))
     }
     return (
-      <StepCard key={s.id} step={s} mark={mark(s)} work={s.initiative_id ? work[s.initiative_id] : undefined} lead={name(s.lead_id)} values={values} busy={busy} onTick={tick}
+      <StepCard key={s.id} step={s} mark={mark(s)} work={s.initiative_id ? work[s.initiative_id] : undefined} lead={name(s.lead_id)} values={values} busy={busy} error={error} onTick={tick}
         onEdit={() => setEdit(s)} onMove={move} first={i === 0 || list[i - 1].layer !== s.layer} last={i === list.length - 1 || list[i + 1].layer !== s.layer} />
     )
   }
@@ -51,7 +51,7 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
       <PageHeader title="Order of events"
         subtitle="What we do now, what it unlocks, and how we’ll know it worked. Only the team sees this page."
         actions={<><Button href="/order/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" icon="plus" onClick={() => setEdit('new')}>Add a step</Button></>} />
-      {error && <p className="brn-error" role="alert">{error}</p>}
+      {error('order') && <p className="brn-error" role="alert">{error('order')}</p>}
       {!order.length && <EmptyState title="No steps yet" text="Add the first thing that has to be true, then what it makes possible." />}
 
       {order.length > 1 && (
@@ -74,7 +74,7 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
         <div>{front.length > 0 && <section><ol className="brn-path">{front.map(s => card(s, order))}</ol></section>}</div>
 
         <div className="brn-beside">
-          {(signals.length > 0 || answered.length > 0) && <Answers signals={signals} answered={answered} name={name} busy={busy} run={run} />}
+          {(signals.length > 0 || answered.length > 0) && <Answers signals={signals} answered={answered} name={name} busy={busy} error={error} run={run} />}
           {dates.length > 0 && (
             <section>
               <div className="brn-head"><h2>On the timeline</h2><Link className="brn-link" href="/calendar/year">The year</Link></div>

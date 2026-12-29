@@ -28,13 +28,15 @@ export default function HandoverPage({ board, people, team }: { board: Handover[
 }
 
 function PersonCard({ person: b, people }: { person: Handover; people: Person[] }) {
-  const { call, busy, error } = useTieCall()
+  const { call, busy: saving, error } = useTieCall()
+  // Passing on, putting back and keeping are about the same things, so they wait for each other; each Undo is its own
+  const busy = saving(b.id)
   const can = b.items.filter(i => i.act && i.id), elsewhere = b.items.filter(i => !i.act || !i.id)
   const [off, setOff] = useState<string[]>([])
   const [to, setTo] = useState('')
   const picked = can.filter(i => !off.includes(keyOf(i)))
   const give = async (p_to: string | null) => {
-    if (await call('handover_give', { p_from: b.id, p_to, p_items: picked.map(i => ({ kind: i.kind, id: i.id })) })) setTo('')
+    if (await call(b.id, 'handover_give', { p_from: b.id, p_to, p_items: picked.map(i => ({ kind: i.kind, id: i.id })) })) setTo('')
   }
   return (
     <section className="v4-card tie-card" aria-label={b.name}>
@@ -76,17 +78,17 @@ function PersonCard({ person: b, people }: { person: Handover; people: Person[] 
           {elsewhere.map(i => <Link key={keyOf(i)} href={i.href} prefetch={false}>{HOLD_LABEL[i.kind]}: {i.title}</Link>)}
         </div>
       )}
-      {b.items.length > 0 && <div className="tie-other"><Button variant="quiet" size="sm" disabled={busy} onClick={() => call('handover_keep', { p_person: b.id })}>{b.me ? 'I’ll keep it and help from afar' : 'They keep it and help from afar'}</Button></div>}
+      {b.items.length > 0 && <div className="tie-other"><Button variant="quiet" size="sm" disabled={busy} onClick={() => call(b.id, 'handover_keep', { p_person: b.id })}>{b.me ? 'I’ll keep it and help from afar' : 'They keep it and help from afar'}</Button></div>}
       {b.moved.length > 0 && (
         <div className="tie-moved">
           <small>Passed on</small>
           <ul>{b.moved.map(m => (
-            <li key={m.log}><span>{m.title} <em>{m.to ? `to ${m.to}` : 'back for anyone'}</em></span>
-              <Button variant="quiet" size="sm" disabled={busy} aria-label={`Undo ${m.title}`} onClick={() => call('handover_undo', { p_log: m.log })}>Undo</Button></li>
+            <li key={m.log}><span>{m.title} <em>{m.to ? `to ${m.to}` : 'back for anyone'}</em>{error(m.log) && <small className="tie-error" role="alert">{error(m.log)}</small>}</span>
+              <Button variant="quiet" size="sm" disabled={saving(m.log)} aria-label={`Undo ${m.title}`} onClick={() => call(m.log, 'handover_undo', { p_log: m.log })}>Undo</Button></li>
           ))}</ul>
         </div>
       )}
-      {error && <p className="tie-error" role="alert">{error}</p>}
+      {error(b.id) && <p className="tie-error" role="alert">{error(b.id)}</p>}
     </section>
   )
 }

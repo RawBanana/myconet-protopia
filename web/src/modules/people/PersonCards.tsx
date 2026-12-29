@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { AddPerson } from '@/modules/m20-stays/admin/AddPerson'
 import { Inline } from '@/modules/m20-stays/admin/Inline'
 import { MoveButton } from '@/modules/m20-stays/admin/RoomPlan'
@@ -117,7 +118,7 @@ export function FoodEdit({ who, food }: { who: Who; food: NonNullable<BoardPerso
 
 /** This week's duties: take one away, or give one on a day */
 export function DutyList({ who, duties, today, rotaOff }: { who: Who; duties: BoardDuty[]; today: string; rotaOff: boolean }) {
-  const { busy, error, run } = useChange()
+  const { busy, error, run } = useEach()
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState<{ id: string; name: string }[] | null>(null)
   const [duty, setDuty] = useState('')
@@ -127,54 +128,55 @@ export function DutyList({ who, duties, today, rotaOff }: { who: Who; duties: Bo
     void db().from('schedule_duties').select('id, name').eq('active', true).order('sort').then(({ data }) => setAll(data ?? []))
   }, [open, all])
   /** The names in that duty on that day, with this person in or out (the board keeps a duty as a list of names) */
-  const change = (dutyId: string, day: string, put: boolean) => run(async () => {
+  const keyOf = (dutyId: string, day: string) => `${dutyId} ${day}`
+  const change = (dutyId: string, day: string, put: boolean) => run(keyOf(dutyId, day), async () => {
     const [{ data: now, error: e1 }, { data: people, error: e2 }] = await Promise.all([
       db().from('schedule_slots').select('profile_id, name').eq('day', day).eq('duty_id', dutyId),
       db().rpc('schedule_people_on', { p_day: day }),
     ])
-    if (e1 || e2) return (e1 ?? e2)!.message
+    if (e1 || e2) return { error: e1 ?? e2 }
     const others = (now ?? []).filter(s => s.profile_id !== who.profileId).map(s => s.name as string)
     const me = ((people ?? []) as { profile_id: string | null; name: string }[]).find(p => p.profile_id === who.profileId)
-    if (put && !me) return `${who.name} isn’t here on that day.`
-    const { error: e } = await db().rpc('schedule_set_cell', { p_day: day, p_duty: dutyId, p_names: put ? [...others, me!.name] : others })
-    return e?.message ?? null
+    if (put && !me) return { error: { message: `${who.name} isn’t here on that day.` } }
+    return db().rpc('schedule_set_cell', { p_day: day, p_duty: dutyId, p_names: put ? [...others, me!.name] : others })
   })
   return (
     <>
       {duties.length === 0 ? <p className="ppl-none">{rotaOff ? 'Not on the rota.' : 'Nothing on the schedule in the next 7 days.'}</p>
         : <ul>{duties.map((d, i) => (
-          <li key={i}><b>{d.name}</b><span>{d.day === today ? 'Today' : weekday(d.day)}{d.dutyId && <button type="button" className="ppl-x" disabled={busy} aria-label={`Take ${who.name} off ${d.name}, ${weekday(d.day)}`} onClick={() => void change(d.dutyId!, d.day, false)}><Icon name="x" size={14} /></button>}</span></li>
+          <li key={i}><b>{d.name}</b><span>{d.day === today ? 'Today' : weekday(d.day)}{d.dutyId && <button type="button" className="ppl-x" disabled={busy(keyOf(d.dutyId, d.day))} aria-label={`Take ${who.name} off ${d.name}, ${weekday(d.day)}`} onClick={() => void change(d.dutyId!, d.day, false)}><Icon name="x" size={14} /></button>}</span>{d.dutyId && error(keyOf(d.dutyId, d.day)) && <small className="rp-bad" role="alert">{error(keyOf(d.dutyId, d.day))}</small>}</li>
         ))}</ul>}
       {who.profileId && (open ? (
         <div className="ppl-form">
           <select className="v4-select" aria-label="Duty" value={duty} onChange={e => setDuty(e.target.value)}><option value="">{all ? 'Which duty' : 'Loading…'}</option>{all?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
           <input className="v4-input" type="date" aria-label="Day" value={on} min={today} onChange={e => setOn(e.target.value)} />
-          <Button size="sm" disabled={busy || !duty || !on} onClick={() => void change(duty, on, true).then(ok => { if (ok) { setOpen(false); setDuty('') } })}>Give</Button>
+          <Button size="sm" disabled={busy(keyOf(duty, on)) || !duty || !on} onClick={() => void change(duty, on, true).then(ok => { if (ok) { setOpen(false); setDuty('') } })}>Give</Button>
           <Button size="sm" variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
         </div>
       ) : <div className="ppl-does"><Button size="sm" variant="secondary" icon="plus" onClick={() => setOpen(true)}>Give a duty</Button></div>)}
-      {error && <p className="rp-bad" role="alert">{error}</p>}
+      {open && error(keyOf(duty, on)) && <p className="rp-bad" role="alert">{error(keyOf(duty, on))}</p>}
     </>
   )
 }
 
 export function TaskList({ who, tasks, today }: { who: Who; tasks: PersonTask[]; today: string }) {
-  const { busy, error, run } = useChange()
+  const { busy, error, run } = useEach()
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
   const [open, setOpen] = useState(false)
-  const change = (id: string, values: Record<string, unknown>) => run(async () => {
+  const change = (id: string, values: Record<string, unknown>) => run(id, async () => {
     // The database leaves out a row you may not change without saying so
     const { data, error: e } = await db().from('deliverables').update(values).eq('id', id).select('id')
-    return e?.message ?? (data?.length ? null : 'You can’t change this task.')
+    return { error: e ?? (data?.length ? null : { message: 'You can’t change this task.' }) }
   })
   return (
     <>
       {tasks.length === 0 ? <p className="ppl-none">No open tasks.</p> : (
         <ul>{tasks.slice(0, 6).map(t => (
           <li key={t.id}>
-            <button type="button" className="ppl-tick" disabled={busy} aria-label={`Done: ${t.title}`} title="Mark as done" onClick={() => void change(t.id, { status: 'done' })}><Icon name="check" size={14} /></button>
+            <button type="button" className="ppl-tick" disabled={busy(t.id)} aria-label={`Done: ${t.title}`} title="Mark as done" onClick={() => void change(t.id, { status: 'done' })}><Icon name="check" size={14} /></button>
             <Link className="ppl-task" href={t.projectId ? `/operations/${t.projectId}?task=${t.id}` : `/operations?task=${t.id}`}><b>{t.title}</b>{t.due && <small className={t.due < today ? 'ppl-late' : undefined}>{agoWords(t.due, today)}</small>}</Link>
+            {error(t.id) && <small className="rp-bad" role="alert">{error(t.id)}</small>}
           </li>
         ))}</ul>
       )}
@@ -182,19 +184,16 @@ export function TaskList({ who, tasks, today }: { who: Who; tasks: PersonTask[];
       {who.profileId && (open ? (
         <form className="ppl-form" onSubmit={e => {
           e.preventDefault()
-          if (busy || !title.trim()) return
-          void run(async () => {
-            const { error: e } = await db().from('deliverables').insert({ title: title.trim(), assignee_id: who.profileId, due_date: due || null, status: 'backlog', progress: 0 })
-            return e?.message ?? null
-          }).then(ok => { if (ok) { setTitle(''); setDue(''); setOpen(false) } })
+          if (!title.trim()) return
+          void run('new', () => db().from('deliverables').insert({ title: title.trim(), assignee_id: who.profileId, due_date: due || null, status: 'backlog', progress: 0 })).then(ok => { if (ok) { setTitle(''); setDue(''); setOpen(false) } })
         }}>
           <input className="v4-input ppl-form__all" autoFocus aria-label="Task" placeholder="What should they do?" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} />
           <input className="v4-input" type="date" aria-label="By when" value={due} onChange={e => setDue(e.target.value)} />
-          <Button size="sm" type="submit" disabled={busy || !title.trim()}>Add</Button>
+          <Button size="sm" type="submit" disabled={busy('new') || !title.trim()}>Add</Button>
           <Button size="sm" variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
         </form>
       ) : <div className="ppl-does"><Button size="sm" variant="secondary" icon="plus" onClick={() => setOpen(true)}>Give a task</Button></div>)}
-      {error && <p className="rp-bad" role="alert">{error}</p>}
+      {error('new') && <p className="rp-bad" role="alert">{error('new')}</p>}
     </>
   )
 }

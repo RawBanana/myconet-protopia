@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { fmtTaskWhen } from '@/core/lib/tasks'
 import { Icon, InlineIcon, StatusPill } from '@/core/components/v4'
 import { ComboBox, type ComboOption } from '@/core/components/v4/ComboBox'
@@ -57,7 +58,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
   const [editing, setEditing] = useState<Set<string>>(() => new Set(loaded.filter(t => t.needs_review && t.can_edit).map(t => t.deliverable_id)))
   const [decided, setDecided] = useState<Record<string, 'accepted' | 'dismissed'>>({})
   const [where, setWhere] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState<string | null>(null)
+  const { run, busy, error: failed } = useEach({ refresh: false })
   const [msg, setMsg] = useState<{ id: string; text: string } | null>(null)
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   // Swiped here (v4.130.0): the pill stays, reading Approved / Declined with Undo, until the page is reloaded
@@ -100,11 +101,12 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
     return {}
   }
   async function decide(s: AgentSuggestion, action: 'accept' | 'dismiss') {
-    setBusy(s.id); setMsg(null)
-    const res = await fetch(`/api/ops/suggestions/${s.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(action === 'accept' ? overrides(where[s.id]) : {}) }) })
-    const data = await res.json().catch(() => ({})) as { error?: string }
-    setBusy(null)
-    if (!res.ok) { setMsg({ id: s.id, text: data.error ?? 'That didn’t work.' }); return }
+    const ok = await run(s.id, async () => {
+      const res = await fetch(`/api/ops/suggestions/${s.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(action === 'accept' ? overrides(where[s.id]) : {}) }) })
+      const data = await res.json().catch(() => ({})) as { error?: string }
+      return { error: res.ok ? null : { message: data.error ?? 'That didn’t work.' } }
+    })
+    if (!ok) return
     setDecided(prev => ({ ...prev, [s.id]: action === 'accept' ? 'accepted' : 'dismissed' }))
     if (action === 'accept') {
       const p = s.payload as { keep?: string; drop?: string; task?: string; tasks?: string[] }
@@ -115,12 +117,13 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
   // Later is a status (v4.123.0): the task goes to the board's Later column; Undo puts back the status it had
   const [before, setBefore] = useState<Record<string, { status: string; needs_review: boolean }>>({})
   async function later(t: DecisionRow, on: boolean) {
-    setBusy(t.deliverable_id); setMsg(null)
     const back = before[t.deliverable_id] ?? { status: 'pending', needs_review: false }
     const change = on ? { status: 'later', needs_review: false } : back
-    const { data, error } = await createClient().from('deliverables').update(change).eq('id', t.deliverable_id).select('id')
-    setBusy(null)
-    if (error || !data?.length) { setMsg({ id: t.deliverable_id, text: error?.message ?? 'The database didn’t allow this change for your account.' }); return }
+    const ok = await run(t.deliverable_id, async () => {
+      const { data, error } = await createClient().from('deliverables').update(change).eq('id', t.deliverable_id).select('id')
+      return { error: error ?? (data?.length ? null : { message: 'The database didn’t allow this change for your account.' }) }
+    })
+    if (!ok) return
     if (on) setBefore(prev => ({ ...prev, [t.deliverable_id]: { status: t.status, needs_review: t.needs_review } }))
     set(t.deliverable_id, change)
     setVersion(prev => ({ ...prev, [t.deliverable_id]: (prev[t.deliverable_id] ?? 0) + 1 }))
@@ -280,11 +283,11 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
               <ComboBox className="dl4-where" label="Put it in" searchLabel="Search circles and tasks" value={v}
                 onChange={x => setWhere(prev => ({ ...prev, [s.id]: x }))} options={whereOptions(s.kind, opts ?? options)} />
             )}
-            <button type="button" className="dl4-btn dl4-btn--primary" disabled={!!busy} onClick={() => decide(s, 'accept')}>{busy === s.id ? '…' : v.startsWith('p:') ? 'Move them in' : plain.button}</button>
-            <button type="button" className="dl4-btn" disabled={!!busy} onClick={() => decide(s, 'dismiss')}>Dismiss</button>
+            <button type="button" className="dl4-btn dl4-btn--primary" disabled={busy(s.id)} onClick={() => decide(s, 'accept')}>{busy(s.id) ? '…' : v.startsWith('p:') ? 'Move them in' : plain.button}</button>
+            <button type="button" className="dl4-btn" disabled={busy(s.id)} onClick={() => decide(s, 'dismiss')}>Dismiss</button>
           </div>
         )}
-        {msg?.id === s.id && <div className="dl4-err">{msg.text}</div>}
+        {failed(s.id) && <div className="dl4-err" role="alert">{failed(s.id)}</div>}
       </div>
     )
   }
@@ -310,7 +313,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
               : t.suggestions.length ? null
               : <StatusPill status={t.status === 'done' ? 'done' : 'todo'} label={t.status === 'done' ? 'Done' : 'On the board'} />}
             {decidable && t.status !== 'later' && t.status !== 'merged' && (
-              <button type="button" className="mt4-editbtn" disabled={busy === t.deliverable_id} onClick={() => later(t, true)} title="Move it to the board's Later column"><Icon name="clock" size={13} />Later</button>
+              <button type="button" className="mt4-editbtn" disabled={busy(t.deliverable_id)} onClick={() => later(t, true)} title="Move it to the board's Later column"><Icon name="clock" size={13} />Later</button>
             )}
             {canEdit && (
               <button type="button" className="mt4-editbtn" aria-expanded={open} onClick={() => toggle(setEditing, t.deliverable_id)}>
@@ -331,7 +334,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
             {' · '}<button type="button" className="dl4-link" onClick={() => openWhy(t)} aria-haspopup="dialog">Why?</button>
           </div>
         )}
-        {msg?.id === t.deliverable_id && <div className="mt4-taskedit dl4-err">{msg.text}</div>}
+        {(msg?.id === t.deliverable_id || failed(t.deliverable_id)) && <div className="mt4-taskedit dl4-err" role="alert">{failed(t.deliverable_id) || msg?.text}</div>}
         {canEdit && open && (
           <div className="mt4-taskedit">
             <TaskQuickEdit
@@ -414,7 +417,7 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle, open,
   // Review again (v4.120.0): the project manager reviews each circle now, seeing what was just decided
   const [review, setReview] = useState<{ done: number; total: number; suggested: number; changed: number; errors: string[]; finished: boolean } | null>(null)
   const [undone, setUndone] = useState<Set<string>>(() => new Set())
-  const [busy, setBusy] = useState<string | null>(null)
+  const { run, busy, error: failed } = useEach({ refresh: false })
   const inFilter = (c: string | null | undefined) => !circle || circle.length === 0 || (Array.isArray(circle) ? !!c && circle.includes(c) : c === circle)
   const shown = rows.filter(r => inFilter(r.circle))
   const done = actions.filter(a => inFilter(a.circle) && !undone.has(a.id))
@@ -448,10 +451,12 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle, open,
   const sugs = shown.filter(r => r.suggestions.length).length
 
   async function undo(a: PmAction) {
-    setBusy(a.id)
-    const res = await fetch(`/api/ops/agent-actions/${a.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'undo' }) })
-    setBusy(null)
-    if (res.ok) setUndone(prev => new Set(prev).add(a.id))
+    const ok = await run(a.id, async () => {
+      const res = await fetch(`/api/ops/agent-actions/${a.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'undo' }) })
+      const data = await res.json().catch(() => ({})) as { error?: string }
+      return { error: res.ok ? null : { message: data.error ?? 'That didn’t work.' } }
+    })
+    if (ok) setUndone(prev => new Set(prev).add(a.id))
   }
   const tag = (c: string) => (circles.has(c) ? <span className="dl4-circle" style={{ ['--c' as string]: circles.meta(c).color }}>{circles.meta(c).emoji} {circles.meta(c).label}</span> : null)
 
@@ -485,7 +490,8 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle, open,
               <span>{a.label}</span>
               {tag(a.circle)}
               {a.reason && <span className="dl4-done__why">· {a.reason}</span>}
-              {canDecide(a.circle) && <button type="button" className="dl4-btn" disabled={busy === a.id} onClick={() => undo(a)}>{busy === a.id ? '…' : 'Undo'}</button>}
+              {canDecide(a.circle) && <button type="button" className="dl4-btn" disabled={busy(a.id)} onClick={() => undo(a)}>{busy(a.id) ? '…' : 'Undo'}</button>}
+              {failed(a.id) && <span className="dl4-err" role="alert">{failed(a.id)}</span>}
             </div>
           ))}
         </div>

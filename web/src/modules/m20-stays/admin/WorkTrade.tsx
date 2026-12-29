@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Button, EmptyState } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 import { Fold } from './Fold'
 import '../sheets.css'
 
@@ -32,7 +33,7 @@ export function WorkTrade({ rows, others, canSet, canSetHours }: { rows: WorkTra
   const [error, setError] = useState('')
   const [pick, setPick] = useState('')
   const [hours, setHours] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { run, busy, error: failed } = useEach()
   async function saveRole(stayId: string, role: string) {
     const { error: e } = await createClient().from('stay_staff').upsert({ stay_id: stayId, role: role.trim() || null }, { onConflict: 'stay_id' })
     if (e) setError(`That didn't save: ${e.message}`)
@@ -43,13 +44,14 @@ export function WorkTrade({ rows, others, canSet, canSetHours }: { rows: WorkTra
     const n = Math.round(Number(value))
     if (value.trim() === '' || !(n >= 0 && n <= 80)) return setError('Hours a week: a number from 0 to 80.')
     if (n === (was ?? 0)) return
-    setBusy(true); setError('')
-    const supabase = createClient()
-    const { error: e } = await supabase.from('stays').update({ hours_per_week: n || null }).eq('id', stayId)
-    if (!e) await supabase.from('stay_events').insert({ stay_id: stayId, kind: 'changed', body: n ? `Work-trade: ${n} hours a week${was ? ` (was ${was})` : ''}` : `No work-trade (was ${was ?? 0} hours a week)` })
-    setBusy(false)
-    if (e) return setError(`That didn't save: ${e.message}`)
-    setPick(''); setHours(''); router.refresh()
+    setError('')
+    const ok = await run(stayId, async () => {
+      const supabase = createClient()
+      const { error: e } = await supabase.from('stays').update({ hours_per_week: n || null }).eq('id', stayId)
+      if (!e) await supabase.from('stay_events').insert({ stay_id: stayId, kind: 'changed', body: n ? `Work-trade: ${n} hours a week${was ? ` (was ${was})` : ''}` : `No work-trade (was ${was ?? 0} hours a week)` })
+      return { error: e && { message: `That didn't save: ${e.message}` } }
+    })
+    if (ok && was === null) { setPick(p => (p === stayId ? '' : p)); setHours('') }
   }
 
   const add = canSetHours && others.length > 0 && (
@@ -60,7 +62,8 @@ export function WorkTrade({ rows, others, canSet, canSetHours }: { rows: WorkTra
         {others.map(o => <option key={o.stayId} value={o.stayId}>{o.label}</option>)}
       </select>
       <input className="v4-input cb-hours" inputMode="numeric" value={hours} onChange={e => setHours(e.target.value)} placeholder="Hours a week" aria-label="Hours a week" />
-      <Button size="sm" disabled={busy || !pick || !(Number(hours) > 0)} onClick={() => void saveHours(pick, hours, null)}>Add</Button>
+      <Button size="sm" disabled={busy(pick) || !pick || !(Number(hours) > 0)} onClick={() => void saveHours(pick, hours, null)}>Add</Button>
+      {pick && failed(pick) && <p className="ct-error" role="alert">{failed(pick)}</p>}
     </div>
   )
   if (!rows.length) return (
@@ -87,9 +90,9 @@ export function WorkTrade({ rows, others, canSet, canSetHours }: { rows: WorkTra
                     <tr key={r.stayId}>
                       <th scope="row"><Link prefetch={false} href={`/admin/stays/${r.stayId}`}>{r.name}</Link> <small className="sh-none">{r.ref}</small></th>
                       <td className="num">{canSetHours
-                        ? <input className="v4-input cb-hours" inputMode="numeric" defaultValue={r.hours ?? ''} aria-label={`Hours a week for ${r.name}`} disabled={busy}
+                        ? <input className="v4-input cb-hours" inputMode="numeric" defaultValue={r.hours ?? ''} aria-label={`Hours a week for ${r.name}`} disabled={busy(r.stayId)}
                             onBlur={e => { if (e.target.value !== String(r.hours ?? '')) void saveHours(r.stayId, e.target.value, r.hours) }} />
-                        : r.hours ?? '–'}</td>
+                        : r.hours ?? '–'}{failed(r.stayId) && <small className="ct-error" role="alert">{failed(r.stayId)}</small>}</td>
                       <td>{r.room ?? <span className="sh-none">–</span>}</td>
                       <td>{r.dates}</td>
                       <td>{r.option}</td>

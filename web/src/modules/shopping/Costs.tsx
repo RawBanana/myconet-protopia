@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react'
 import { Button, Chip, ChipRow, EmptyState, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate, plural } from '@/core/lib/format'
 import { addDays, by, CATEGORIES, catLabel, daysBetween, fmt, fmtMoney, foodPerDay, priced, products, readAmount, regular, spending, toCsv, total, weeks, weight, type Board, type Bought, type Currency, type Money, type Product } from './ops'
-import { MoneyInput, type Act } from './ShoppingPage'
+import { MoneyInput, useAct } from './ShoppingPage'
 
 const PERIODS = [[30, '30 days'], [90, '3 months'], [365, 'A year']] as const
 
 /** What was spent: by week, kind, project and thing, and what food costs a person a day */
-export function Costs({ board, act, busy }: { board: Board; act: Act; busy: boolean }) {
+export function Costs({ board }: { board: Board }) {
   const [days, setDays] = useState(30)
   const [only, setOnly] = useState(false)
   const s = board.settings!
@@ -39,7 +39,7 @@ export function Costs({ board, act, busy }: { board: Board; act: Act; busy: bool
         {now.some(x => x.project) && <Bars title="By project" rows={by(now, x => x.project).sort((a, b) => weight(b.amount, s) - weight(a.amount, s)).map(x => ({ label: project.get(x.key) ?? 'A finished project', amount: x.amount }))} board={board} />}
       </div>
       <SectionHead title="Everything bought" />
-      <div className="shop-rows">{(only ? missing : things).slice(0, 300).map(b => <BoughtRow key={b.id} b={b} board={board} act={act} busy={busy} />)}</div>
+      <div className="shop-rows">{(only ? missing : things).slice(0, 300).map(b => <BoughtRow key={b.id} b={b} board={board} />)}</div>
     </>
   )
 }
@@ -55,7 +55,8 @@ function Bars({ title, rows, board }: { title: string; rows: { label: string; am
   )
 }
 
-function BoughtRow({ b, board, act, busy }: { b: Bought; board: Board; act: Act; busy: boolean }) {
+function BoughtRow({ b, board }: { b: Bought; board: Board }) {
+  const { act, busy, error } = useAct()
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState(b.cost === null ? '' : String(b.cost))
   const [currency, setCurrency] = useState<Currency>(b.currency ?? board.settings!.currency)
@@ -71,17 +72,18 @@ function BoughtRow({ b, board, act, busy }: { b: Bought; board: Board; act: Act;
           <Button size="sm" variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
         </form>
       ) : <button className="shop-price" onClick={() => setOpen(true)} aria-label={`Change the price of ${b.name}`}>{b.cost !== null && b.currency ? fmt(b.cost, b.currency) : b.receipt_id ? 'On a receipt' : <Result tone="bad" icon={null}>Add a price</Result>}</button>}
+      {error && <p className="shop-error" role="alert">{error}</p>}
     </div>
   )
 }
 
 /** What was bought and isn't used up yet, how long things last, and what is about to run out */
-export function Stock({ board, act, busy }: { board: Board; act: Act; busy: boolean }) {
+export function Stock({ board }: { board: Board }) {
   const all = useMemo(() => products(board.bought ?? [], board.needed, board.today), [board])
   const low = all.filter(p => p.low && regular(p))
   const here = all.filter(p => p.here.length)
   if (!all.length) return <EmptyState icon="box" title="Nothing yet" text="What was bought shows here until someone says it’s used up. That’s how the portal learns how long things last." />
-  const p = { board, act, busy }
+  const p = { board }
   return (
     <>
       {low.length > 0 && <><SectionHead title="Probably running out" /><div className="shop-rows">{low.map(x => <ProductRow key={x.key} p={x} {...p} />)}</div></>}
@@ -93,7 +95,8 @@ export function Stock({ board, act, busy }: { board: Board; act: Act; busy: bool
   )
 }
 
-function ProductRow({ p, board, act, busy }: { p: Product; board: Board; act: Act; busy: boolean }) {
+function ProductRow({ p, board }: { p: Product; board: Board }) {
+  const { act, busy, error } = useAct()
   const wanted = board.needed.some(n => n.name.trim().toLowerCase() === p.name.trim().toLowerCase())
   const ago = daysBetween(p.last, board.today)
   return (
@@ -103,6 +106,7 @@ function ProductRow({ p, board, act, busy }: { p: Product; board: Board; act: Ac
         {p.here.length > 0 && <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ action: 'used_up', ids: p.here.map(h => h.id) })}>Used up</Button>}
         {wanted ? <Result tone="good">On the list</Result> : <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: 'add', name: p.name, qty: p.qty ?? '', category: p.category })}>Buy again</Button>}
       </span>
+      {error && <p className="shop-error" role="alert">{error}</p>}
     </div>
   )
 }

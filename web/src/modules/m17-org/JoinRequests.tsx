@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach } from '@/core/lib/use-each'
 
 export interface JoinRequest {
   id: string
@@ -21,16 +21,11 @@ export function JoinRequests({ requests, color, onDecided }: {
   color: string
   onDecided: (id: string, approved: boolean) => void
 }) {
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState('')
+  const { run, busy, error } = useEach({ refresh: false })
   if (!requests.length) return null
 
   async function decide(r: JoinRequest, approve: boolean) {
-    setBusy(r.id); setError('')
-    const { error: e } = await createClient().rpc('decide_circle_join', { p_request: r.id, p_approve: approve })
-    setBusy(null)
-    if (e) { setError(e.message); return }
-    onDecided(r.id, approve)
+    if (await run(r.id, () => createClient().rpc('decide_circle_join', { p_request: r.id, p_approve: approve }))) onDecided(r.id, approve)
   }
 
   return (
@@ -44,15 +39,15 @@ export function JoinRequests({ requests, color, onDecided }: {
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{r.name}</div>
             {r.note && <div style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.4 }}>“{r.note}”</div>}
           </div>
-          <button disabled={!!busy} onClick={() => decide(r, true)} style={{ fontSize: 12, fontWeight: 600, color: '#fff', background: color, border: 'none', borderRadius: 7, padding: '5px 11px', cursor: 'pointer' }}>
-            {busy === r.id ? '…' : 'Approve'}
+          <button disabled={busy(r.id)} onClick={() => decide(r, true)} style={{ fontSize: 12, fontWeight: 600, color: '#fff', background: color, border: 'none', borderRadius: 7, padding: '5px 11px', cursor: 'pointer' }}>
+            {busy(r.id) ? '…' : 'Approve'}
           </button>
-          <button disabled={!!busy} onClick={() => decide(r, false)} style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '5px 11px', cursor: 'pointer' }}>
+          <button disabled={busy(r.id)} onClick={() => decide(r, false)} style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '5px 11px', cursor: 'pointer' }}>
             Decline
           </button>
+          {error(r.id) && <div role="alert" style={{ fontSize: 12, color: '#b91c1c', width: '100%' }}>{error(r.id)}</div>}
         </div>
       ))}
-      {error && <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 4 }}>{error}</div>}
     </div>
   )
 }

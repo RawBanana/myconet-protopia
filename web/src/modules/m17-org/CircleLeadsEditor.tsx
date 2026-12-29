@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
+import { useEach, type Busy, type Failed } from '@/core/lib/use-each'
 import type { OrgPerson } from './types'
 
 /**
@@ -12,17 +12,8 @@ import type { OrgPerson } from './types'
  * and keeps a circle from losing its last lead unless an admin does it. The page reloads its lead list afterwards.
  */
 export function useCircleLeads(circle: string) {
-  const router = useRouter()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  async function setLead(userId: string, lead: boolean) {
-    setBusy(userId); setError('')
-    const { error: e } = await createClient().rpc('set_circle_lead', { p_user: userId, p_circle: circle, p_lead: lead })
-    setBusy(null)
-    if (e) { setError(e.message); return false }
-    router.refresh()
-    return true
-  }
+  const { run, busy, error } = useEach()
+  const setLead = (userId: string, lead: boolean) => run(userId, () => createClient().rpc('set_circle_lead', { p_user: userId, p_circle: circle, p_lead: lead }))
   return { busy, error, setLead }
 }
 
@@ -38,12 +29,13 @@ export function RemoveLeadButton({ name, busy, onRemove }: { name: string; busy:
   )
 }
 
-export function AddCircleLead({ color, people, existing, busy, onAdd }: {
+export function AddCircleLead({ color, people, existing, busy, error, onAdd }: {
   color: string
   people: OrgPerson[]
   /** The circle's leads already */
   existing: string[]
-  busy: string | null
+  busy: Busy
+  error: Failed
   onAdd: (p: OrgPerson) => Promise<boolean>
 }) {
   const [open, setOpen] = useState(false)
@@ -76,12 +68,12 @@ export function AddCircleLead({ color, people, existing, busy, onAdd }: {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: 4 }}>
         {matches.map(p => (
-          <button type="button" key={p.id} disabled={!!busy} onClick={async () => { if (await onAdd(p)) setQ('') }} style={{
+          <button type="button" key={p.id} disabled={busy(p.id)} onClick={async () => { if (await onAdd(p)) setQ(now => (now === q ? '' : now)) }} style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left',
-            fontSize: 13, color: 'var(--ink)', background: 'none', border: 'none', borderRadius: 6, padding: '6px 6px', cursor: busy ? 'wait' : 'pointer',
+            fontSize: 13, color: 'var(--ink)', background: 'none', border: 'none', borderRadius: 6, padding: '6px 6px', cursor: busy(p.id) ? 'wait' : 'pointer',
           }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color }}>{busy === p.id ? '…' : 'Make lead'}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}{error(p.id) && <span role="alert" style={{ display: 'block', fontSize: 12, color: '#b91c1c', whiteSpace: 'normal' }}>{error(p.id)}</span>}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color }}>{busy(p.id) ? '…' : 'Make lead'}</span>
           </button>
         ))}
         {!matches.length && <div style={{ fontSize: 12, color: 'var(--ink-4)', padding: '6px' }}>{term ? 'No one by that name.' : 'Everyone is a lead already.'}</div>}

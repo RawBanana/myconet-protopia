@@ -4,7 +4,7 @@ import { Button, EmptyState, Icon, SectionHead } from '@/core/components/v4'
 import { fmtDate, plural } from '@/core/lib/format'
 import { amount, byStore, counted, readNumber, splitNames, use, type Staple } from './bulk'
 import type { Board } from './ops'
-import { tripWhen, type Act } from './ShoppingPage'
+import { tripWhen, useAct, type Act } from './ShoppingPage'
 
 /** What someone typed and didn't save yet. Kept on this phone, so a call or a closed page loses nothing */
 type Draft = Partial<Record<'left' | 'buy' | 'unit' | 'store', string>>
@@ -63,7 +63,7 @@ export default function Bulk({ board, staples, act, busy }: { board: Board; stap
         <section key={g.store ?? ''}>
           <SectionHead title={g.store ?? 'Which shop?'} />
           <div className="shop-rows">
-            {g.items.map(s => <Row key={s.id} s={s} draft={draft[s.id] ?? {}} type={x => type(s.id, x)} suggest={uses.get(s.id)!} board={board} act={act} busy={busy} />)}
+            {g.items.map(s => <Row key={s.id} s={s} draft={draft[s.id] ?? {}} type={x => type(s.id, x)} suggest={uses.get(s.id)!} board={board} />)}
           </div>
         </section>
       ))}
@@ -93,7 +93,8 @@ function changes(s: Staple, d: Draft, today: string): Record<string, unknown> | 
   return Object.keys(row).length ? { id: s.id, ...row } : null
 }
 
-function Row({ s, draft, type, suggest, board, act, busy }: { s: Staple; draft: Draft; type: (x: Draft) => void; suggest: ReturnType<typeof use>; board: Board; act: Act; busy: boolean }) {
+function Row({ s, draft, type, suggest, board }: { s: Staple; draft: Draft; type: (x: Draft) => void; suggest: ReturnType<typeof use>; board: Board }) {
+  const { act, busy, error } = useAct()
   const [edit, setEdit] = useState(false)
   const [name, setName] = useState(s.name)
   const mayChange = board.role === 'team' || s.mine
@@ -124,6 +125,7 @@ function Row({ s, draft, type, suggest, board, act, busy }: { s: Staple; draft: 
           <Button size="sm" variant="quiet" disabled={busy} onClick={() => { if (confirm(`Take ${s.name} off the bulk list?`)) void act({ action: 'bulk_stop', id: s.id }) }}>We don’t buy this any more</Button>
         </form>
       )}
+      {error && <p className="shop-error" role="alert">{error}</p>}
     </div>
   )
 }

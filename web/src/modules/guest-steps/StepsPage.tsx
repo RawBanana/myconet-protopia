@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Icon, PageHeader } from '@/core/components/v4'
+import { useEach } from '@/core/lib/use-each'
 import { createClient } from '@/core/lib/supabase/client'
 import { PeopleTabs } from '@/modules/people/PeopleTabs'
 import { PHASES, phaseOf, TYPE_LABEL, typesWords, whenWords, whoWords, type Anchor, type Step } from './lib'
@@ -20,28 +21,30 @@ const BLANK: Step = { id: '', key: null, title: '', note: null, how: 'person', a
 export default function StepsPage({ initial, people, admin }: { initial: Step[]; people: { id: string; name: string }[]; admin: boolean }) {
   const [steps, setSteps] = useState(initial)
   const [open, setOpen] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const { run, busy, error } = useEach({ refresh: false })
+  const reads = useRef(0)
   const [gone, setGone] = useState<Step | null>(null)
 
-  async function call(fn: string, args: object): Promise<boolean> {
-    setBusy(true); setError('')
+  const call = (key: string, fn: string, args: object) => run(key, async () => {
     const { error: e } = await db().rpc(fn, args)
-    if (e) setError(e.message)
-    else { const { data } = await db().rpc('guest_steps_list'); if (Array.isArray(data)) setSteps(data as Step[]) }
-    setBusy(false)
-    return !e
-  }
-  const save = async (p: object) => { if (await call('guest_step_save', { p })) setOpen('') }
-  const form = (s: Step) => <StepForm key={s.id} s={s} people={people} admin={admin} busy={busy} onSave={save} onClose={() => setOpen('')}
-    onRemove={s.id && s.how !== 'portal' ? async () => { if (await call('guest_step_remove', { p_id: s.id })) { setOpen(''); setGone(s) } } : undefined} />
+    if (e) return { error: e }
+    // With two saved at once, the reading that started last knows both
+    const n = ++reads.current, { data } = await db().rpc('guest_steps_list')
+    if (n === reads.current && Array.isArray(data)) setSteps(data as Step[])
+    return { error: null }
+  })
+  const keyOf = (s: Step) => s.id || 'new'
+  // Only its own form: another may have been opened while this one saved
+  const shut = (key: string) => setOpen(o => (o === key ? '' : o))
+  const form = (s: Step) => <StepForm key={s.id} s={s} people={people} admin={admin} busy={busy(keyOf(s))} onSave={async p => { if (await call(keyOf(s), 'guest_step_save', { p })) shut(keyOf(s)) }} onClose={() => setOpen('')}
+    onRemove={s.id && s.how !== 'portal' ? async () => { if (await call(s.id, 'guest_step_remove', { p_id: s.id })) { shut(s.id); setGone(s) } } : undefined} />
 
   return (
     <div className="v4-page gst-page">
       <PageHeader title="Guest checklist" subtitle="What happens for everyone who stays. The portal does the automatic steps. The rest show on someone’s Today when it’s time." actions={<Button icon="plus" size="sm" onClick={() => setOpen('new')}>Add a step</Button>} />
       <PeopleTabs on="checklist" />
-      {gone && <p className="gst-undo" role="status">Removed “{gone.title}”. <button type="button" onClick={async () => { if (await call('guest_step_remove', { p_id: gone.id, p_back: true })) setGone(null) }}>Undo</button></p>}
-      {error && <p className="gst-error" role="alert">{error}</p>}
+      {gone && <p className="gst-undo" role="status">Removed “{gone.title}”. <button type="button" onClick={async () => { if (await call(gone.id, 'guest_step_remove', { p_id: gone.id, p_back: true })) setGone(null) }}>Undo</button>{error(gone.id) && ` ${error(gone.id)}`}</p>}
+      {error('new') && <p className="gst-error" role="alert">{error('new')}</p>}
       {open === 'new' && <div className="v4-card gst-new">{form(BLANK)}</div>}
       {PHASES.map(ph => {
         const list = steps.filter(s => phaseOf(s) === ph.key)
@@ -57,14 +60,15 @@ export default function StepsPage({ initial, people, admin }: { initial: Step[];
                       <b>{s.title}</b>
                       <small>{[whenWords(s.anchor, s.days), whoWords(s), s.types.length ? typesWords(s.types) : null].filter(Boolean).join(' · ')}</small>
                     </button>
-                    <button type="button" role="switch" aria-checked={s.active} aria-label={s.title} className="gst-switch" disabled={busy || (s.how === 'message' && !admin)}
+                    <button type="button" role="switch" aria-checked={s.active} aria-label={s.title} className="gst-switch" disabled={busy(s.id) || (s.how === 'message' && !admin)}
                       onClick={() => {
                         const starts = s.how === 'message' && !s.active
                         if (starts && !s.message) { setOpen(s.id); return }
                         if (starts && !window.confirm(`Send this to guests from today? ${whenWords(s.anchor, s.days)}, each gets:\n\n${s.message}`)) return
-                        void call('guest_step_save', { p: { id: s.id, active: !s.active } })
+                        void call(s.id, 'guest_step_save', { p: { id: s.id, active: !s.active } })
                       }}><i /></button>
                   </div>
+                  {error(s.id) && <p className="gst-error" role="alert">{error(s.id)}</p>}
                   {open === s.id && (s.how === 'portal' ? <PortalNote s={s} /> : form(s))}
                 </li>
               ))}
