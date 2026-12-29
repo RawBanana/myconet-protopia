@@ -167,3 +167,9 @@
 .sched-parts { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 12px; }
 .sched-parts button { white-space: nowrap; }
 @media (max-width: 768px) { .sched-parts button { min-height: 40px; } }
+
+/* A week button answers at once: spinner on the chip, the board dims until the week is in */
+.sched .sched-spin { display: inline-block; width: 0.75em; height: 0.75em; margin-left: 0.4em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sched-spin 0.7s linear infinite; vertical-align: -0.1em; }
+@keyframes sched-spin { to { transform: rotate(360deg); } }
+.sched.is-loading .sched-bar, .sched.is-loading .sched-scroll, .sched.is-loading .sched-day { opacity: 0.45; transition: opacity 0.15s; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sched .sched-spin { animation-duration: 2s; } }
