@@ -115,6 +115,11 @@ reset role; update public.profile_contacts set phone = '+50688880003' where prof
 
 -- A guest who is here
 select tests.ok('guest: my stay, room and money', x->'rows'->0->>'still_open' = '600.00' or x::text like '%"still_open": 600%', x) from tests.hub('f', 'do', '{"name":"my_stay"}') x;
+select tests.ok('guest: one room is just the room', x::text like '%"room":%' and x::text not like '%"rooms":%', x) from tests.hub('f', 'do', '{"name":"my_stay"}') x;
+reset role; delete from public.stay_rooms where stay_id = '00000000-0000-0000-0000-0000000000b2';
+insert into public.stay_rooms (stay_id, starts_on, ends_on, item_id) values ('00000000-0000-0000-0000-0000000000b2', :'today'::date - 2, :'today'::date + 5, :'bed2'), ('00000000-0000-0000-0000-0000000000b2', :'today'::date + 5, :'today'::date + 20, :'bed'); set local role service_role;
+select tests.ok('guest: every room of the stay, with its dates', x::text like '%"rooms":%' and x::text like '%"room_changes": 1%' and x::text like '%' || (:'today'::date + 5)::text || '%', x) from tests.hub('f', 'do', '{"name":"my_stay"}') x;
+reset role; delete from public.stay_rooms where stay_id = '00000000-0000-0000-0000-0000000000b2' and starts_on = :'today'::date + 5; update public.stay_rooms set ends_on = :'today'::date + 20 where stay_id = '00000000-0000-0000-0000-0000000000b2'; set local role service_role;
 select tests.can('f', 'guest: who is here', '{"name":"people_on_site"}');
 select tests.can('f', 'guest: what''s on', '{"table":"events","where":[{"column":"starts_at","op":">","value":"2026-01-01"}]}', 'read');
 select tests.can('f', 'guest: the regular week', '{"table":"regular_sessions"}', 'read');

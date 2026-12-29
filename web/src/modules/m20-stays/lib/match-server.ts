@@ -111,6 +111,14 @@ function plainWhy(r: Read, id: string, a: Answer, o: Option, want: string | null
   return `${who} would have ${times(o.changes)} instead of ${a.changesNow}.${given}`
 }
 
+/** The same for one without moves. The page has its own sentences for these; WhatsApp and AI apps read this */
+function plainProblem(r: Read, id: string, a: Answer, problem: string, want: string | null): string {
+  const who = r.name(id), kind = want ? r.label.get(want) : null
+  if (problem === 'kind') return `${who} is booked without a room and nobody said which kind they should have. Say the kind and the portal looks for one.`
+  if (problem === 'none') return `No free ${kind ? `room of the kind "${kind}"` : 'room of their kind'} fits ${who}'s stay, not even with swaps. Another kind or other dates could work.`
+  return `${who} has ${times(a.changesNow)} and nothing better fits with these dates.`
+}
+
 /** Which of several good answers, and why. Null: use the first */
 async function aiPick(r: Read, id: string, a: Answer): Promise<{ pick: number; why: string } | null> {
   const kind = (item: string | null) => { const k = r.world.rooms.find(x => x.id === item)?.kind; return k ? r.label.get(k) ?? 'a room' : 'no room' }
@@ -190,7 +198,7 @@ export async function runMatching(db: SupabaseClient, only?: string): Promise<Ma
         const row = {
           for_stay: s.id, kind, moves: chosen?.moves ?? [], problem, want: ask?.want ?? null, asked_by: ask?.by ?? null,
           // The numbers are always ours; the AI only adds why it chose this one
-          why: chosen ? [plainWhy(r, s.id, a, chosen, ask?.want ?? null), ai?.why].filter(Boolean).join(' ') : null, by_ai: !!ai,
+          why: chosen ? [plainWhy(r, s.id, a, chosen, ask?.want ?? null), ai?.why].filter(Boolean).join(' ') : plainProblem(r, s.id, a, problem ?? '', ask?.want ?? null), by_ai: !!ai,
           hints: { ...(a.wait ? { wait: a.wait } : {}), ...(a.dates && a.dates.changes < (chosen?.changes ?? Infinity) ? { dates: a.dates } : {}) },
           changes_now: a.changesNow, changes: chosen?.changes ?? a.changesNow, was_key: was, moves_key: chosen ? movesKey(chosen.moves) : mk,
         }

@@ -186,6 +186,11 @@ const SAID: [RegExp, string, string][] = [
   [/^schedule set cell: day (.+?), duty (.+), names (.+)$/, '$2 on $1: $3', '$2 el $1: $3'],
   [/^add to deliverables: title (.+?)(, .*)?$/, 'new task: $1$2', 'tarea nueva: $1$2'],
   [/^add to circle join requests: circle ([\w-]+).*$/, 'you asked to join $1', 'pediste entrar en $1'],
+  // The short code keeps two waiting suggestions apart: a yes finds its change by these words
+  [/^room suggestion apply: id (\w{4}).*$/, 'make these room changes (suggestion $1)', 'hacer estos cambios de habitaci\u00f3n (sugerencia $1)'],
+  [/^room suggestion undo: .*$/, 'put everyone back in the room they had', 'devolver a todos a la habitaci\u00f3n que ten\u00edan'],
+  [/^room suggestion no: .*$/, 'turned that room suggestion down', 'descart\u00e9 esa sugerencia de habitaci\u00f3n'],
+  [/^room ask: stay (?:PROTO-\d+ of )?(.+?)(?:, want .*)?$/, 'looking for a better room for $1, ask me again in a minute', 'busco una habitaci\u00f3n mejor para $1, preg\u00fantame otra vez en un minuto'],
   [/^guest facts save: title (.+?), text ([^]+)$/, 'tell guests about $1: $2', 'decir a los huéspedes sobre $1: $2'],
 ]
 /** What was done or waits, readable: the facts stay the database's, only the way of saying them changes */

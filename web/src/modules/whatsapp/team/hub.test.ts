@@ -173,6 +173,8 @@ test('what was done reads like something a person says', () => {
   assert.equal(said('schedule set cell: day 2026-12-31, duty Dinner, names Mia, Ned'), 'Dinner on Thu 31 Dec: Mia, Ned')
   assert.equal(said('add to deliverables: title Clean the stove, due date 2026-12-31, assignee Mia, assignee name Mia'), 'new task: Clean the stove, due date Thu 31 Dec, assignee Mia')
   assert.equal(said('payment received: stay stay PROTO-1 of Mia, amount 300'), 'payment received: stay PROTO-1 of Mia, amount 300')
+  assert.equal(said('room suggestion apply: id daff5a6a-e518-4493-9356-1504be29bef6'), 'make these room changes (suggestion daff)')
+  assert.equal(said('room ask: stay PROTO-1 of Dana Test, want R'), 'looking for a better room for Dana Test, ask me again in a minute')
   assert.equal(said('add to events: title X, starts at 2027-01-09T01:00:00+00:00'), 'add to events: title X, starts at 2027-01-09T01:00:00+00:00')
   // A yes still finds what was offered in those words
   const w = [{ id: 'w', label: 'chat say: topic General, text "Pizza at 7"' }]

@@ -58,7 +58,7 @@ function Card({ s, view, admin, onDone }: { s: Suggestion; view: MatchView; admi
         <b translate="no">{who}</b> <span className="sty-quiet">{stay && dates(stay.from, stay.to)}</span>
         {s.moves.length > 0 && <span className="rm-gain">{s.moves[0].was.every(l => !l.item) ? 'Gets a room' : <>{changesText(s.changes_now)} → {changesText(s.changes)}</>}</span>}
       </div>
-      {s.why && <p className="rm-why">{s.why}{s.by_ai && <span className="rm-ai" title="The AI chose between several plans that all fit"><Icon name="spark" size={12} /> AI</span>}</p>}
+      {s.why && s.moves.length > 0 && <p className="rm-why">{s.why}{s.by_ai && <span className="rm-ai" title="The AI chose between several plans that all fit"><Icon name="spark" size={12} /> AI</span>}</p>}
       {s.problem === 'kind' && <p className="rm-why">What kind of room should they have?</p>}
       {s.problem === 'none' && <p className="rm-why">{kind ? <>No {kind} fits, not even with swaps.</> : 'No room of their kind fits, not even with swaps.'} Pick another kind, or other dates.</p>}
       {s.problem === 'best' && <p className="rm-why">This is the best that fits: {changesText(s.changes_now)}.</p>}
