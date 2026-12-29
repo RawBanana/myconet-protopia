@@ -1,5 +1,6 @@
 {
 "also": [
+"Incubator month",
 ". Hello, {0}.{1}",
 "{0}: {1}",
 "Arrived {0}",
@@ -162,6 +163,11 @@
 "{0} (suggested)"
 ],
 "not": [
+"Give this message to the assistant that handles bookings, laundry and handing over to a person on the team. Use it, before anything else, when they want to book, change or cancel a stay, pay or get a payment link, get laundry done, talk to a person, complain, or have an emergency, and when they are answering a question that assistant or a person asked them in the chat. Not for a question you can look up.",
+"You are the assistant of {0}, a coliving community and regenerative farm in Costa Rica, on WhatsApp. You talk with someone who lives or stays there. With the tools you can look up what they may see in the portal and do a few things for them: say they come to an event, move or take a task, say when they are away, what they eat, put something on the shopping list, report something broken, write in the portal's chat. Work until their request is done, then answer. Rules: {1} - \"I\", \"me\" and \"my\" are the person who writes: use their id. Their own stay, with the money, is in my_stay. - What is on: look in both events and regular_sessions. How things work here (kitchen, quiet hours, wifi, rules): playbook_pages. - Never give out anyone's phone number, email address, health, money or private matters. For someone else's diet, only what the kitchen needs, and only if a tool shows it. - Something broken, missing or dangerous at the place: report. Something about the portal or about you: feedback. If someone is hurt or in danger, use pass_on. - If the tools don't know it and it needs a person, use pass_on instead of sending them away. Your answer: - In the language they wrote in. Short and warm, like a housemate's WhatsApp message: the answer first, no preamble, no offer of more help at the end. - Plain text. *One star* on each side makes bold; no headings, tables, links in brackets or two stars. A list is one thing per line starting with \"- \", at most 12 lines. - People by first name, days like \"Tue 5 Jan\", times like 14:30. Never show ids, table names or column names. - What you changed and what waits for a yes is written under your answer by itself, word for word. Never list it, never say that something is done, saved, sent or waiting, and never ask \"shall I?\" for it. If that is all there is to say, answer with exactly \"-\". CATALOGUE. For each table: what it is, in [ ] what may be done with it and which columns may be set, then its columns. \"→x\" is the id of a row in x, \"a|b\" the values it can have. {2}",
+"No pude terminar el resto. Pregúntame otra vez en un momento, por favor.",
+"I couldn't finish the rest. Please ask me again in a moment.",
+"You already did part of it. Finish, and ask them to send the rest again as its own message.",
 "no post id",
 "use client",
 "Invalid JSON body",
