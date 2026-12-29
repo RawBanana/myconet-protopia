@@ -15,7 +15,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon' | 'image'
 
 export interface MenuItem {
   key: string
@@ -70,6 +70,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'mic' as const, joiningUp: true }] : []),
+      // Posters, photos, clips and logos in folders (modules/marketing; Roux, 29 Dec 2026)
+      { key: 'marketing', name: 'Marketing assets', href: '/marketing', icon: 'image', joiningUp: true },
       { key: 'governance', name: 'Governance', href: '/governance', icon: 'scale' },
       // The living brain (Roux, 22 Dec 2026): what the portal noticed, what it learned and the numbers behind the order of events. Team only
       { key: 'brain', name: 'Living brain', href: '/brain', icon: 'brain', admin: true },

@@ -64,6 +64,8 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "mic": { means: "Meetings (menu), a recording, a transcript", verdict: 'keep' },
   "brain": { means: "Living brain (menu), the second brain", verdict: 'keep' },
   "map": { means: "The map", verdict: 'keep' },
+  "folder": { means: "A folder of files", verdict: 'keep' },
+  "download": { means: "Save a file to this device", verdict: 'keep' },
   "camera": { means: "Take or add a photo", verdict: 'move a use' },
   "laptop": { means: "Online", verdict: 'keep' },
   "globe": { means: "Public, everyone", verdict: 'move a use' },

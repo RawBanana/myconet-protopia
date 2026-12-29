@@ -426,3 +426,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: asked for by Roux for Protopia's handovers.
 - Files: `web/src/modules/accounts/`, `web/src/app/admin/accounts/`, `PeopleTabs.tsx`, `core/lib/nav.ts`, `LiveRefresh.tsx` (two reads), `modules/ties/`, `LEXICON.md`, `instance/migrations/20270407900000_protopia_accounts.sql`, `supabase/tests/accounts-boundary.sql`.
 - Core later? Could be, once used.
+
+## 2026-12-29: Marketing assets (Roux)
+- What: `/marketing`, posters, photos, clips and logos in folders, with approval and a public link.
+- Why only here: asked for by Roux for Protopia's posts; accepted people are Protopia's own rule.
+- Files: `web/src/modules/marketing/`, `web/src/app/marketing/`, `web/src/app/api/marketing/`, `core/lib/nav.ts`, `core/lib/places.ts`, `core/components/v4/icons.ts` and `icon-meanings.ts` (folder, download), `core/types/supabase.ts`, `LEXICON.md`, `design/`, `instance/migrations/20270415900000_protopia_marketing_assets.sql`, `supabase/tests/marketing-assets-boundary.sql`.
+- Core later? Could be, once used.

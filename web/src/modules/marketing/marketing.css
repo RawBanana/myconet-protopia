@@ -1,0 +1,40 @@
+/* Marketing assets (modules/marketing): two tiles a row on a phone, everything to tap at least 44px high */
+.mkt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.mkt-bar > .v4-input { flex: 1 1 220px; max-width: 360px; min-width: 0; min-height: 44px; }
+.mkt-bar .v4-chiprow { margin: 0; }
+.mkt-bar .v4-chip, .mkt-path .v4-btn { min-height: 44px; }
+.mkt--over { outline: 3px dashed var(--blue-ink); outline-offset: -6px; border-radius: 24px; }
+
+.mkt-path { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 8px; font-size: 15px; }
+.mkt-path > button:not(.v4-btn) { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--blue-ink); cursor: pointer; }
+.mkt-path b { font-weight: 600; overflow-wrap: anywhere; }
+.mkt-path > span { color: var(--ink-3); }
+
+.mkt-grid { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr)); gap: 16px 12px; }
+@media (max-width: 640px) { .mkt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mkt-tile { display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mkt-tile:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 3px; border-radius: 16px; }
+.mkt-pic { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 4px; border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--rule-soft); color: var(--ink-3); }
+.mkt-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mkt-tile--folder .mkt-pic { aspect-ratio: 4 / 3; }
+.mkt-tile--folder .mkt-pic img { object-fit: cover; }
+.mkt-pic i { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-style: normal; font-weight: 600; }
+.mkt-tile b { display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 1.35; font-weight: 550; overflow-wrap: anywhere; }
+.mkt-tile b svg { flex: none; }
+.mkt-tile small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); }
+.mkt-hint { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+
+.mkt-show { display: grid; place-items: center; min-height: 160px; margin-bottom: 12px; border-radius: 16px; overflow: hidden; background: var(--bg-2, #f6f7fa); }
+.mkt-show img, .mkt-show video { display: block; max-width: 100%; max-height: 56vh; }
+.mkt-do { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.mkt-do:empty { display: none; }
+.mkt-do .v4-btn { min-height: 44px; }
+.mkt-posted { margin: 0 0 16px; padding: 14px; border-radius: 16px; background: var(--bg-2, #f6f7fa); }
+.mkt-words { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.mkt-pick { position: relative; display: grid; gap: 4px; place-items: center; min-height: 112px; padding: 16px; border-radius: 16px; border: 2px dashed var(--rule); text-align: center; cursor: pointer; }
+.mkt-pick:focus-within { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.mkt-pick b { font-size: 15px; }
+.mkt-pick small { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+.mkt-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.mkt-wrong { margin: 6px 0 0; padding-left: 18px; }

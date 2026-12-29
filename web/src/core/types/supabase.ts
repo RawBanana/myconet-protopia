@@ -1822,6 +1822,119 @@ export type Database = {
         }
         Relationships: []
       }
+      marketing_assets: {
+        Row: {
+          bytes: number
+          caption: string | null
+          created_at: string
+          created_by: string | null
+          folder_id: string
+          height: number | null
+          id: string
+          name: string
+          path: string
+          posted_on: string | null
+          posted_where: string | null
+          public_link: boolean
+          small_path: string | null
+          status: string
+          updated_at: string
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: number
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          folder_id: string
+          height?: number | null
+          id?: string
+          name: string
+          path: string
+          posted_on?: string | null
+          posted_where?: string | null
+          public_link?: boolean
+          small_path?: string | null
+          status?: string
+          updated_at?: string
+          width?: number | null
+        }
+        Update: {
+          bytes?: number
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          folder_id?: string
+          height?: number | null
+          id?: string
+          name?: string
+          path?: string
+          posted_on?: string | null
+          posted_where?: string | null
+          public_link?: boolean
+          small_path?: string | null
+          status?: string
+          updated_at?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_assets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_assets_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_folders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          parent_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          parent_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          parent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_folders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trail_stops: {
         Row: {
           answer: string | null

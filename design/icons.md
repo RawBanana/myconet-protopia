@@ -76,6 +76,8 @@ Changes marked **Done here** are in this branch and only show with `"designRevie
 | `mic` | Meetings (menu), a recording, a transcript | 1 | m18-meetings/MeetingDetail | keep | **Done:** Meetings in the menu (23 Dec 2026). |
 | `brain` | Living brain (menu), the second brain | 3 | m18-meetings/MeetingDetail×3 | keep | Jargon for newcomers: always with "second brain". |
 | `map` | The map | 8 | m04-blueprint/AboutV4×2, m15-bookings/BookingsV4×2, m19-map/MapV4×2, v4/SiteMap, SpaceTabs | keep |  |
+| `folder` | A folder of files | 1 | marketing/MarketingView | keep | |
+| `download` | Save a file to this device | 1 | marketing/AssetDialog | keep | |
 | `camera` | Take or add a photo | 6 | m14-events/EventsClient×2, admin/UsersAdminClient, m14-events/CalendarFeedsModal, m01-network/ProfilePage, app/profile/edit/page | keep, move a use | Also Look and feel (admin), where Blueprint uses `image`: two icons for one meaning. Use `image`. **Done here:** Admin › Look and feel now `image`. |
 | `laptop` | Online | 4 | m14-events/CalendarViews×2, m04-blueprint/AboutV4, m14-events/EventDetailModal | keep |  |
 | `globe` | Public, everyone | 9 | m14-events/CalendarViews×2, m04-blueprint/AboutV4×2, assistant/DocumentKindPicker, m04-blueprint/DocumentsStep, m04-blueprint/BlueprintClient, m14-events/EventDetailModal, home/HomeClient | keep, move a use | Also Land size (Blueprint, Home), Water (About) and a governance topic. Water has `drop`; land size `tree` (as on About). **Done here:** About › Water now `drop`. |
