@@ -1,23 +1,32 @@
 'use client'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, Icon } from '@/core/components/v4'
+import { Button, Icon, type IconName } from '@/core/components/v4'
 import { ModalShell } from '@/core/components/ModalShell'
 import { colorForId, fmtDate, initialForName } from '@/core/lib/format'
-import { chatDb, onPing, refreshHome, useHome, useLive } from './live'
-import { audienceOf, follows, mentionAt, mentioned, merge, pieces, REACTIONS, type ChatHome, type Message, type NotifyLevel, type Person, type Topic } from './lib'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { chatDb, onPing, refreshHome, useHome, useLive, useTyping } from './live'
+import { audienceOf, follows, gifLink, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
 import { keepPushMine, pushState, turnPushOff, turnPushOn, type PushState } from './push-client'
 import TopicDialog from './TopicDialog'
+import AiRoom from './AiRoom'
+import GifPicker, { measureGif } from './GifPicker'
+import { Dots, Tile, useGrow } from './bits'
 import './chat.css'
 
 /**
  * The community chat: topics on the left, the open topic's messages on the right (one at a time on a phone). Messages arrive
- * live (./live.ts); a topic you've opened stays in memory, so going back to it is instant.
+ * live (./live.ts); a topic you've opened stays in memory, so going back to it is instant. First in the list is one's own chat
+ * with the assistant (./AiRoom.tsx), at /chat?ask or /chat?ask=<conversation>.
  */
-export default function ChatPage({ first, opened, messages: firstMessages }: { first: ChatHome; opened: string | null; messages: Message[] | null }) {
+export default function ChatPage({ first, opened, ask: firstAsk, messages: firstMessages }: {
+  first: ChatHome; opened: string | null; ask: string | null; messages: Message[] | null
+}) {
   const home = useHome(first)!
   const live = useLive()
   const [slug, setSlug] = useState(opened)
-  const topic = home.topics.find(t => t.slug === slug) ?? null
+  // The assistant's conversation that's open: '' a new one, null when a topic or the list is on screen
+  const [ask, setAsk] = useState(firstAsk)
+  const topic = ask === null ? home.topics.find(t => t.slug === slug) ?? null : null
   const [byTopic, setByTopic] = useState<Record<string, Message[]>>(() => {
     const t = first.topics.find(x => x.slug === opened)
     return t && firstMessages ? { [t.id]: firstMessages } : {}
@@ -46,12 +55,16 @@ export default function ChatPage({ first, opened, messages: firstMessages }: { f
   }), [id, load])
 
   const open = useCallback((next: string | null) => {
-    setSlug(next)
+    setSlug(next); setAsk(null)
     window.history.pushState(null, '', next ? `/chat?t=${next}` : '/chat')
+  }, [])
+  const openAsk = useCallback((next: string, replace = false) => {
+    setAsk(next)
+    window.history[replace ? 'replaceState' : 'pushState'](null, '', next ? `/chat?ask=${next}` : '/chat?ask')
   }, [])
   // Back and forward, a notification tapped while the chat is open, and on a computer the first topic opens by itself
   useEffect(() => {
-    const read = () => setSlug(new URLSearchParams(window.location.search).get('t'))
+    const read = () => { const q = new URLSearchParams(window.location.search); setSlug(q.get('t')); setAsk(q.get('ask')) }
     const tapped = (e: MessageEvent) => { if (typeof e.data?.chat === 'string') open(e.data.chat) }
     window.addEventListener('popstate', read)
     navigator.serviceWorker?.addEventListener('message', tapped)
@@ -59,7 +72,7 @@ export default function ChatPage({ first, opened, messages: firstMessages }: { f
   }, [open])
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search)
-    if (!wanted.get('t') && window.matchMedia('(min-width: 961px)').matches && first.topics[0]) {
+    if (!wanted.get('t') && !wanted.has('ask') && window.matchMedia('(min-width: 961px)').matches && first.topics[0]) {
       window.history.replaceState(null, '', `/chat?t=${first.topics[0].slug}`)
       setSlug(first.topics[0].slug) // eslint-disable-line react-hooks/set-state-in-effect -- only the browser knows its width
     }
@@ -67,17 +80,22 @@ export default function ChatPage({ first, opened, messages: firstMessages }: { f
   }, [first])
 
   return (
-    <div className={`chat${topic ? ' chat--open' : ''}`}>
+    <div className={`chat${topic || ask !== null ? ' chat--open' : ''}`}>
       <aside className="chat-topics" aria-label="Topics">
         <div className="chat-topics__head">
-          <b>Topics</b>
+          <b>Chats</b>
           {!live && <span className="chat-off" role="status">Reconnecting…</span>}
           {home.admin && <button type="button" className="chat-ic" onClick={() => setEditing('new')} aria-label="Add a topic" title="Add a topic"><Icon name="plus" size={16} /></button>}
         </div>
+        <button type="button" className={`chat-topic${ask !== null ? ' on' : ''}`} aria-current={ask !== null ? 'true' : undefined} onClick={() => openAsk('')}>
+          <Tile icon="spark" ai />
+          <span className="chat-topic__name"><b>Ask {COMMUNITY_NAME}</b></span>
+          <span className="chat-topic__last">Answers from the assistant</span>
+        </button>
         {home.topics.map(t => <TopicRow key={t.id} t={t} on={t.id === id} onOpen={() => open(t.slug)} />)}
       </aside>
 
-      {topic ? (
+      {ask !== null ? <AiRoom chat={ask} onOpen={openAsk} onBack={() => open(null)} /> : topic ? (
         <Room key={topic.id} home={home} topic={topic} messages={byTopic[topic.id]} error={error} onBack={() => open(null)}
           put={put} drop={drop} onEditTopic={() => setEditing(topic)} />
       ) : (
@@ -92,13 +110,25 @@ export default function ChatPage({ first, opened, messages: firstMessages }: { f
 
 function TopicRow({ t, on, onOpen }: { t: Topic; on: boolean; onOpen: () => void }) {
   const quiet = t.notify !== 'all'
+  const zone = useZone()
   return (
     <button type="button" className={`chat-topic${on ? ' on' : ''}${t.unread ? ' new' : ''}`} aria-current={on ? 'true' : undefined} onClick={onOpen}>
+      <Tile icon={topicIcon(t)} />
       <span className="chat-topic__name"><b>{t.name}</b>{t.audience !== 'community' && <Icon name="lock" size={13} label={`Only ${audienceOf(t.audience).label.toLowerCase()}`} />}</span>
       <span className="chat-topic__last">{t.last ? `${t.last.mine ? 'You' : t.last.name.split(' ')[0]}: ${t.last.body}` : t.about}</span>
+      {t.last && <span className="chat-topic__at">{whenShort(t.last.at, zone)}</span>}
       {t.mentions > 0 ? <span className="chat-n">@{t.mentions}</span> : t.unread > 0 && !on && <span className={`chat-n${quiet ? ' chat-n--quiet' : ''}`}>{t.unread > 99 ? '99+' : t.unread}</span>}
     </button>
   )
+}
+
+/** The first topics have a mark of their own; the rest say who is in them */
+const MARKS: Record<string, IconName> = { general: 'chat', arriving: 'briefcase', house: 'home', ideas: 'sun', team: 'shield' }
+const topicIcon = (t: Topic): IconName => MARKS[t.slug] ?? (t.audience === 'team' ? 'shield' : t.audience === 'community' ? 'chat' : 'home')
+/** The time today, the day before that */
+const whenShort = (at: string, zone: string | undefined) => {
+  const o = { timeZone: zone }
+  return fmtDate(at, 'year', o) === fmtDate(new Date(), 'year', o) ? fmtDate(at, 'time', o) : fmtDate(at, 'day', o)
 }
 
 const noop = () => () => {}
@@ -118,8 +148,22 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
   const [newFrom] = useState(() => (topic.unread ? topic.seen : null))
   const scroller = useRef<HTMLDivElement>(null)
   const [away, setAway] = useState(false)
+  const typing = useTyping(topic.id, home.me)
+  const [people, setPeople] = useState<Person[] | null>(null)
   const list = useMemo(() => messages ?? [], [messages])
   const lastId = list.reduce((n, m) => Math.max(n, m.id), 0)
+
+  const asked = useRef(false)
+  const wantPeople = useCallback(() => {
+    if (asked.current) return
+    asked.current = true
+    void chatDb().rpc('chat_people', { p_topic: topic.id }).then(({ data }) => { if (data) setPeople(data as Person[]); else asked.current = false })
+  }, [topic.id])
+  // Someone who hasn't written here yet: their name comes from the topic's people
+  const known = (x: string) => list.find(m => m.author === x)?.name ?? people?.find(p => p.id === x)?.name
+  const stranger = typing.ids.some(x => !known(x))
+  useEffect(() => { if (stranger) wantPeople() }, [stranger, wantPeople])
+  const typers = typing.ids.map(x => known(x) ?? 'Someone')
 
   // Seen: on the screen, in a tab someone is looking at
   const seen = useRef(topic.seen)
@@ -146,21 +190,21 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
     setOlder(got.length < 50 ? 'none' : 'maybe')
   }
 
-  const send = async (body: string, chosen: string[], again?: Message) => {
+  const send = async (body: string, chosen: string[], gif: Gif | null = null, again?: Message) => {
     const ref = again?.ref ?? crypto.randomUUID()
-    const answering = again ? again.reply : reply && { id: reply.id, name: reply.name, body: reply.body.slice(0, 160), removed: false }
+    const answering = again ? again.reply : reply && { id: reply.id, name: reply.name, body: reply.body.slice(0, 160) || 'GIF', removed: false }
     const mentions = again?.mentions ?? chosen.map(x => ({ id: x, name: '' }))
     const mine: Message = {
       id: again?.id ?? -Date.now(), topic: topic.id, author: home.me, name: 'You', avatar: null, body, at: again?.at ?? new Date().toISOString(),
-      edited: false, removed: false, ref, reply: answering || null, mentions, reactions: [], reports: 0, state: 'sending',
+      edited: false, removed: false, ref, reply: answering || null, mentions, gif, reactions: [], reports: 0, state: 'sending',
     }
     put(topic.id, [mine])
-    setReply(null); setNote('')
+    setReply(null); setNote(''); typing.done()
     if (scroller.current) scroller.current.scrollTop = 0
     try {
       const res = await fetch('/api/chat/send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: topic.id, body, ref, reply: answering ? answering.id : null, mentions: mentions.map(m => m.id) }),
+        body: JSON.stringify({ topic: topic.id, body, ref, reply: answering ? answering.id : null, mentions: mentions.map(m => m.id), ...(gif ? { gif } : {}) }),
       })
       const got = await res.json() as { message?: Message; error?: string }
       if (!res.ok || !got.message) throw new Error(got.error ?? 'Not sent.')
@@ -183,7 +227,8 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
   return (
     <section className="chat-room" aria-label={topic.name}>
       <header className="chat-head">
-        <button type="button" className="chat-ic chat-back" onClick={onBack} aria-label="All topics"><Icon name="left" size={20} /></button>
+        <button type="button" className="chat-ic chat-back" onClick={onBack} aria-label="All chats"><Icon name="left" size={20} /></button>
+        <Tile icon={topicIcon(topic)} />
         <div className="chat-head__txt">
           <h2>{topic.name}</h2>
           <p>{audienceOf(topic.audience).label}{topic.about && ` · ${topic.about}`}</p>
@@ -208,26 +253,35 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
             const prev = list[i - 1]
             const day = fmtDate(m.at, 'year', { timeZone: zone })
             const newDay = !prev || fmtDate(prev.at, 'year', { timeZone: zone }) !== day
+            const next = list[i + 1]
+            const last = !next || !follows(m, next) || fmtDate(next.at, 'year', { timeZone: zone }) !== day
             const newHere = newFrom !== null && m.id > newFrom && m.author !== home.me && !list.slice(0, i).some(x => x.id > newFrom && x.author !== home.me)
             return (
               <div key={m.ref}>
                 {newDay && <div className="chat-day"><span>{fmtDate(m.at, 'weekday', { timeZone: zone, yearIfOther: true })}</span></div>}
                 {newHere && <div className="chat-new"><span>New</span></div>}
-                <Bubble m={m} me={home.me} admin={home.admin} zone={zone} joined={!newDay && !newHere && follows(prev, m)}
+                <Bubble m={m} me={home.me} admin={home.admin} zone={zone} joined={!newDay && !newHere && follows(prev, m)} last={last}
                   onReply={() => { setChanging(null); setReply(m) }} onEdit={() => { setReply(null); setChanging(m) }}
                   onReact={e => act('chat_react', { p_id: m.id, p_emoji: e })} onRemove={() => act('chat_remove', { p_id: m.id })}
                   onReport={async () => { if (await act('chat_report', { p_id: m.id })) setNote('Thanks. The admins will look at it.') }}
-                  onAgain={() => void send(m.body, [], m)} onDrop={() => drop(topic.id, m.id)} />
+                  onAgain={() => void send(m.body, [], m.gif, m)} onDrop={() => drop(topic.id, m.id)} />
               </div>
             )
           })}
+          {typers.length > 0 && <div className="chat-typing" role="status"><Dots /><span>{typingWords(typers)}</span></div>}
         </div>
       </div>
-      {away && <button type="button" className="chat-down" onClick={() => { if (scroller.current) scroller.current.scrollTop = 0 }}><Icon name="down" size={16} />Newest</button>}
+      {away && <button type="button" className="chat-down" aria-label="To the newest message" title="To the newest message" onClick={() => { if (scroller.current) scroller.current.scrollTop = 0 }}><Icon name="down" size={20} /></button>}
       {note && <p className="chat-note" role="status">{note}<button type="button" className="chat-ic" onClick={() => setNote('')} aria-label="Close"><Icon name="x" size={16} /></button></p>}
-      <Composer key={changing?.id ?? 'new'} topic={topic} reply={reply} changing={changing} onCancel={() => { setReply(null); setChanging(null) }}
+      <Composer key={changing?.id ?? 'new'} topic={topic} reply={reply} changing={changing} people={people} admin={home.admin} wantPeople={wantPeople} onTyped={typing.typed} onCancel={() => { setReply(null); setChanging(null) }}
+        onGif={g => void send('', [], g)}
         onSend={async (body, ids) => {
-          if (!changing) { void send(body, ids); return true }
+          if (!changing) {
+            // A link to a GIF, on its own, is sent as the GIF
+            const link = gifLink(body), gif = link ? await measureGif(link) : null
+            void send(gif ? '' : body, ids, gif)
+            return true
+          }
           const ok = await act('chat_edit', { p_id: changing.id, p_body: body })
           if (ok) setChanging(null)
           return ok
@@ -241,8 +295,8 @@ function Face({ id, name, avatar }: Person) {
     : <span className="chat-av" style={{ background: colorForId(id) }} aria-hidden="true">{initialForName(name)}</span>
 }
 
-function Bubble({ m, me, admin, zone, joined, onReply, onEdit, onReact, onRemove, onReport, onAgain, onDrop }: {
-  m: Message; me: string; admin: boolean; zone: string | undefined; joined: boolean
+function Bubble({ m, me, admin, zone, joined, last, onReply, onEdit, onReact, onRemove, onReport, onAgain, onDrop }: {
+  m: Message; me: string; admin: boolean; zone: string | undefined; joined: boolean; last: boolean
   onReply: () => void; onEdit: () => void; onReact: (e: string) => void; onRemove: () => void; onReport: () => void; onAgain: () => void; onDrop: () => void
 }) {
   const mine = m.author === me
@@ -257,21 +311,33 @@ function Bubble({ m, me, admin, zone, joined, onReply, onEdit, onReact, onRemove
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc) }
   }, [menu])
+  // Towards the middle of the messages, where there's room for it
+  const openMenu = () => {
+    const el = box.current
+    if (!el) return
+    const room = el.closest('.chat-scroll')!.getBoundingClientRect(), at = el.getBoundingClientRect()
+    const way = at.top + at.height / 2 > room.top + room.height / 2 ? 'up' : 'down'
+    setMenu(o => (o ? false : way)); setSure(false)
+  }
   const does = (f: () => void) => () => { setMenu(false); setSure(false); f() }
   const time = fmtDate(m.at, 'time', { timeZone: zone })
   const toMe = m.mentions.some(x => x.id === me)
   return (
-    <div ref={box} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${m.state ? ` ${m.state}` : ''}${toMe ? ' tome' : ''}`}>
+    <div ref={box} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${last ? ' last' : ''}${m.state ? ` ${m.state}` : ''}${toMe ? ' tome' : ''}`}>
       {!mine && (joined ? <span className="chat-av chat-av--gap" /> : <Face id={m.author} name={m.name} avatar={m.avatar} />)}
       <div className="chat-msg__col">
         {!joined && !mine && <div className="chat-msg__who"><b>{m.name}</b></div>}
-        <div className="chat-bubble">
+        <div className={`chat-bubble${m.gif && !m.body && !m.removed ? ' chat-bubble--gif' : ''}`} title={fmtDate(m.at, 'weekdayTime', { timeZone: zone })} onClick={e => {
+          // On a phone a tap on the message opens what you can do with it
+          if (!m.state && !m.removed && window.matchMedia('(hover: none)').matches && !(e.target as HTMLElement).closest('a, button')) openMenu()
+        }}>
           {m.removed ? <i className="chat-gone">Message removed</i> : <>
             {m.reply && <div className="chat-quote"><b>{m.reply.name}</b><span>{m.reply.removed ? 'Message removed' : m.reply.body}</span></div>}
-            <p>{pieces(m.body, m.mentions.map(x => x.name)).map((p, i) => p.kind === 'link' ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer nofollow">{p.text}</a>
-              : p.kind === 'mention' ? <b key={i} className="chat-at">{p.text}</b> : p.text)}</p>
+            {m.gif && <img className="chat-gif" src={m.gif.url} width={m.gif.w} height={m.gif.h} alt={m.gif.alt || 'GIF'} loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+            {m.body && <p>{pieces(m.body, m.mentions.map(x => x.name)).map((p, i) => p.kind === 'link' ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer nofollow">{p.text}</a>
+              : p.kind === 'mention' ? <b key={i} className="chat-at">{p.text}</b> : p.text)}</p>}
           </>}
-          <small>{m.edited && !m.removed && 'edited · '}{m.state === 'sending' ? 'Sending…' : time}{m.reports > 0 && ` · reported by ${m.reports}`}</small>
+          {(last || m.edited || m.state || m.reports > 0) && <small>{m.edited && !m.removed && 'edited · '}{m.state === 'sending' ? <Dots label="Sending" /> : time}{m.reports > 0 && ` · reported by ${m.reports}`}</small>}
         </div>
         {m.reactions.length > 0 && <div className="chat-reacts">
           {m.reactions.map(r => <button key={r.emoji} type="button" className={r.mine ? 'on' : undefined} aria-pressed={r.mine} title={r.names.join(', ')}
@@ -279,16 +345,14 @@ function Bubble({ m, me, admin, zone, joined, onReply, onEdit, onReact, onRemove
         </div>}
         {m.state === 'failed' && <div className="chat-failed">Not sent. <button type="button" onClick={onAgain}>Try again</button> <button type="button" onClick={onDrop}>Delete</button></div>}
       </div>
-      {!m.state && !m.removed && <button type="button" className="chat-ic chat-more" aria-label={`React, reply and more: ${m.name}, ${time}`} aria-expanded={!!menu} onClick={e => {
-        // Towards the middle of the messages, where there's room for it
-        const room = e.currentTarget.closest('.chat-scroll')!.getBoundingClientRect(), at = e.currentTarget.getBoundingClientRect()
-        const way = at.top + at.height / 2 > room.top + room.height / 2 ? 'up' : 'down'
-        setMenu(o => (o ? false : way)); setSure(false)
-      }}><Icon name="down" size={16} /></button>}
+      {!m.state && !m.removed && <div className="chat-tools" data-open={menu ? '' : undefined}>
+        <button type="button" className="chat-ic chat-quick" aria-label={`Reply to ${m.name}, ${time}`} title="Reply" onClick={onReply}><Icon name="undo" size={16} /></button>
+        <button type="button" className="chat-ic chat-more" aria-label={`React, reply and more: ${m.name}, ${time}`} title="React and more" aria-expanded={!!menu} onClick={openMenu}><Icon name="down" size={16} /></button>
+      </div>}
       {menu && <div className={`chat-menu chat-menu--${menu}`} role="group" aria-label="Message">
         <div className="chat-menu__reacts">{REACTIONS.map(e => <button key={e} type="button" onClick={does(() => onReact(e))} aria-label={`React ${e}`}>{e}</button>)}</div>
         <button type="button" onClick={does(onReply)}><Icon name="undo" size={16} />Reply</button>
-        {mine && <button type="button" onClick={does(onEdit)}><Icon name="pencil" size={16} />Edit</button>}
+        {mine && m.body && <button type="button" onClick={does(onEdit)}><Icon name="pencil" size={16} />Edit</button>}
         {!mine && !admin && <button type="button" onClick={does(onReport)}><Icon name="flag" size={16} />Report to the admins</button>}
         {(mine || admin) && (sure
           ? <button type="button" className="danger" onClick={does(onRemove)}><Icon name="trash" size={16} />Yes, remove it for everyone</button>
@@ -300,11 +364,12 @@ function Bubble({ m, me, admin, zone, joined, onReply, onEdit, onReact, onRemove
 
 const drafts = new Map<string, string>()
 
-function Composer({ topic, reply, changing, onCancel, onSend }: {
-  topic: Topic; reply: Message | null; changing: Message | null; onCancel: () => void; onSend: (body: string, mentions: string[]) => Promise<boolean>
+function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, onCancel, onGif, onSend }: {
+  topic: Topic; reply: Message | null; changing: Message | null; people: Person[] | null; admin: boolean; wantPeople: () => void; onTyped: () => void
+  onCancel: () => void; onGif: (g: Gif) => void; onSend: (body: string, mentions: string[]) => Promise<boolean>
 }) {
   const [text, setText] = useState(changing ? changing.body : drafts.get(topic.id) ?? '')
-  const [people, setPeople] = useState<Person[] | null>(null)
+  const [gifs, setGifs] = useState(false)
   const [chosen, setChosen] = useState<Person[]>([])
   const [at, setAt] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
@@ -314,23 +379,18 @@ function Composer({ topic, reply, changing, onCancel, onSend }: {
   useEffect(() => { if (!changing) drafts.set(topic.id, text) }, [text, topic.id, changing])
   useLayoutEffect(() => {
     const el = box.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
-    if (caret.current !== null) { el.setSelectionRange(caret.current, caret.current); caret.current = null }
+    if (el && caret.current !== null) { el.setSelectionRange(caret.current, caret.current); caret.current = null }
   }, [text])
+  useGrow(box, text)
   useEffect(() => { if (reply || changing) box.current?.focus() }, [reply, changing])
 
-  const asked = useRef(false)
   const type = (value: string, cursor: number) => {
     setText(value)
+    if (value.trim() && !changing) onTyped()
     // Someone's name isn't changed when a message is edited: who was told stays as it was
     const next = changing ? null : mentionAt(value, cursor)
     setAt(next); setPick(0)
-    if (next && !asked.current) {
-      asked.current = true
-      void chatDb().rpc('chat_people', { p_topic: topic.id }).then(({ data }) => { if (data) setPeople(data as Person[]); else asked.current = false })
-    }
+    if (next) wantPeople()
   }
   const found = at && people ? people.filter(p => p.name.toLowerCase().split(' ').some((_, i, w) => w.slice(i).join(' ').startsWith(at.query))).slice(0, 6) : []
   const choose = (p: Person) => {
@@ -344,20 +404,25 @@ function Composer({ topic, reply, changing, onCancel, onSend }: {
   const go = async () => {
     const body = text.trim()
     if (!body || body.length > 4000) return
-    if (await onSend(body, mentioned(body, chosen))) { setText(''); setChosen([]); setAt(null) }
+    const ids = mentioned(body, chosen)
+    // The box is free again at once; an edit stays until it's saved
+    if (!changing) { setText(''); setChosen([]); setAt(null) }
+    if (await onSend(body, ids) && changing) setText('')
   }
 
   return (
     <div className="chat-compose">
+      {gifs && <GifPicker admin={admin} onClose={() => setGifs(false)} onPick={g => { setGifs(false); onGif(g) }} />}
       {found.length > 0 && <div className="chat-people" role="listbox" aria-label="Mention someone">
         {found.map((p, i) => <button key={p.id} type="button" role="option" aria-selected={i === pick} className={i === pick ? 'on' : undefined}
           onPointerDown={e => { e.preventDefault(); choose(p) }}><Face {...p} />{p.name}</button>)}
       </div>}
       {(reply || changing) && <div className="chat-replying">
-        <span><b>{changing ? 'Editing your message' : `Replying to ${reply!.name}`}</b>{!changing && ` ${reply!.body.slice(0, 120)}`}</span>
+        <span><b>{changing ? 'Editing your message' : `Replying to ${reply!.name}`}</b>{!changing && ` ${reply!.body.slice(0, 120) || 'GIF'}`}</span>
         <button type="button" className="chat-ic" onClick={onCancel} aria-label="Cancel"><Icon name="x" size={16} /></button>
       </div>}
       <form onSubmit={e => { e.preventDefault(); void go() }}>
+        {!changing && <button type="button" className="chat-gifb" aria-label="Send a GIF" title="Send a GIF" aria-expanded={gifs} onPointerDown={e => e.stopPropagation()} onClick={() => setGifs(o => !o)}>GIF</button>}
         <textarea ref={box} rows={1} value={text} placeholder={`Write in ${topic.name}`} aria-label={`Write in ${topic.name}`} maxLength={4000} enterKeyHint="send"
           onChange={e => type(e.target.value, e.target.selectionStart)}
           onBlur={() => setAt(null)}
@@ -369,10 +434,10 @@ function Composer({ topic, reply, changing, onCancel, onSend }: {
               if (e.key === 'Escape') { setAt(null); return }
             }
             if (e.key === 'Escape') onCancel()
-            // On a phone Enter is a new line; the button sends
-            if (e.key === 'Enter' && !e.shiftKey && !window.matchMedia('(pointer: coarse)').matches) { e.preventDefault(); void go() }
+            // Enter sends, on phones too (Roux, 29 Dec); Shift and Enter makes a new line
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void go() }
           }} />
-        <button type="submit" className="chat-send" disabled={!text.trim()} aria-label={changing ? 'Save' : 'Send'}><Icon name={changing ? 'check' : 'plane'} size={20} /></button>
+        <button type="submit" className="chat-send" disabled={!text.trim()} aria-label={changing ? 'Save' : 'Send'}><Icon name={changing ? 'check' : 'right'} size={20} /></button>
       </form>
       <p className="chat-rule">Speak freely. Nothing racist or illegal.</p>
     </div>
@@ -411,7 +476,7 @@ function Loudness({ topic, onError }: { topic: Topic; onError: (s: string) => vo
   return (
     <div className="chat-loud" ref={box}>
       {device === 'off' || device === 'install'
-        ? <Button variant="secondary" size="sm" icon="bell" onClick={() => setOpen(o => !o)} aria-expanded={open}>Notify me</Button>
+        ? <button type="button" className="chat-notify" aria-label="Notify me" onClick={() => setOpen(o => !o)} aria-expanded={open}><Icon name="bell" size={16} /><span>Notify me</span></button>
         : <button type="button" className="chat-ic" aria-label="Notifications" title="Notifications" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="bell" size={20} /></button>}
       {open && <div className="chat-pop" role="dialog" aria-label="Notifications">
         <fieldset>
@@ -445,7 +510,7 @@ function Reported({ list, topics, onClose, onChange }: { list: Message[]; topics
       {!list.length && <p>Nothing is waiting.</p>}
       {list.map(m => <div key={m.id} className="chat-flagged">
         <small>{m.name} · {topics.find(t => t.id === m.topic)?.name} · reported by {m.reports}</small>
-        <p>{m.body}</p>
+        <p>{m.body || 'GIF'}</p>
         <Button size="sm" variant="danger" onClick={() => void act('chat_remove', m.id)}>Remove</Button>{' '}
         <Button size="sm" variant="secondary" onClick={() => void act('chat_report_clear', m.id)}>It’s fine</Button>
       </div>)}

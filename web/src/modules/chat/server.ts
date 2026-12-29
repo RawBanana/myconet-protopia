@@ -4,7 +4,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { makeKeys, push, type Device, type PushKeys } from './webpush'
 import { ideasFrom } from './lib'
 
-export const MIGRATION = 'instance/migrations/20270221900000_protopia_chat.sql'
+export const MIGRATION = 'instance/migrations/20270412900000_protopia_chat_2.sql'
 
 /** A database error in words */
 export function chatError(e: { code?: string; message: string }): string {

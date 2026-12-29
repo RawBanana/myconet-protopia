@@ -10,10 +10,12 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 })
-  const b = await req.json().catch(() => null) as { topic?: string; body?: string; ref?: string; reply?: number | null; mentions?: string[] } | null
+  const b = await req.json().catch(() => null) as { topic?: string; body?: string; ref?: string; reply?: number | null; mentions?: string[]; gif?: unknown } | null
   if (!b?.topic || !b.ref || typeof b.body !== 'string') return NextResponse.json({ error: 'Write something first.' }, { status: 400 })
   const { data, error } = await (supabase as unknown as SupabaseClient).rpc('chat_post', {
     p_topic: b.topic, p_body: b.body, p_ref: b.ref, p_reply: b.reply ?? null, p_mentions: Array.isArray(b.mentions) ? b.mentions : [],
+    // Left out without one, so a plain message also goes through before the database knows GIFs
+    ...(b.gif && typeof b.gif === 'object' ? { p_gif: b.gif } : {}),
   })
   if (error) return NextResponse.json({ error: chatError(error) }, { status: error.code === '42501' ? 403 : 400 })
   after(async () => {

@@ -45,6 +45,7 @@ export const PLACES: Place[] = [
   { name: 'The regular week', href: '/calendar/regular', under: 'Calendar', words: 'every week routine rhythm meals', who: 'all' },
   { name: 'The year', href: '/calendar/year', under: 'Calendar', words: '2027 plan dates residency retreat', who: 'team' },
   { name: 'Coming up', href: '/coming-up', under: 'Calendar', words: 'events next', who: 'all' },
+  { name: 'Ask the assistant', href: '/chat?ask', under: 'Chat', words: 'ai question answers help private chat', who: 'all', module: 'chat', act: true },
   { name: 'Bulk list', href: '/shopping?view=bulk', under: 'Shopping', words: 'dry goods stock count pantry storage', who: 'all', module: 'shopping' },
   { name: 'Projects', href: '/operations?tab=projects', under: 'Operations', words: 'initiatives', who: 'all' },
   { name: 'Updates', href: '/operations?tab=updates', under: 'Operations', words: 'news activity', who: 'all' },
@@ -58,7 +59,7 @@ export const PLACES: Place[] = [
 /** Other words for the menu's own pages, by their key in core/lib/nav.ts */
 export const WORDS: Record<string, string> = {
   dashboard: 'home dashboard my tasks', inbox: 'whatsapp email instagram messages', bookings: 'stays rooms beds guests calendar', gaps: 'missing questions unknown',
-  order: 'priorities next now plan steps', chat: 'community messages', laundry: 'wash clothes bags', shopping: 'food groceries deliveries costs buy', schedule: 'rota cooking cleaning kitchen duties who cooks',
+  order: 'priorities next now plan steps', chat: 'community messages gif ai assistant', laundry: 'wash clothes bags', shopping: 'food groceries deliveries costs buy', schedule: 'rota cooking cleaning kitchen duties who cooks',
   info: 'emergency wifi rules role cards help', playbook: 'guide how to handbook docs', people: 'members who guests volunteers contacts', calendar: 'events what is on', circles: 'teams groups leads',
   space: 'amenities tools rooms places map', brain: 'suggestions numbers ideas learned', operations: 'tasks board kanban projects', meetings: 'notes recordings', governance: 'votes proposals decisions', about: 'values story blueprint', stay: 'book room bed accommodation',
 }

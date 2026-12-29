@@ -8,6 +8,15 @@ A live chat for the community, in topics. On with `"chat"` in `modules` (instanc
   opens to a bigger group.
 - **Live** (`live.ts`): the private Realtime channel `chat` carries a message's number and topic, never words. The chat isn't on
   the `portal` channel: that one reads the whole page again on each change.
+- **Typing** has a channel per topic, `chat:<topic id>`, open to those who may read the topic (a policy on `realtime.messages`).
+  It carries an id, on or off; nothing is saved.
+- **GIFs** (`GifPicker.tsx`): the browser asks KLIPY itself and shows the answer in its order, as KLIPY's terms want ("Search
+  KLIPY" in the field too). An admin adds the key in the GIF window (`chat_gif_key_save`); it's made to be seen by browsers.
+  Without one, a link from GIPHY or KLIPY becomes the GIF. The database takes GIFs from those two only. The asked words and the
+  reader's address reach KLIPY or GIPHY, as with any picture from elsewhere.
+- **Ask the assistant** (`AiRoom.tsx`, `/chat?ask`): one's own conversations with `/api/assistant`, kept in `chat_ai` and
+  `chat_ai_messages`, opened only by their owner. Every source is read with the asker's rights. Questions and answers are also
+  in Admin › Questions, as from the pop-up; the page says so.
 - **Notifications** (`webpush.ts`, `push-client.ts`, `public/sw.js`): Web Push with the platform's crypto. The keys are made on
   first use (`private.chat_keys`). Each person chooses per topic: every message, mentions, nothing. At most 40 devices a message.
 - **The portal reads** (`server.ts › readChat`): topics with `portal_reads`, words only, sent to the assistant's model; ideas

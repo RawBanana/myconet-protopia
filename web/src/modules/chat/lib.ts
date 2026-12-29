@@ -1,4 +1,5 @@
-/** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql) */
+/** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql,
+ *  20270412900000_protopia_chat_2.sql) */
 
 export type Audience = 'community' | 'arriving' | 'here' | 'team'
 export type NotifyLevel = 'all' | 'mentions' | 'off'
@@ -12,11 +13,15 @@ export interface Topic {
 }
 export interface ChatHome { me: string; admin: boolean; access: Audience[]; topics: Topic[] }
 
+/** A GIF in a message: where its library keeps it, never a copy */
+export interface Gif { url: string; w: number; h: number; alt: string }
+
 export interface Message {
   id: number; topic: string; author: string; name: string; avatar: string | null
   body: string; at: string; edited: boolean; removed: boolean; ref: string
   reply: { id: number; name: string; body: string; removed: boolean } | null
   mentions: { id: string; name: string }[]
+  gif?: Gif | null
   reactions: { emoji: string; n: number; mine: boolean; names: string[] }[]
   reports: number
   /** Only in the sender's browser, until the server answers */
@@ -95,3 +100,43 @@ export function ideasFrom(answer: string): string[] {
     return [...new Set(list.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 400)).filter(x => x.length > 8))].slice(0, 5)
   } catch { return [] }
 }
+
+/** A GIF's picture from a link someone pasted on its own (GIPHY's page or picture, KLIPY's picture), or null */
+export function gifLink(text: string): string | null {
+  const t = text.trim()
+  if (/^https:\/\/(static\d*\.klipy\.com|media\d*\.giphy\.com)\/[^\s"<>]+$/.test(t)) return t
+  const page = /^https:\/\/(?:www\.)?giphy\.com\/gifs\/(?:[^/\s?#]*-)?([A-Za-z0-9]{6,})\/?(?:[?#]\S*)?$/.exec(t)
+  return page ? `https://media.giphy.com/media/${page[1]}/giphy.gif` : null
+}
+
+type File = { url?: unknown; width?: unknown; height?: unknown }
+export interface FoundGif { id: string; small: Gif; send: Gif }
+/** KLIPY's answer to a search, in its own order (docs.klipy.com/gifs-api). The addresses stay exactly as given */
+export function klipyGifs(answer: unknown): { gifs: FoundGif[]; more: boolean } {
+  const page = (answer as { data?: { data?: unknown; has_next?: unknown } } | null)?.data
+  const rows = Array.isArray(page?.data) ? page.data as { id?: unknown; slug?: unknown; title?: unknown; file?: Record<string, Record<string, File>> }[] : []
+  const gifs = rows.flatMap(r => {
+    const pick = (...sizes: string[]): Gif | null => {
+      for (const s of sizes) for (const kind of ['webp', 'gif']) {
+        const f = r.file?.[s]?.[kind]
+        if (typeof f?.url === 'string' && Number(f.width) > 0 && Number(f.height) > 0) {
+          return { url: f.url, w: Math.round(Number(f.width)), h: Math.round(Number(f.height)), alt: typeof r.title === 'string' ? r.title.slice(0, 200) : '' }
+        }
+      }
+      return null
+    }
+    const small = pick('sm', 'xs', 'md', 'hd'), send = pick('md', 'sm', 'hd', 'xs')
+    return small && send ? [{ id: String(r.slug ?? r.id ?? send.url), small, send }] : []
+  })
+  return { gifs, more: page?.has_next === true }
+}
+
+/** Who is typing, in words: "Ana is typing", "Ana and Leo are typing", "3 people are typing" */
+export function typingWords(names: string[]): string {
+  const first = names.map(n => n.split(' ')[0])
+  return !first.length ? '' : first.length === 1 ? `${first[0]} is typing` : first.length === 2 ? `${first[0]} and ${first[1]} are typing` : `${first.length} people are typing`
+}
+
+/** A private chat with the assistant */
+export interface AiChat { id: string; title: string; at: string }
+export interface AiMessage { id: number; role: 'user' | 'assistant'; body: string }

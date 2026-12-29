@@ -7,6 +7,8 @@ from the community Blueprint's answers and the documents in its library, cites s
 | Piece | What |
 |---|---|
 | `app/api/assistant/route.ts` | POST `{ messages }` → streamed answer (MiniMax-M3.1-Flash, low reasoning). Visitors: 2 questions per IP per 30 days (`X-Assistant-Remaining`), then 401 `needLogin`. Signed in: 200/day. |
+| the same, `{ question, conversation }` | The chat's assistant (`modules/chat/AiRoom.tsx`), signed in only: the conversation is kept in the database, its id is in `X-Conversation`, and the answer is saved even when the person leaves early. |
+| `lib/live.ts` | For people signed in: today's date, the calendar's next days and the published schedule, read with their own session. |
 | `lib/context.ts` | Blueprint answers as text; documents in full when ≤300k characters, else the pages that best match the conversation; the instructions (`assistantPrompt`). |
 | `lib/library.ts`, `DocumentKindPicker.tsx` | The library (`community_documents`): every upload is asked to be **Shareable** (anyone using the assistant) or **Sensitive** (admins and circle leads only). |
 | `m04-blueprint/DocumentsStep.tsx` | Blueprint › 📚 Documents: list, add, rename, re-classify, remove. The Blueprint import also asks and adds the document. |
