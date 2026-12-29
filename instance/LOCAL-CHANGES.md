@@ -15,6 +15,11 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — Operations board in the order of events (Claude, for Roux)
+- What: cards sorted by their step, overrides with who and why, questions about what has no place. How: `web/src/modules/m07-ops/README.md`.
+- Files: `web/src/modules/m07-ops/`, `web/src/modules/gaps/`, `web/src/app/operations/page.tsx`,
+  `instance/migrations/20270419900000_protopia_board_order.sql` (run it first).
+
 ## 2026-12-29 — Chat: people start their own groups (Claude, for Roux)
 - What: anyone starts a group and chooses who is in it; admins don't see it. How: `web/src/modules/chat/README.md`.
 - Files: `web/src/modules/chat/`, `instance/migrations/20270416900000_protopia_chat_groups.sql` (run it first).

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
@@ -21,12 +21,14 @@ import { canStartInitiative, type Initiative } from './lib/initiatives'
 import { setTaskInitiative } from './lib/initiatives-data'
 import { Button, InlineIcon, Icon, type IconName } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
-import { plural } from '@/core/lib/format'
+import { fmtDate, plural } from '@/core/lib/format'
 import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
 import { rememberSectionUrl } from '@/core/lib/section-return'
 import './ops-v4.css'
 import { FilterChips, OpsField, OpsMenu, OpsMenuItem } from './OpsMenu'
 import { CardControls, type CardChange } from './CardControls'
+import { OrderQuestions, PlaceDialog, PlaceTag, type Target } from './OrderPlace'
+import { headParts, itemOfCard, itemOfTask, placer, questions, sorted, type BoardOrder, type OrderItem } from './lib/order'
 import { type Person, V4ProjectCard, V4TaskCard } from './BoardCards'
 
 // The main board's columns: the Kanban ones, then Paused (v4.33.6), so paused and merged projects can be seen and
@@ -83,6 +85,8 @@ interface OpsClientProps {
   initialView?: 'projects' | 'tasks'
   /** The projects, the layer above tasks; null when they can't be read (a visitor), and the board shows none */
   initiatives?: Initiative[] | null
+  /** The order of events and what people said against it (lib/order.ts); null when it can't be read: the board stands by date */
+  boardOrder?: BoardOrder | null
 }
 
 type OpsTab = 'board' | 'projects' | 'tasks' | 'updates' | 'circles'
@@ -109,7 +113,7 @@ export default function OpsClient({
   isAdmin, userId, userRole, leadCircles,
   projectSubscribers, userProfiles, canPropose, circleDirectory, initialTab, meetingCounts,
   initialCircle, pmSuggestions, pmActions, decisions = [], initialTaskId = null, people = [], projectOptions = [], teams = [],
-  circleUnits = [], circleMembers = [], initialView = 'projects', initiatives = null,
+  circleUnits = [], circleMembers = [], initialView = 'projects', initiatives = null, boardOrder = null,
 }: OpsClientProps) {
   const circles = useCircles()
   const router = useRouter()
@@ -119,7 +123,7 @@ export default function OpsClient({
   const at = {
     tab: sp.get('tab'), circle: sp.get('circle'), view: sp.get('view'), team: sp.get('team'), due: sp.get('due'),
     who: sp.get('who'), role: sp.get('role'), late: sp.get('late') === '1', drafts: sp.get('drafts') === '1',
-    focus: sp.get('focus') === '1', tag: sp.get('tag'), project: sp.get('project'), hideDone: sp.get('done') === '0', q: sp.get('q'),
+    focus: sp.get('focus') === '1', tag: sp.get('tag'), project: sp.get('project'), hideDone: sp.get('done') === '0', q: sp.get('q'), byDate: sp.get('sort') === 'date',
   }
   const [activeTab, setActiveTab] = useState<OpsTab>(() => {
     const tab = (['board', 'projects', 'tasks', 'updates', 'circles'] as const).find(t => t === at.tab) ?? initialTab
@@ -183,6 +187,10 @@ export default function OpsClient({
   // Done column (?done=0); the search box matches a card's name, description or notes, and a task's subtasks (?q=)
   const [hideDone, setHideDone] = useState(at.hideDone)
   const [search, setSearch] = useState(at.q ?? '')
+  // By the order of events unless someone asks for dates (?sort=date)
+  const [byDate, setByDate] = useState(at.byDate)
+  const [asking, setAsking] = useState(false)
+  const [placing, setPlacing] = useState<{ target: Target; why: string } | null>(null)
   // Select several cards and move them at once (board review, 15 Dec: "there's no way of bulk moving"). It's also the way to
   // move a card on a touch screen, where dragging doesn't work. Keys: a task's id, or task:<id> for a subtask / own task
   const [selecting, setSelecting] = useState(false)
@@ -208,10 +216,11 @@ export default function OpsClient({
     put('project', projectFilter || null)
     put('done', hideDone ? '0' : null)
     put('q', search.trim() || null)
+    put('sort', byDate ? 'date' : null)
     if (url.toString() !== window.location.href) window.history.replaceState(window.history.state, '', url.toString())
     // … and the way back to the board from a task's page keeps them (the top bar's arrow, "← Operations")
     rememberSectionUrl()
-  }, [activeTab, selectedTeam, dueWithin, person, myRole, overdueOnly, draftsOnly, selectedCircles, view, focus, tagFilter, projectFilter, hideDone, search])
+  }, [activeTab, selectedTeam, dueWithin, person, myRole, overdueOnly, draftsOnly, selectedCircles, view, focus, tagFilter, projectFilter, hideDone, search, byDate])
   const [boardTasks, setBoardTasks] = useState<Deliverable[]>(initialDeliverables)
   // Fresh rows from the server (router.refresh() after a save anywhere on the page) replace the board's copy, so a card
   // moves even when the change was made outside the board: the Drafts panel's task window, the List, another tab
@@ -482,6 +491,31 @@ export default function OpsClient({
     BOARD_COLUMNS.map(col => [col.key, filteredTasks.filter(t => t.status === col.key)])
   )
 
+  // Where each card stands in the order of events. A column's bigger tasks and tasks of their own are one list in it. Done
+  // keeps its own order: what's finished has no turn any more
+  const inOrder = boardOrder && !byDate ? boardOrder : null
+  const spotOf = boardOrder ? placer(boardOrder, id => projectsById.get(id)?.initiative_id ?? null) : null
+  type Row = { item: OrderItem; card: Project } | { item: OrderItem; task: Deliverable }
+  const rowsIn = (key: string): (Row & { heading: string | null })[] => {
+    const rows: Row[] = [...(grouped[key] ?? []).map(card => ({ item: itemOfCard(card), card })), ...(groupedTasks[key] ?? []).map(task => ({ item: itemOfTask(task), task }))]
+    return inOrder && spotOf && key !== 'done' ? sorted(rows, spotOf) : rows.map(row => ({ ...row, heading: null }))
+  }
+  // The questions are about the whole board, whatever is filtered
+  const today = `${overdueToday.getFullYear()}-${String(overdueToday.getMonth() + 1).padStart(2, '0')}-${String(overdueToday.getDate()).padStart(2, '0')}`
+  const orderQuestions = boardOrder?.team && spotOf ? questions(boardOrder,
+    [...boardProjects.filter(p => !p.is_chores).map(itemOfCard), ...boardTasks.filter(t => !t.needs_review).map(itemOfTask)], initiatives ?? [], spotOf, today, d => fmtDate(`${d}T00:00:00`, 'weekday')) : []
+  /** A card with its place: the tag when someone moved it, and for the team the way to move it */
+  const placed = (item: OrderItem, key: string, card: ReactNode) => {
+    if (!inOrder || !spotOf || selecting || item.status === 'done') return card
+    const project = initiatives?.find(i => i.id === (item.parent ? projectsById.get(item.parent)?.initiative_id : item.project))
+    return (
+      <div key={key} className="opo-item">
+        {card}
+        <PlaceTag spot={spotOf(item)} title={item.title} onOpen={inOrder.team ? () => setPlacing({ target: { kind: item.kind, id: item.id, title: item.title, project: project ?? null }, why: '' }) : undefined} />
+      </div>
+    )
+  }
+
   // What's on in Filter, each as a chip under the toolbar that takes it off. Late has its own switch beside the numbers
   const teamName = teams.find(x => x.id === selectedTeam)?.name
   const personName = person === userId ? 'Me' : people.find(x => x.id === person)?.name ?? 'Someone'
@@ -522,6 +556,31 @@ export default function OpsClient({
       {card}
     </div>
   )
+
+  const taskCard = (t: Deliverable, item: OrderItem) => {
+    const p = taskRef(t)
+    const Card = V4TaskCard
+    return placed(item, `task:${t.id}`, pickable(`task:${t.id}`, (
+      <Card
+        key={t.id}
+        task={t}
+        canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
+        onOpen={() => setOpenTask(t)}
+        projectTitle={t.project_id ? projectsById.get(t.project_id)?.title ?? null : null}
+        initiativeTitle={initiativeTitle(t.initiative_id)}
+        onDragStart={(id) => setDraggingId(id)}
+        onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
+        onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
+        isDragging={draggingId === `task:${t.id}`}
+        controls={canEditTask(t) && !selecting && (
+          <CardControls title={t.title} status={t.status} statuses={BOARD_COLUMNS.filter(c => c.key !== 'paused')} person={t.assignee_id} personName={t.user_profiles?.first_name ?? t.assignee_username ?? t.assignee_name} people={people} due={t.due_date} priority={t.priority ?? 'none'}
+            late={isTaskOverdue(t.due_date, t.due_time, t.status)} onChange={c => editTaskCard(t, c)} />
+        )}
+        onApproved={() => { setBoardTasks(prev => prev.map(x => (x.id === t.id ? { ...x, needs_review: false } : x))); router.refresh() }}
+        onDeclined={() => { setBoardTasks(prev => prev.filter(x => x.id !== t.id)); router.refresh() }}
+      />
+    )))
+  }
 
   return (
     <div className="v4-page v4-page--wide v4-ops">
@@ -614,13 +673,18 @@ export default function OpsClient({
                 </OpsField>
               )}
             </OpsMenu>
-            <OpsMenu icon="settings" iconOnly label="Display" title="Display" kind="list" dot={view === 'tasks' || hideDone || focus}>
+            <OpsMenu icon="settings" iconOnly label="Display" title="Display" kind="list" dot={view === 'tasks' || hideDone || focus || (!!boardOrder && byDate)}>
               <div className="opm-label">Cards</div>
               <OpsMenuItem icon="board" label="Tasks" hint="Each with its subtasks inside" on={view === 'projects'} onClick={() => pickView('projects')} />
               <OpsMenuItem icon="list" label="All subtasks" hint="Every subtask as its own card" on={view === 'tasks'} onClick={() => pickView('tasks')} />
               <div className="opm-label">Columns</div>
               <OpsMenuItem icon="target" label="Focus" hint="Only To do, In progress, Review and Done" on={focus} onClick={() => setFocus(f => !f)} />
               <OpsMenuItem icon="check-circle" label="Hide Done" on={hideDone} onClick={() => setHideDone(v => !v)} />
+              {boardOrder && <>
+                <div className="opm-label">Sorted by</div>
+                <OpsMenuItem icon="target" label="Order of events" hint="What we do now first, and what we agreed" on={!byDate} onClick={() => setByDate(false)} />
+                <OpsMenuItem icon="calendar" label="Due date" on={byDate} onClick={() => setByDate(true)} />
+              </>}
               {userId && <>
                 <div className="opm-label">Several at once</div>
                 <OpsMenuItem closes icon="tasks" label="Select cards" hint="Pick several, then move them at once" onClick={() => setSelecting(true)} />
@@ -653,12 +717,21 @@ export default function OpsClient({
               <Icon name="compass" size={16} />{draftsLabel}<Icon name={draftsOpen ? 'up' : 'down'} size={16} />
             </button>
           )}
+          {boardOrder?.team && (orderQuestions.length > 0 || asking) && (
+            <button type="button" className={`ops6-note no-min-height${asking ? ' on' : ''}`} aria-expanded={asking} onClick={() => setAsking(a => !a)}>
+              <Icon name="help" size={16} />{plural(orderQuestions.length, 'question')} about the order<Icon name={asking ? 'up' : 'down'} size={16} />
+            </button>
+          )}
         </p>
         <FilterChips chips={chips} onClear={clearFilters} />
 
         {draftsLabel && (
           <ToDecidePanel rows={decisions} actions={pmActions} options={{ people, projectOptions, teams }} canDecide={canDecide} circle={selectedCircles}
             open={draftsOpen} onOpen={setDraftsToggled} pilled={pilled} onPill={onPill} />
+        )}
+        {asking && boardOrder?.team && (
+          <OrderQuestions list={orderQuestions} order={boardOrder} onPlace={(target, why) => setPlacing({ target, why })}
+            onOpenTask={q => { if (q.kind === 'card') setOpenProject(boardProjects.find(p => p.id === q.id) ?? null); else setOpenTask(boardTasks.find(t => t.id === q.id) ?? null) }} />
         )}
         {selecting && (
           <div className="ops5-bulk" role="region" aria-label="Move the selected cards">
@@ -692,8 +765,7 @@ export default function OpsClient({
             if (at.dataset.col && at.dataset.col !== column) setColumn(at.dataset.col)
           }}>
           {columns.map(col => {
-            const cards = grouped[col.key] ?? []
-            const taskCards = groupedTasks[col.key] ?? []
+            const rows = rowsIn(col.key)
             const isTarget = dropTarget === col.key
             return (
               <div
@@ -725,15 +797,18 @@ export default function OpsClient({
                 <div className="ops4-colhead" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{col.label}{col.key === 'paused' && <span className="ops5-hint" title="For tasks with subtasks. A task of its own can't be paused." aria-label="For tasks with subtasks. A task of its own can't be paused."><Icon name="info" size={14} /></span>}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-3)' }}>{cards.length + taskCards.length}</span>
+                    <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-3)' }}>{rows.length}</span>
                     <div style={{ width: 6, height: 6, borderRadius: '50%', background: col.color }} />
                   </div>
                 </div>
 
-                {cards.length + taskCards.length === 0 ? (
+                {rows.length === 0 ? (
                   <div className="ops4-empty">{(col.key === 'pending' ? 'No task ideas' : col.key === 'paused' ? 'Nothing paused' : 'Nothing here')}</div>
                 ) : (
-                  cards.map(p => {
+                  rows.map(row => {
+                    const head = row.heading && <div className={`opo-head${row.heading.startsWith('Now') ? ' is-now' : row.heading === 'First' ? ' is-first' : ''}`}>{headParts(row.heading)[0]}{headParts(row.heading)[1]}</div>
+                    if ('task' in row) return <Fragment key={row.item.id}>{head}{taskCard(row.task, row.item)}</Fragment>
+                    const p = row.card
                     const stats = subtasksByProject.get(p.id) ?? { total: 0, done: 0 }
                     const subs = projectSubscribers[p.id] ?? []
                     const leadId = p.lead_user_id ?? p.created_by ?? ''
@@ -754,7 +829,7 @@ export default function OpsClient({
                       add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
                       for (const id of d.people ?? []) add(id, nameOf(id))
                     }
-                    return pickable(p.id, (
+                    return <Fragment key={p.id}>{head}{placed(row.item, p.id, pickable(p.id, (
                       <V4ProjectCard
                         key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}
                         canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
@@ -771,31 +846,8 @@ export default function OpsClient({
                             late={isTaskOverdue(p.deadline ?? null, null, p.status)} onChange={c => editProjectCard(p, c)} />
                         )}
                       />
-                    ))
-                  }).concat(taskCards.map(t => {
-                    const p = taskRef(t)
-                    const Card = V4TaskCard
-                    return pickable(`task:${t.id}`, (
-                      <Card
-                        key={t.id}
-                        task={t}
-                        canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
-                        onOpen={() => setOpenTask(t)}
-                        projectTitle={t.project_id ? projectsById.get(t.project_id)?.title ?? null : null}
-                        initiativeTitle={initiativeTitle(t.initiative_id)}
-                        onDragStart={(id) => setDraggingId(id)}
-                        onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
-                        onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
-                        isDragging={draggingId === `task:${t.id}`}
-                        controls={canEditTask(t) && !selecting && (
-                          <CardControls title={t.title} status={t.status} statuses={BOARD_COLUMNS.filter(c => c.key !== 'paused')} person={t.assignee_id} personName={t.user_profiles?.first_name ?? t.assignee_username ?? t.assignee_name} people={people} due={t.due_date} priority={t.priority ?? 'none'}
-                            late={isTaskOverdue(t.due_date, t.due_time, t.status)} onChange={c => editTaskCard(t, c)} />
-                        )}
-                        onApproved={() => { setBoardTasks(prev => prev.map(x => (x.id === t.id ? { ...x, needs_review: false } : x))); router.refresh() }}
-                        onDeclined={() => { setBoardTasks(prev => prev.filter(x => x.id !== t.id)); router.refresh() }}
-                      />
-                    ))
-                  }))
+                    )))}</Fragment>
+                  })
                 )}
               </div>
             )
@@ -840,6 +892,7 @@ export default function OpsClient({
         />
       )}
 
+      {placing && boardOrder && <PlaceDialog target={placing.target} order={boardOrder} why={placing.why} onClose={() => setPlacing(null)} />}
       <PermissionNoticeModal notice={notice} directory={circleDirectory} onClose={() => setNotice(null)} />
       {newTask && (
         <TaskModal

@@ -114,6 +114,14 @@ pending  →  backlog  →  in_progress  →  review  →  done
 - Dragging a project from **Ideas → Backlog** on the main board accepts it (or the agreement flow handles activation).
 - From there, anyone with permission to move it drags it rightward as it advances.
 
+## The board in the order of events
+
+`lib/order.ts` (pure, tested) places every card: its task's own place, its bigger task's, its project's, then the step its project is
+behind (`brain_steps.initiative_id`). Places are in `board_places` (`20270419900000_protopia_board_order.sql`), written only through
+`board_place()` by the team; replaced ones stay as history. `board_order()` gives the page the steps and active places. Without the
+migration, or with `?sort=date`, the board stands by date. `OrderPlace.tsx` holds the tag on a card, the window and the questions.
+Projects with no place are also a data gap (`project_place`), so they're asked on WhatsApp while there are five or fewer. SQL checks: `supabase/tests/board-order.sql`.
+
 ## Database tables
 
 | Table | Notes |

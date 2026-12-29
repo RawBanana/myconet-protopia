@@ -9,6 +9,7 @@ import { isActiveProject } from '@/core/lib/project-status'
 import { fetchCircleDirectory } from '@/core/lib/ops-permissions'
 import type { SubscriberProfile } from '@/modules/m07-ops/types'
 import { loadInitiatives } from '@/modules/m07-ops/lib/initiatives-data'
+import { loadBoardOrder } from '@/modules/m07-ops/lib/order-data'
 import { loadTaskOptions } from '@/modules/m07-ops/lib/task-options'
 import { MEMBER_SELECT, toMember } from '@/modules/m17-org/lib/org'
 
@@ -27,7 +28,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     const { data: profile } = await supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle()
     return { role: profile?.role ?? 'explorer', leadCircles: (profile?.lead_circles ?? []) as string[] }
   })()
-  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions, initiatives] = await Promise.all([
+  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions, initiatives, boardOrder] = await Promise.all([
     meP,
     supabase
       .from('projects')
@@ -56,6 +57,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     loadTaskOptions(supabase),
     // The projects (the layer above tasks), signed in only
     user ? loadInitiatives(supabase) : null,
+    user ? loadBoardOrder(supabase) : null,
   ])
   const leadCircles = me.leadCircles
   const isAdmin = isOpsAdmin(me.role)
@@ -158,6 +160,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       decisions={pm.rows}
       initialTaskId={task ?? null}
       initiatives={initiatives?.initiatives ?? null}
+      boardOrder={initiatives ? boardOrder : null}
       initialView={view === 'tasks' ? 'tasks' : 'projects'}
       {...circleMembers}
       {...taskOptions}
