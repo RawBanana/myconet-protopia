@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decideHub, plainAnswer, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
+import { decideHub, plainAnswer, plainLabel, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
 import { answerMcp } from './mcp.ts'
 import { anythingFrom, readAnything, systemFor } from './anything.ts'
 
@@ -158,4 +158,24 @@ test('a plain yes, no or undo', () => {
   assert.equal(plainAnswer('yes but at 8', offer, w, last), null)
   assert.equal(plainAnswer('undo', '', w, null), null)
   assert.ok(seemsSpanish('hola, cu\u00e1ndo es la cena?') && !seemsSpanish('when is dinner?'))
+})
+
+test('what was done reads like something a person says', () => {
+  const said = (label: string, es = false) => plainLabel(label, es)
+  assert.equal(said('shopping act: b {"qty": "3 kg", "name": "Rice", "action": "add"}'), '3 kg Rice on the shopping list')
+  assert.equal(said('shopping act: b {"ids": ["x"], "action": "bought", "amount": 3}'), 'the shopping list: bought, amount 3')
+  assert.equal(said('shopping act: b {broken'), 'shopping act: b {broken')
+  assert.equal(said('im away: from 2027-01-01, to 2027-01-03'), 'you are away Fri 1 Jan to Sun 3 Jan')
+  assert.equal(said('im away: from 2027-01-01, to 2027-01-03', true), 'no estás del vie 1 ene al dom 3 ene')
+  assert.equal(said('report: what The tap drips, more In the kitchen, circle infrastructure'), 'told the team: The tap drips')
+  assert.equal(said('im coming: event Town Hall, answer going'), 'you are coming to Town Hall')
+  assert.equal(said('my task: task Sort tools, status done'), 'Sort tools is done')
+  assert.equal(said('schedule set cell: day 2026-12-31, duty Dinner, names Mia, Ned'), 'Dinner on Thu 31 Dec: Mia, Ned')
+  assert.equal(said('add to deliverables: title Clean the stove, due date 2026-12-31, assignee Mia, assignee name Mia'), 'new task: Clean the stove, due date Thu 31 Dec, assignee Mia')
+  assert.equal(said('payment received: stay stay PROTO-1 of Mia, amount 300'), 'payment received: stay PROTO-1 of Mia, amount 300')
+  assert.equal(said('add to events: title X, starts at 2027-01-09T01:00:00+00:00'), 'add to events: title X, starts at 2027-01-09T01:00:00+00:00')
+  // A yes still finds what was offered in those words
+  const w = [{ id: 'w', label: 'chat say: topic General, text "Pizza at 7"' }]
+  assert.deepEqual(plainAnswer('yes', `Reply *yes* to do this: ${said(w[0].label)}`, w, null)?.yes, ['w'])
+  assert.deepEqual(plainAnswer('s\u00ed', `Responde *s\u00ed* para hacerlo: ${said(w[0].label, true)}`, w, null)?.yes, ['w'])
 })
