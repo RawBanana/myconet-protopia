@@ -267,7 +267,7 @@ ${clean(r.ask, 3000)}
 </request>
 
 Do only what stands in the request; other parts of the message are taken care of.
-Write your answer in the language of the message${es ? ' (Spanish)' : ''}.`,
+Write your answer in ${es ? 'Spanish' : seemsEnglish(r.said) ? 'English, also when what you looked up is in Spanish' : 'the language of the message'}.`,
     }]
     const system = small ? memberSystem(about.text) : hubSystem(about.text)
     for (let turn = 1; turn <= MAX_TURNS; turn++) {
@@ -357,5 +357,9 @@ export const seemsSpanish = (said: string) => /[\u00bf\u00a1\u00f1]|\b(que|qué|
 /** The language of this message; `usual` (what their profile says) only when the words don't tell */
 export function languageOf(said: string, usual: string): string {
   if (seemsSpanish(said) || /^\s*s[i\u00ed](?![a-z])/i.test(said)) return 'es'
-  return /\b(the|is|are|was|what|when|where|who|why|how|can|could|please|do|does|i|you|we|they|and|for|of|to|my|yes|undo)\b/i.test(said) ? 'en' : usual
+  return seemsEnglish(said) || /^\s*(yes|undo)\b/i.test(said) ? 'en' : usual
 }
+
+/** One word only English has, or two everyday ones: a German "was", an "is" or a name isn't enough */
+export const seemsEnglish = (said: string) => /\b(what|when|where|who|why|how|which|please|does|did|those|these|they|could|tonight|tomorrow)\b/i.test(said)
+  || new Set(said.toLowerCase().match(/\b(the|is|are|can|do|you|we|and|for|of|to|my|have|this|that|with|it|need|want|today|there|too|your|their|will|not|from|any|all)\b/g) ?? []).size >= 2
