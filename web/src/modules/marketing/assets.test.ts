@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byName, endingFor, finds, idFromPublic, kindOf, publicPath, sizeWords, titleFrom, within, type Asset, type Folder } from './assets.ts'
+import { byName, endingFor, finds, idFromPublic, kindOf, publicPath, reasons, sizeWords, titleFrom, within, type Asset, type Folder } from './assets.ts'
 
 const folders: Folder[] = [
   { id: 'a', name: 'Course', parent_id: null, created_by: null },
@@ -10,7 +10,7 @@ const folders: Folder[] = [
 ]
 const asset = (over: Partial<Asset> = {}): Asset => ({
   id: '11111111-2222-3333-4444-555555555555', folder_id: 'b', name: 'Gold seed', path: 'x/y.png', small_path: null, bytes: 1, width: null, height: null,
-  caption: 'Start on day one', status: 'draft', posted_where: null, posted_on: null, public_link: false, created_by: null, created_at: '', by: null, ...over,
+  caption: 'Start on day one', status: 'draft', posted_where: null, posted_on: null, public_link: false, reason: 'Launch', uses: ['poll'], created_by: null, created_at: '', by: null, ...over,
 })
 
 test('a file name becomes a title', () => {
@@ -27,6 +27,7 @@ test('a folder holds what is in its folders', () => {
 test('found by words, folder or status', () => {
   assert.ok(finds(asset(), folders, 'course gold'))
   assert.ok(finds(asset(), folders, 'DAY draft'))
+  assert.ok(finds(asset(), folders, 'launch poll'))
   assert.ok(!finds(asset(), folders, 'gold logos'))
 })
 test('kinds and sizes', () => {
@@ -40,4 +41,8 @@ test('only our own public addresses are read', () => {
   assert.equal(idFromPublic(publicPath(asset()).split('/').pop()!), asset().id)
   assert.equal(idFromPublic('../secret.png'), null)
   assert.equal(idFromPublic(asset().id), null)
+})
+test('each reason once, whatever the capitals', () => {
+  assert.deepEqual(reasons([asset(), asset({ reason: 'launch' }), asset({ reason: null }), asset({ reason: 'A game' })]), ['A game', 'Launch'])
+  assert.ok(reasons([], true).includes('Ask people'))
 })

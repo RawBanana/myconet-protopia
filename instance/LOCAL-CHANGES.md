@@ -468,3 +468,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: builds on Protopia's central tools.
 - Files: `web/src/modules/whatsapp/team/`, `web/src/app/api/admin/whatsapp/hub/`, `web/src/modules/whatsapp/ai/engine.ts`, `instance/migrations/20270422900000_protopia_hub_roles.sql`, `supabase/tests/hub-boundary.sql`.
 - Core later? With the central tools.
+
+## 2026-12-29: Marketing assets into Postiz, reason and use (Roux)
+- What: approved files go into the Postiz schedule from `/marketing`, and what became of them comes back; a reason and uses to filter by.
+- Why only here: Protopia posts through Postiz.
+- Files: `web/src/modules/marketing/`, `web/src/app/api/marketing/posts/`, `core/types/supabase.ts`, `LEXICON.md`, `design/decisions.md`, `instance/migrations/20270417900000_protopia_marketing_posts.sql`, `supabase/tests/marketing-posts-boundary.sql`.
+- Core later? Could be, once used.

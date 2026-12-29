@@ -18,17 +18,31 @@ export interface Asset {
   posted_where: string | null
   posted_on: string | null
   public_link: boolean
+  /** Why we have it, in our own words */
+  reason: string | null
+  uses: string[]
   created_by: string | null
   created_at: string
   by: { first_name: string | null; last_name: string | null; username: string | null } | null
 }
 export const FOLDER_SELECT = 'id, name, parent_id, created_by'
-export const ASSET_SELECT = 'id, folder_id, name, path, small_path, bytes, width, height, caption, status, posted_where, posted_on, public_link, created_by, created_at, by:user_profiles(first_name, last_name, username)'
+export const ASSET_SELECT = 'id, folder_id, name, path, small_path, bytes, width, height, caption, status, posted_where, posted_on, public_link, reason, uses, created_by, created_at, by:user_profiles(first_name, last_name, username)'
 
 export const STATUS_WORDS: Record<AssetStatus, { label: string; tone: 'neutral' | 'good' | 'attention' }> = {
   draft: { label: 'Draft', tone: 'attention' },
   approved: { label: 'Approved', tone: 'good' },
   posted: { label: 'Posted', tone: 'neutral' },
+}
+
+/** How a file can be used, as the database lists them */
+export const USES: Record<string, string> = { post: 'Post', story: 'Story', poll: 'Poll', question: 'Question', reel: 'Reel', print: 'Print', website: 'Website' }
+/** Offered while people type a reason; any other word is fine too */
+const REASONS = ['Launch', 'Invite people', 'Show the place', 'Tell about an event', 'Ask people', 'Our look']
+/** The reasons in use, and the ones we offer, each once */
+export function reasons(assets: Pick<Asset, 'reason'>[], offered = false): string[] {
+  const seen = new Map<string, string>()
+  for (const r of [...assets.map(a => a.reason), ...(offered ? REASONS : [])]) if (r && !seen.has(r.toLowerCase())) seen.set(r.toLowerCase(), r)
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, 'en'))
 }
 
 /** Admins and circle leads, as the database says (private.marketing_team) */
@@ -64,10 +78,10 @@ export const byName = (a: { name: string }, b: { name: string }) => a.name.local
 /** A folder and the folders inside it */
 export const within = (folders: Folder[], id: string) => new Set([id, ...folders.filter(f => f.parent_id === id).map(f => f.id)])
 
-/** Every word typed has to be in its name, its words, where it was posted or its folders' names */
+/** Every word typed has to be in its name, its words, its reason and uses, where it was posted or its folders' names */
 export function finds(a: Asset, folders: Folder[], typed: string): boolean {
   const f = folders.find(x => x.id === a.folder_id), up = f?.parent_id ? folders.find(x => x.id === f.parent_id) : null
-  const all = [a.name, a.caption, a.posted_where, f?.name, up?.name, STATUS_WORDS[a.status].label].filter(Boolean).join(' ').toLowerCase()
+  const all = [a.name, a.caption, a.posted_where, a.reason, ...a.uses.map(u => USES[u]), f?.name, up?.name, STATUS_WORDS[a.status].label].filter(Boolean).join(' ').toLowerCase()
   return typed.toLowerCase().split(/\s+/).filter(Boolean).every(w => all.includes(w))
 }
 

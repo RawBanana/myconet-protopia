@@ -65,12 +65,17 @@ function frame(url: string): Promise<HTMLVideoElement | null> {
   })
 }
 
+type NewRow = {
+  folder_id: string; name: string; path: string; small_path: string | null; bytes: number
+  width: number | null; height: number | null; reason: string | null; uses: string[]
+}
+
 /**
- * Puts one file in a folder: the file, a little picture for the list, and its row. A photo is drawn again as a JPEG, which
- * turns an iPhone's format into one everybody can open and drops where it was taken; designs (PNG, SVG, PDF) stay as they
- * are. Answers with what went wrong, or null.
+ * Stores one file and a little picture for the list, and answers with its row for addRows(), or with what went wrong. A
+ * photo is drawn again as a JPEG, which turns an iPhone's format into one everybody can open and drops where it was
+ * taken; designs (PNG, SVG, PDF) stay as they are.
  */
-export async function addFile(file: File, folder: string, userId: string): Promise<string | null> {
+export async function addFile(file: File, folder: string, userId: string, about: { reason: string | null; uses: string[] }): Promise<NewRow | string> {
   let type = file.type || MIME[file.name.split('.').pop()?.toLowerCase() ?? ''] || ''
   let body: Blob = file, w: number | null = null, h: number | null = null, small: Blob | null = null
   const url = URL.createObjectURL(file)
@@ -108,9 +113,23 @@ export async function addFile(file: File, folder: string, userId: string): Promi
     const s = await db.storage.from(BUCKET).upload(smallPath, small, { contentType: 'image/jpeg', cacheControl: '31536000' })
     if (s.error) { await db.storage.from(BUCKET).remove([path]); return 'It didn’t arrive. Try again.' }
   }
-  const { error } = await db.from('marketing_assets').insert({ folder_id: folder, name: titleFrom(file.name), path, small_path: smallPath, bytes: body.size, width: w, height: h })
-  if (error) { await db.storage.from(BUCKET).remove(smallPath ? [path, smallPath] : [path]); return error.message }
-  return null
+  return { folder_id: folder, name: titleFrom(file.name), path, small_path: smallPath, bytes: body.size, width: w, height: h, ...about }
+}
+
+/**
+ * The rows of everything just stored, in one go: each separate save makes every open page of the portal read itself again,
+ * and one per file slowed the portal for everybody (29 Dec 2026). When it's refused, the files go too.
+ */
+export async function addRows(rows: NewRow[]): Promise<string | null> {
+  if (!rows.length) return null
+  const db = createClient()
+  const { error } = await db.from('marketing_assets').insert(rows)
+  if (!error) return null
+  // The answer can get lost after they were saved; one in means all are
+  const { data: there } = await db.from('marketing_assets').select('id').eq('path', rows[0].path).maybeSingle()
+  if (there) return null
+  await db.storage.from(BUCKET).remove(rows.flatMap(r => (r.small_path ? [r.path, r.small_path] : [r.path])))
+  return error.message
 }
 
 export async function removeFiles(a: { path: string; small_path: string | null }) {
