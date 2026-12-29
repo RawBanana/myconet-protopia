@@ -474,3 +474,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: Protopia posts through Postiz.
 - Files: `web/src/modules/marketing/`, `web/src/app/api/marketing/posts/`, `core/types/supabase.ts`, `LEXICON.md`, `design/decisions.md`, `instance/migrations/20270417900000_protopia_marketing_posts.sql`, `supabase/tests/marketing-posts-boundary.sql`.
 - Core later? Could be, once used.
+
+## 2026-12-29: Living brain: voice notes, files, the Obsidian notes (Roux)
+- What: record and upload on `/brain`, and read the second brain in with one button.
+- Why only here: part of Protopia's living brain.
+- Files: `web/src/modules/brain/`, `web/src/app/api/brain/{read,vault,tell}/`, `web/next.config.ts`, `web/public/_headers`.
+- Core later? With the living brain.

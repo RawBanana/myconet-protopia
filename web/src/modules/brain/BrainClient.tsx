@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Chip, ChipRow, EmptyState, Icon, PageHeader, Tag } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
@@ -10,6 +9,8 @@ import type { Busy, Failed } from '@/core/lib/use-each'
 import { fmtDate, plural } from '@/core/lib/format'
 import { change, KIND_LABEL, KINDS_LABEL, SORTED_KINDS, withUnit, type Measure, type Note, type Rule, type SortedKind } from './lib'
 import { useRun, type Run } from './parts'
+import { Tell } from './Tell'
+import { Vault } from './Vault'
 import './brain.css'
 
 const db = () => createClient() as unknown as SupabaseClient
@@ -33,40 +34,11 @@ export default function BrainClient({ admin, measures, waiting, notes, rules }: 
         <Knows notes={notes} busy={busy} error={error} run={run} />
         <div>
           <Tell />
+          <Vault />
           <Numbers measures={measures} rules={rules} admin={admin} busy={busy} error={error} run={run} />
         </div>
       </div>
     </div>
-  )
-}
-
-function Tell() {
-  const router = useRouter()
-  const [text, setText] = useState('')
-  const [state, setState] = useState<'idle' | 'busy'>('idle')
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
-  async function send() {
-    setState('busy'); setSaid(null)
-    try {
-      const res = await fetch('/api/brain/tell', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
-      const r = await res.json() as { error?: string; sorted?: boolean; notes?: number; proposals?: number }
-      if (!res.ok) throw new Error(r.error)
-      setText('')
-      const got = [r.notes && `${r.notes} to remember`, r.proposals && `${r.proposals} to answer in Order of events`].filter(Boolean).join(', ')
-      setSaid({ ok: true, text: !r.sorted ? 'Saved. It will be sorted tomorrow morning.' : got ? `Sorted: ${got}.` : 'Read. There was nothing new in it.' })
-      router.refresh()
-    } catch (e) { setSaid({ ok: false, text: e instanceof TypeError || !(e as Error).message ? 'That didn’t send. Your words are still here: try again.' : (e as Error).message }) }
-    setState('idle')
-  }
-  return (
-    <section className="v4-card brn-tell">
-      <label htmlFor="brn-tell"><b>Tell it something</b><small>A decision, something that went wrong, an idea, notes from a talk. It sorts the rest. Leave out private things about people.</small></label>
-      <textarea id="brn-tell" className="v4-input" rows={4} maxLength={12000} value={text} onChange={e => setText(e.target.value)} />
-      <div className="brn-actions">
-        <Button size="sm" disabled={state === 'busy' || !text.trim()} onClick={() => void send()}>{state === 'busy' ? 'Sorting…' : 'Tell it'}</Button>
-        {said && <span className={said.ok ? 'v4-hint' : 'brn-error'} role="status">{said.text}</span>}
-      </div>
-    </section>
   )
 }
 

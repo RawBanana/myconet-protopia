@@ -36,6 +36,11 @@ knows, and the numbers. The dashboard shows now and next on top.
   step, or for the next one when they have none, before the rest of the board.
 - **Notes** (`brain_notes`): "Tell it something" stores what was said; `ai.ts` sorts it into facts, decisions, lessons and
   proposals. If the AI is unavailable, the note stays and the daily run sorts it.
+- **What it can be told** (`Tell.tsx`, `read-file.ts`, `intake.ts`, `/api/brain/read`): typed, pasted, a voice note recorded in the page,
+  or files (text, PDF, Word, pictures, sound, a folder or zip of notes). Everything becomes text the person sees first. Recordings and
+  files are never stored. More than five files at once are remembered without making proposals.
+- **The community's notes** (`Vault.tsx`, `/api/brain/vault`): reads the second brain's notes in, one per request. A told note whose body
+  is only the note's path says it was read; what was worth keeping hangs under it. `forTeam` keeps a circle's own notes out.
 - **Daily** (`/api/brain/sweep`): sorts what's left, looks around, proposes at most a few things, and writes a page in the
   second brain that the assistant reads.
 

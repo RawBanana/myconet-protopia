@@ -41,6 +41,22 @@
 .brn-tell { display: grid; gap: 10px; }
 .brn-tell label { display: grid; gap: 4px; }
 .brn-tell small { font-size: 13px; line-height: 1.45; color: var(--ink-3, #6b7180); }
+.brn-tell.is-over { outline: 2px dashed var(--ink-3, #6b7180); outline-offset: -6px; }
+.brn-rec i { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #e5484d; animation: brn-rec 1.4s ease-in-out infinite; }
+.brn-rec__time { font-variant-numeric: tabular-nums; margin-left: 4px; }
+@keyframes brn-rec { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .brn-rec i { animation: none; } }
+/* Phones can't pick a folder; a zip of it works there */
+@media (pointer: coarse) { .brn-folder { display: none; } }
+.brn-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.brn-tell > div > small { display: block; margin-top: 4px; }
+.brn-files li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 0; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
+.brn-files li > svg { flex: none; }
+.brn-files li > span, .brn-files details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.brn-files summary { cursor: pointer; }
+.brn-files b { font-weight: 600; }
+.brn-files small { display: block; }
+.brn-files p { margin: 6px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 13.5px; color: var(--ink-2); }
 .brn-tell textarea, .brn-note textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .brn-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .brn-signals { display: grid; gap: 10px; }

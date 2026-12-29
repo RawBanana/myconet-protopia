@@ -29,8 +29,8 @@ const MAX_BYTES = 150_000
 const MAX_CACHED = 300
 
 export interface BrainViewer { role: string; circles: string[] }
-interface Entry { path: string; sha: string; size: number }
-interface Note { path: string; title: string; visibility: string | null; circle: string | null; date: string | null; body: string }
+export interface Entry { path: string; sha: string; size: number }
+export interface Note { path: string; title: string; visibility: string | null; circle: string | null; date: string | null; body: string }
 
 let listing: { at: number; entries: Entry[] } | null = null
 let listingPromise: Promise<Entry[]> | null = null
@@ -48,7 +48,7 @@ const branch = () => process.env.KNOWLEDGE_BRANCH || 'main'
 const readable = (path: string) =>
   path.endsWith('.md') && path !== 'AGENTS.md' && !path.split('/').some(s => s === 'transcripts' || s.startsWith('.'))
 
-async function list(): Promise<Entry[]> {
+export async function list(): Promise<Entry[]> {
   if (listing && Date.now() - listing.at < LIST_TTL_MS) return listing.entries
   listingPromise ??= (async () => {
     try {
@@ -78,7 +78,7 @@ function parse(path: string, text: string): Note {
   return { path, title: field('title') || file, visibility: field('visibility')?.toLowerCase() ?? null, circle: field('circle'), date: field('date') || /^(\d{4}-\d{2}-\d{2})/.exec(file)?.[1] || null, body }
 }
 
-async function fetchNote(e: Entry): Promise<Note | null> {
+export async function fetchNote(e: Entry): Promise<Note | null> {
   const cached = notes.get(e.sha)
   if (cached) return cached
   const enc = e.path.split('/').map(encodeURIComponent).join('/')

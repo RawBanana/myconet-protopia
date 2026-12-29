@@ -164,6 +164,10 @@
 "Weekly planning sessions in the last 7 days"
 ],
 "not": [
+  "WAVEfmt",
+  "not a zip",
+  "From the file: {0}",
+  "From the community's notes:",
 "Give this message to the assistant that handles bookings, laundry and handing over to a person on the team. Use it, before anything else, when they want to book, change or cancel a stay, pay or get a payment link, get laundry done, talk to a person, complain, or have an emergency, and when they are answering a question that assistant or a person asked them in the chat. Not for a question you can look up.",
 "No pude terminar el resto. Pregúntame otra vez en un momento, por favor.",
 "I couldn't finish the rest. Please ask me again in a moment.",
