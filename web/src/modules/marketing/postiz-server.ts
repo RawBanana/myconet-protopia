@@ -2,7 +2,7 @@ import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { endingOf, isMarketingTeam, type Asset } from './assets'
-import { channelsOf, platformLabel, readPost, settingsFor, UNSURE, whyNot, type Channel, type Choice } from './postiz'
+import { channelsOf, platformLabel, readPost, settingsFor, UNSURE, whyNot, wordsFor, type Channel, type Choice } from './postiz'
 
 /** The key is the server secret POSTIZ_API_KEY (Postiz › Settings). Without it nothing about posting shows */
 export const postizOn = () => !!process.env.POSTIZ_API_KEY
@@ -63,7 +63,7 @@ export async function schedule(by: string, assetId: string, channelId: string, a
     sent = true
     const made = await ask('/posts', { method: 'POST', body: JSON.stringify({
       type: 'schedule', date: at.toISOString(), shortLink: false, tags: [],
-      posts: [{ integration: { id: channel.id }, value: [{ content: choice.story ? '' : a.caption ?? '', image: [{ id: file.id, path: file.path }] }], settings: settingsFor(channel.platform, a.name, video, choice) }],
+      posts: [{ integration: { id: channel.id }, value: [{ content: choice.story ? '' : wordsFor(channel.platform, a.caption), image: [{ id: file.id, path: file.path }] }], settings: settingsFor(channel.platform, a.name, video, choice) }],
     }) }, 40_000).catch((e: unknown) => { if (e instanceof Said) sent = false; throw e }) as { postId?: string }[]
     const postId = Array.isArray(made) ? made[0]?.postId : undefined
     if (!postId) throw new Error('no post id')

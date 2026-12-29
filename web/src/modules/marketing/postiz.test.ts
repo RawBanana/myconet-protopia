@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { channelsOf, dueCheck, nextPost, readPost, settingsFor, whyNot, type Post } from './postiz.ts'
+import { channelsOf, dueCheck, nextPost, readPost, settingsFor, whyNot, wordsFor, type Post } from './postiz.ts'
 
 const png = { ending: 'png', bytes: 1000, caption: 'Hello' }
 const post = (over: Partial<Post> = {}): Post => ({ id: '1', asset_id: 'a', channel_id: 'c', channel_name: 'Ours', platform: 'instagram', post_at: '2027-01-06T14:00:00.000Z', state: 'scheduled', error: null, url: null, checked_at: '2027-01-06T13:30:00.000Z', ...over })
@@ -25,6 +25,18 @@ test('what a channel doesn’t take is said before it’s sent', () => {
   assert.equal(whyNot('instagram', { ...png, caption: 'x'.repeat(3000) }, true), null)
   assert.match(whyNot('facebook', png, true)!, /stories/)
   assert.ok(whyNot('skool', png, false))
+})
+test('LinkedIn gets the words without the hashtags', () => {
+  const words = 'Half an idea is enough.\n\nLink in bio.\n\n#incubator #costarica'
+  assert.equal(wordsFor('instagram', words), words)
+  assert.equal(wordsFor('linkedin-page', words), 'Half an idea is enough.\n\nLink in bio.')
+  assert.equal(wordsFor('linkedin', 'Come by. #mud #jungle'), 'Come by.')
+  assert.equal(wordsFor('linkedin', 'Come by #mud #jungle'), 'Come by')
+  assert.equal(wordsFor('linkedin', 'We build with #mud every week, #1 on the list'), 'We build with mud every week, #1 on the list')
+  assert.equal(wordsFor('linkedin', 'See https://example.test/#place'), 'See https://example.test/#place')
+  assert.equal(wordsFor('linkedin', '#niñez #construcción'), '')
+  assert.equal(wordsFor('linkedin', null), '')
+  assert.equal(whyNot('linkedin', { ...png, caption: `${'x'.repeat(2995)} #one #two` }, false), null)
 })
 test('each platform gets its own settings', () => {
   assert.deepEqual(settingsFor('instagram', 'Gold', false, { story: true, ai: true }), { __type: 'instagram', post_type: 'story', made_with_ai: true })

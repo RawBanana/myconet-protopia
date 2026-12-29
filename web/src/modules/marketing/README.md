@@ -30,6 +30,7 @@ approved files, for the team.
 - **Going in** (`postiz-server.ts › schedule`): written in `marketing_posts` first, then Postiz fetches the file from an address
   that ends after 15 minutes, then the post is made with the approved words. No answer after it was sent: **Not sure**, and never
   tried again by itself, so nothing goes out twice.
+- **LinkedIn** gets the words without their hashtags (`postiz.ts › wordsFor`); the form says so before it goes.
 - **While it waits** the words, the approval and the file stay as they are (`private.marketing_asset_keep_schedule`).
 - **Coming back** (`check`): Postiz is asked when someone opens the page and a post's time has come, or an hour went by. Moved
   there, posted (with its link), refused or taken off: it shows here, and the file becomes Posted, where and when.

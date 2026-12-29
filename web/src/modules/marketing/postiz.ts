@@ -48,6 +48,16 @@ export function channelsOf(raw: unknown, group: string): Channel[] {
       ? [{ id: c.id, name: String(c.name ?? platformLabel(c.identifier)).slice(0, 120), platform: c.identifier, ready: !c.disabled && !c.refreshNeeded }] : [])
 }
 
+const TAG = String.raw`#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*`
+const TAG_LINE = new RegExp(String.raw`^\s*${TAG}(?:\s+${TAG})*\s*$`, 'u')
+const TAGS_AFTER = new RegExp(String.raw`(?<=[.!?…:)”"])\s+${TAG}(?:\s+${TAG})*\s*$|\s+${TAG}(?:\s+${TAG})+\s*$`, 'u')
+const TAG_INSIDE = new RegExp(String.raw`(?<=^|\s)#(?=[\p{L}\p{N}_]*\p{L})`, 'gu')
+/** The words as they go to this platform. LinkedIn gets none of the hashtags: rows of them go, one inside a sentence stays as a plain word */
+export function wordsFor(platform: string, caption: string | null): string {
+  if (!caption || !platform.startsWith('linkedin')) return caption ?? ''
+  return caption.split('\n').filter(l => !TAG_LINE.test(l)).map(l => l.replace(TAGS_AFTER, '').replace(TAG_INSIDE, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 /** Why this file can't go to this channel, in words, or null. `ending` is the file's: jpg, png, mp4… */
 export function whyNot(platform: string, a: { ending: string; bytes: number; caption: string | null }, story: boolean): string | null {
   const p = PLATFORMS[platform]
@@ -57,7 +67,7 @@ export function whyNot(platform: string, a: { ending: string; bytes: number; cap
   if (p.takes === 'video' && !video) return `${p.label} only takes clips.`
   if (!video && a.bytes > 10 * 1024 * 1024) return 'A picture can be 10 MB at most.'
   if (story && !hasStory(platform)) return 'Only Instagram has stories here.'
-  if (!story && (a.caption ?? '').length > p.max) return `Its words are too long for ${p.label}: ${p.max} characters at most.`
+  if (!story && wordsFor(platform, a.caption).length > p.max) return `Its words are too long for ${p.label}: ${p.max} characters at most.`
   return null
 }
 
