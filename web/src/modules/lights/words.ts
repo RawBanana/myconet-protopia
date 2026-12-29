@@ -13,5 +13,6 @@ export function sideLine(l: Lit): string {
   }
   if (l.how === 'tick') return `Last done ${day}`
   if (l.how === 'number') return `Said on ${day}`
-  return l.before != null && l.before_day && l.before !== l.value ? `${l.value! > l.before ? 'Up' : 'Down'} from ${withUnit(l.before, l.unit)} on ${fmtDate(l.before_day)}` : 'No change this week'
+  if (l.before == null) return 'First counted this week'
+  return l.before_day && l.before !== l.value ? `${l.value! > l.before ? 'Up' : 'Down'} from ${withUnit(l.before, l.unit)} on ${fmtDate(l.before_day)}` : 'No change this week'
 }
