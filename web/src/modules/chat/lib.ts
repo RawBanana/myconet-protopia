@@ -1,12 +1,12 @@
 /** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql,
- *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql) */
+ *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql, 20270423900000_protopia_chat_inbox.sql) */
 
 export type Audience = 'community' | 'arriving' | 'here' | 'team' | 'group'
 export type NotifyLevel = 'all' | 'mentions' | 'off'
 
 export interface Topic {
   id: string; slug: string; name: string; about: string; audience: Audience
-  /** The portal may read this topic to find ideas; the page says so to everyone in it */
+  /** The portal may read this topic, for ideas and for what needs someone; the page says so to everyone in it */
   portalReads: boolean
   /** A group: how many people are in it, and whether you look after it */
   people?: number | null; owner?: boolean
@@ -100,16 +100,46 @@ export function mentionAt(text: string, cursor: number): { from: number; query: 
 export const mentioned = (text: string, chosen: Person[]): string[] =>
   [...new Set(chosen.filter(p => text.includes(`@${p.name}`)).map(p => p.id))]
 
-/** The model's answer as a clean list of ideas: at most five, short, no repeats */
-export function ideasFrom(answer: string): string[] {
+/** Why a message needs someone */
+export type Why = 'question' | 'problem' | 'request'
+const WHYS: Why[] = ['question', 'problem', 'request']
+/** A message the portal marked for the team's inbox (chat_inbox): words from the chat, never a copy */
+export interface ChatItem {
+  id: number; topic: string; topicName: string; slug: string; why: Why; state: 'open' | 'answered' | 'done'
+  author: string; name: string; body: string; at: string
+  /** Who answered or handled it; null when the portal saw the answer itself */
+  by: string | null
+}
+
+/** A message as the portal reads it: `who` is a number, never a name */
+export interface ReadRow { id: number; who: number; at: string; answers: number | null; body: string; new: boolean }
+
+/** Wait until a talk has gone quiet, so an answer that comes at once isn't missed; but no longer than two hours */
+export function readyToRead(rows: ReadRow[], now: number): boolean {
+  const fresh = rows.filter(r => r.new).map(r => Date.parse(r.at))
+  return fresh.length > 0 && (now - Math.max(...fresh) >= 20 * 60_000 || now - Math.min(...fresh) >= 2 * 3_600_000)
+}
+
+export interface Found { ideas: string[]; important: { id: number; why: Why }[]; answered: number[] }
+/** The model's answer, cleaned: at most five ideas, only new messages as important, only open ones as answered. Null when it can't be read */
+export function foundIn(answer: string, fresh: number[], open: number[]): Found | null {
   const c = answer.replace(/<think>[\s\S]*?<\/think>/g, '')
-  const from = c.indexOf('['), to = c.lastIndexOf(']')
-  if (from < 0 || to < from) return []
-  try {
-    const list = JSON.parse(c.slice(from, to + 1)) as unknown
-    if (!Array.isArray(list)) return []
-    return [...new Set(list.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 400)).filter(x => x.length > 8))].slice(0, 5)
-  } catch { return [] }
+  const from = c.indexOf('{'), to = c.lastIndexOf('}')
+  if (from < 0 || to < from) return null
+  let got: Record<string, unknown>
+  try { got = JSON.parse(c.slice(from, to + 1)) } catch { return null }
+  const list = (x: unknown) => (Array.isArray(x) ? x : []) as unknown[]
+  const ideas = list(got.ideas).filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, 400)).filter(x => x.length > 8)
+  const important = new Map<number, Why>()
+  for (const x of list(got.important) as ({ id?: unknown; why?: unknown } | null)[]) {
+    const id = Number(x?.id), why = x?.why as Why
+    if (fresh.includes(id) && WHYS.includes(why) && !important.has(id)) important.set(id, why)
+  }
+  return {
+    ideas: [...new Set(ideas)].slice(0, 5),
+    important: [...important].map(([id, why]) => ({ id, why })).slice(0, 10),
+    answered: [...new Set(list(got.answered).map(Number))].filter(id => open.includes(id)),
+  }
 }
 
 /** A GIF's picture from a link someone pasted on its own (GIPHY's page or picture, KLIPY's picture), or null */

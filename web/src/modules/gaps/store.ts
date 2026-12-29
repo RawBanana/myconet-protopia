@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * finds them, asks on WhatsApp and fills in the answers; this reads the list and words it. Reads run with the viewer's
  * own session: the team gets everything, anyone else only what is missing about themselves.
  */
-export type GapKind = 'email' | 'phone' | 'leaving' | 'diet' | 'event_lead' | 'event_people' | 'event_price' | 'project_lead' | 'step_lead' | 'stay_price' | 'stay_price_check' | 'stay_paid' | 'other'
+export type GapKind = 'email' | 'phone' | 'leaving' | 'diet' | 'event_lead' | 'event_people' | 'event_price' | 'project_lead' | 'step_lead' | 'stay_price' | 'stay_price_check' | 'stay_paid' | 'project_place' | 'other'
 export type GapStatus = 'open' | 'asked' | 'check' | 'answered' | 'skipped' | 'gone'
 
 export interface Gap {
@@ -33,14 +33,14 @@ export interface Person { id: string; name: string }
 export const OPEN: GapStatus[] = ['open', 'asked', 'check']
 
 export const KIND_LABEL: Record<GapKind, string> = {
-  email: 'Email', phone: 'WhatsApp number', leaving: 'Leaving date', diet: 'What they eat', event_lead: 'Lead', event_people: 'Number of people', event_price: 'Price', project_lead: 'Lead', step_lead: 'Lead', stay_price: 'Agreed total', stay_price_check: 'Is the total agreed?', stay_paid: 'Payment', other: 'Question',
+  email: 'Email', phone: 'WhatsApp number', leaving: 'Leaving date', diet: 'What they eat', event_lead: 'Lead', event_people: 'Number of people', event_price: 'Price', project_lead: 'Lead', step_lead: 'Lead', stay_price: 'Agreed total', stay_price_check: 'Is the total agreed?', stay_paid: 'Payment', project_place: 'Place in the order', other: 'Question',
 }
 /** "No email", for a badge beside a person's name */
 export const MISSING_LABEL: Record<GapKind, string> = {
-  email: 'No email', phone: 'No WhatsApp number', leaving: 'No leaving date', diet: 'Diet unknown', event_lead: 'No lead', event_people: 'No number of people', event_price: 'No price', project_lead: 'No lead', step_lead: 'No lead', stay_price: 'No agreed price', stay_price_check: 'Price to confirm', stay_paid: 'Payment not recorded', other: 'Question open',
+  email: 'No email', phone: 'No WhatsApp number', leaving: 'No leaving date', diet: 'Diet unknown', event_lead: 'No lead', event_people: 'No number of people', event_price: 'No price', project_lead: 'No lead', step_lead: 'No lead', stay_price: 'No agreed price', stay_price_check: 'Price to confirm', stay_paid: 'Payment not recorded', project_place: 'No place in the order', other: 'Question open',
 }
 export const PLACEHOLDER: Record<GapKind, string> = {
-  email: 'name@example.com', phone: '+506 8888 7777', leaving: '', diet: '', event_lead: 'First name', event_people: '40', event_price: '$450 per person', project_lead: 'First name', step_lead: 'First name', stay_price: '$450 for the whole stay, or nothing', stay_price_check: 'yes, or the right total', stay_paid: 'yes, no, or how much', other: 'Your answer',
+  email: 'name@example.com', phone: '+506 8888 7777', leaving: '', diet: '', event_lead: 'First name', event_people: '40', event_price: '$450 per person', project_lead: 'First name', step_lead: 'First name', stay_price: '$450 for the whole stay, or nothing', stay_price_check: 'yes, or the right total', stay_paid: 'yes, no, or how much', project_place: 'now, next, at the end, or a step’s name', other: 'Your answer',
 }
 /** The words data_gap_answer understands for a diet (private.gap_read_diet) */
 export const DIETS = [
@@ -53,9 +53,34 @@ const GROUPS = [
   { key: 0, title: 'The next steps' },
   { key: 1, title: 'People here now' }, { key: 2, title: 'Arriving in the next two weeks' }, { key: 3, title: 'Events' }, { key: 4, title: 'Projects' }, { key: 5, title: 'Later steps and other questions' },
 ]
-const KIND_ORDER: GapKind[] = ['stay_paid', 'stay_price_check', 'stay_price', 'email', 'leaving', 'diet', 'phone', 'event_lead', 'event_people', 'event_price', 'project_lead', 'step_lead', 'other']
+const KIND_ORDER: GapKind[] = ['stay_paid', 'stay_price_check', 'stay_price', 'email', 'leaving', 'diet', 'phone', 'event_lead', 'event_people', 'event_price', 'project_lead', 'project_place', 'step_lead', 'other']
 // Leads and questions of the order of events come first while their step is next
 const groupOf = (x: Gap) => x.stay_id ? -1 : x.kind === 'step_lead' || x.kind === 'other' ? (x.priority === 1 ? 0 : 5) : Math.min(x.priority, 5)
+
+/** Missing about someone who is here now: ask them in person */
+export const isHere = (x: Pick<Gap, 'kind' | 'priority' | 'stay_id'>) => !x.stay_id && x.kind !== 'step_lead' && x.kind !== 'other' && x.priority === 1
+/** The group "People here now", and the address that opens the page on it */
+export const HERE = 1
+export const HERE_HREF = '/data-gaps?show=here#gaps'
+
+/** Who to walk over to, and what to ask, for Today: the one with most to answer first */
+export function hereLine(gaps: Pick<Gap, 'kind' | 'about' | 'priority' | 'profile_id' | 'stay_id'>[]): { title: string; who: { about: string; asks: string }[]; more: number } | null {
+  const by = new Map<string, { about: string; kinds: GapKind[] }>()
+  for (const x of gaps.filter(isHere)) {
+    const key = x.profile_id ?? x.about
+    const who = by.get(key) ?? { about: x.about, kinds: [] }
+    who.kinds.push(x.kind)
+    by.set(key, who)
+  }
+  const people = [...by.values()].sort((a, b) => b.kinds.length - a.kinds.length || a.about.localeCompare(b.about))
+  if (!people.length) return null
+  return {
+    title: people.length === 1 ? 'Ask 1 person who is here now' : `Ask ${people.length} people who are here now`,
+    who: people.slice(0, 2).map(p => ({ about: p.about, asks: p.kinds.sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b)).map(k => ASK[k] ?? 'a question').join(', ') })),
+    more: Math.max(0, people.length - 2),
+  }
+}
+const ASK: Partial<Record<GapKind, string>> = { email: 'email address', phone: 'WhatsApp number', leaving: 'leaving date', diet: 'what they eat' }
 
 export interface Subject { key: string; about: string; gaps: Gap[] }
 /** The open gaps as people read them: by where they are, then one block per person or event with all it's missing */

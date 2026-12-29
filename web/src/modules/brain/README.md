@@ -9,6 +9,18 @@ knows, and the numbers. The dashboard shows now and next on top.
   still to do, "next" the one after it. Once everything to do is true a step is under way: it unlocks the next one, and its
   results are followed. A check with a measure ticks itself; one without is ticked by hand.
 - **The work** stays in Operations: a step points at a project (`initiative_id`), and its tasks and progress are read from there.
+- **Whose work** (`who.ts`, `WhoFilter.tsx`): the row above the order shows only what someone has in it: a person, a core team
+  role, a circle's work, a kind of stay, who is here (today or on another day), who arrives soon, or what has nobody yet.
+  Picks add up; "Here" narrows them. It's in the address (`?who=…&here=1&on=…`), so it can be shared. `order-server.ts` reads
+  everything the order needs, once, with the viewer's own rights.
+- **Next for you** (`missions` in `who.ts`, `Missions.tsx`): one person's list, by name. Their own things, whom to ask about
+  what (late or still for two weeks, only in a step or task they lead), and what has nobody.
+- **Scenarios** (`/order/scenarios`; `scenario.ts`, `ScenarioList.tsx`, `ScenarioEditor.tsx`; `brain_scenarios`): what if. The
+  order with other people here, other owners and leads, another order, a step parked or something supposed done, beside the
+  plan: what comes now, what is stuck, who has most, who has room. `ideas` offers someone here with a reason to take what is
+  stuck (their circle, or already on that step), the one with the least to do. It saves by itself and changes nothing else.
+  "Make this the plan" (`brain_scenario_apply`) changes leads, owners, order and parked steps in one go; who is here, someone
+  new and what is supposed done never reach the plan. `brain_scenario_undo` puts back what nobody changed since.
 - **Measures** (`brain_measures`, `brain_readings`): counted every hour by `private.brain_value(key)`, one reading a day.
   To add one from another module: a row in `brain_measures` and a function `private.brain_measure_<key>() returns numeric`.
 - **Rules and proposals** (`brain_rules`, `brain_signals`): a rule that is true opens one proposal. Yes makes the task, crew,

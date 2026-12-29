@@ -5,20 +5,20 @@ import AnswerField from './AnswerField'
 import { MISSING_LABEL, OPEN, ownQuestion, type Gap, type GapKind } from './store'
 import './gaps.css'
 
-export type GapRow = Pick<Gap, 'id' | 'kind' | 'about' | 'priority' | 'profile_id'>
+export type GapRow = Pick<Gap, 'id' | 'kind' | 'about' | 'priority' | 'profile_id' | 'stay_id'>
 
 /** What this viewer may see of what's missing (the database decides); nothing when the list isn't there yet */
 export async function loadOpenGaps(db: Db): Promise<GapRow[]> {
-  const { data } = await (db as unknown as SupabaseClient).from('data_gaps').select('id, kind, about, priority, profile_id').in('status', OPEN).order('priority').limit(500)
+  const { data } = await (db as unknown as SupabaseClient).from('data_gaps').select('id, kind, about, priority, profile_id, stay_id').in('status', OPEN).order('priority').limit(500)
   return (data ?? []) as GapRow[]
 }
 
-/** What is missing and about whom, in one line for the team (Today › Needs the team) */
+/** Everything missing, in one line for the team (Today › Needs the team); who to ask in person is hereLine */
 export function gapsLine(gaps: GapRow[]): { title: string; line: string } {
-  const people = [...new Set(gaps.filter(g => g.priority === 1).map(g => g.about))]
+  const money = gaps.filter(g => g.stay_id).length
   return {
-    title: gaps.length === 1 ? '1 data gap' : `${gaps.length} data gaps`,
-    line: people.length ? `Missing for ${people.slice(0, 3).join(', ')}${people.length > 3 ? ` and ${people.length - 3} more here now` : ''}` : 'Events, projects and people arriving soon',
+    title: gaps.length === 1 ? '1 data gap' : `${gaps.length} data gaps in all`,
+    line: money ? `${money} about prices and payments` : 'People, events and projects',
   }
 }
 

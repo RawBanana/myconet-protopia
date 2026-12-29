@@ -18,6 +18,7 @@ const QUICK: Partial<Record<GapKind, { text: string; label: string }[]>> = {
   stay_price: [{ text: 'nothing', label: 'They don’t pay' }],
   stay_paid: [{ text: 'yes', label: 'Yes, it arrived' }, { text: 'no', label: 'Not yet' }],
   leaving: [{ text: 'no end date', label: 'No end date' }],
+  project_place: [{ text: 'now', label: 'With what we do now' }, { text: 'next', label: 'With what’s next' }, { text: 'not part of the order', label: 'Not part of the order' }],
 }
 
 /** The field for one kind of fact: a list, a day, a person or a box to type in */

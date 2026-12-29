@@ -98,7 +98,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
           </section>
 
           {(mine.circles.length > 0 || mine.team.length > 0) && (
-            <section aria-label="Your team’s tasks">
+            <section aria-label="Your team’s tasks" className="tdy-team">
               <SectionHead title={mine.step ? `You could help with: ${mine.step}` : mine.circles.length === 1 ? `${circleName(mine.circles[0])} tasks` : 'Your circles’ tasks'} />
               <TeamTasks tasks={mine.team} circles={mine.circles} today={today} />
             </section>

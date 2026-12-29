@@ -9,6 +9,9 @@ import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Check, type Measure, type PathStep, type Signal, type StepWork } from './lib'
 import { Answers, StepCard, useRun } from './parts'
 import StepModal from './StepModal'
+import Missions from './Missions'
+import WhoFilter, { useWho, WhoHas, WhoStep } from './WhoFilter'
+import { isOn, missions, seen, type Filter, type LeadOf, type Work, type World } from './who'
 import { Decided } from './SessionClient'
 import type { Chosen, Session } from './session'
 import './brain.css'
@@ -17,11 +20,13 @@ const db = () => createClient() as unknown as SupabaseClient
 export interface Dated { id: string; title: string; status: string; starts_on: string; ends_on: string | null }
 
 /** Rows come from the server and follow it live (LiveRefresh), so nothing here copies them into state */
-export default function OrderClient({ people, projects, steps, work, dates, measures, signals, answered, sessions, chosen }: {
-  people: { id: string; name: string }[]; projects: { id: string; title: string }[]; steps: PathStep[]; work: Record<string, StepWork>; dates: Dated[]
+export default function OrderClient({ me, admin, today, world, open, first, projects, steps, work, dates, measures, signals, answered, sessions, chosen }: {
+  me: string; admin: boolean; today: string; world: World; open: Record<string, Work[]>; first: Filter; projects: { id: string; title: string; lead_user_id: string | null }[]; steps: PathStep[]; work: Record<string, StepWork>; dates: Dated[]
   measures: Measure[]; signals: Signal[]; answered: Signal[]; sessions: Session[]; chosen: Chosen[]
 }) {
   const { busy, error, run } = useRun()
+  const who = useWho(first, today, world.day)
+  const people = world.people
   const [edit, setEdit] = useState<PathStep | 'new' | null>(null)
   const order = steps.filter(s => s.layer !== 'base')
   const base = steps.filter(s => s.layer === 'base')
@@ -31,6 +36,14 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
   const values = new Map(measures.map(m => [m.key, m]))
   const name = (id: string | null) => people.find(p => p.id === id)?.name
   const mark = (s: PathStep) => (s.layer === 'goal' ? 'goal' as const : s.layer === 'base' ? 'base' as const : order.indexOf(s) + 1)
+  const leadOf: LeadOf = s => s.lead_id ?? projects.find(p => p.id === s.initiative_id)?.lead_user_id ?? null
+  const on = isOn(who.filter)
+  const theirs = on ? seen(who.filter, world, steps, open, leadOf) : null
+  const things = theirs ? new Set([...theirs.values()].flatMap(x => x.work.map(w => w.id))).size : 0
+  // Your own list, or the one person's you picked: the same person sees the same thing everywhere
+  const only = who.filter.picks.length === 1 && who.filter.picks[0].startsWith('p:') && !who.filter.here ? who.filter.picks[0].slice(2) : null
+  const forWhom = only ?? (on ? null : me)
+  const list = forWhom ? missions(forWhom, world, steps, open, leadOf, today, admin && forWhom === me) : []
   const tick = (c: Check) => void run(c.id, () => db().from('brain_checks').update({ done_at: c.done_at ? null : new Date().toISOString() }).eq('id', c.id))
 
   function card(s: PathStep, list: PathStep[]) {
@@ -50,19 +63,23 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
     <div className="v4-page brn">
       <PageHeader title="Order of events"
         subtitle="What we do now, what it unlocks, and how we’ll know it worked. Only the team sees this page."
-        actions={<><Button href="/order/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" icon="plus" onClick={() => setEdit('new')}>Add a step</Button></>} />
+        actions={<><Button variant="secondary" href="/order/scenarios">Scenarios</Button><Button href="/order/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" icon="plus" onClick={() => setEdit('new')}>Add a step</Button></>} />
       {error('order') && <p className="brn-error" role="alert">{error('order')}</p>}
       {!order.length && <EmptyState title="No steps yet" text="Add the first thing that has to be true, then what it makes possible." />}
+
+      {steps.length > 0 && <WhoFilter me={me} world={world} today={today} filter={who.filter} set={who.set} setDay={who.setDay} />}
+
+      {forWhom && <Missions key={forWhom} me={me} mine={forWhom === me} name={name(forWhom)?.split(' ')[0] ?? ''} list={list} people={people} onLead={id => setEdit(steps.find(s => s.id === id) ?? null)} />}
 
       {order.length > 1 && (
         <nav className="brn-rail" aria-label="The whole order">
           <ol>
             {order.map(s => (
-              <li key={s.id} className={`brn-rail__${s.state}`}>
+              <li key={s.id} className={`brn-rail__${s.state}${theirs && !theirs.has(s.id) ? ' is-other' : ''}`}>
                 <a href={`#step-${s.id}`}>
                   <span aria-hidden>{s.state === 'done' || s.state === 'running' ? <Icon name="check" size={14} /> : s.layer === 'goal' ? <Icon name="star" size={14} /> : mark(s)}</span>
                   <b>{s.title}</b>
-                  <small>{s.layer === 'goal' ? 'Where it leads' : STATE_LABEL[s.state]}</small>
+                  <small>{s.layer === 'goal' ? 'Where it leads' : STATE_LABEL[s.state]}{theirs?.get(s.id)?.work.length ? `, ${theirs.get(s.id)!.work.length} to do` : ''}</small>
                 </a>
               </li>
             ))}
@@ -70,6 +87,17 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
         </nav>
       )}
 
+      {theirs ? (
+        <div className="brn-cols">
+          <section>
+            <div className="brn-head"><h2 role="status">{theirs.size ? `${plural(things, 'thing')} to do in ${plural(theirs.size, 'step')}` : 'Nothing in the order for this choice'}</h2></div>
+            {theirs.size > 0
+              ? <ol className="brn-path">{steps.filter(s => theirs.has(s.id)).map(s => <WhoStep key={s.id} step={s} mark={mark(s)} seen={theirs.get(s.id)!} lead={name(leadOf(s))} world={world} />)}</ol>
+              : <p className="v4-hint">Nobody you chose has an open task or leads a step. Give them one from Everything, or choose someone else.</p>}
+          </section>
+          <div className="brn-beside"><WhoHas world={world} filter={who.filter} set={who.set} steps={steps} open={open} leadOf={leadOf} /></div>
+        </div>
+      ) : (
       <div className="brn-cols brn-order">
         <div>{front.length > 0 && <section><ol className="brn-path">{front.map(s => card(s, order))}</ol></section>}</div>
 
@@ -120,6 +148,7 @@ export default function OrderClient({ people, projects, steps, work, dates, meas
           )}
         </div>
       </div>
+      )}
       {edit && <StepModal step={edit === 'new' ? null : edit} last={Math.max(0, ...steps.map(s => s.sort))} measures={measures} people={people} projects={projects} onClose={() => setEdit(null)} />}
     </div>
   )

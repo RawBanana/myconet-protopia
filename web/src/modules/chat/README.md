@@ -23,6 +23,9 @@ A live chat for the community, in topics. On with `"chat"` in `modules` (instanc
   in Admin › Questions, as from the pop-up; the page says so.
 - **Notifications** (`webpush.ts`, `push-client.ts`, `public/sw.js`): Web Push with the platform's crypto. The keys are made on
   first use (`private.chat_keys`). Each person chooses per topic: every message, mentions, nothing. At most 40 devices a message.
-- **The portal reads** (`server.ts › readChat`): topics with `portal_reads`, words only, sent to the assistant's model; ideas
-  become feature requests in Admin › Reports. Each morning with Stays' daily jobs, or Read now in the topic's settings.
-  Other server code (the living brain) can call `chat_for_portal()`, but it shares one bookmark with `chat_read_done`.
+- **The portal reads** (`server.ts › readChat`): topics with `portal_reads`, never the team's or a group, with numbers instead
+  of names, once for two things. Ideas become feature requests in Admin › Reports. A question nobody answered, a problem or a
+  request is marked in `chat_important` (the mark only, never the words) and shows in Admin › Inbox with who wrote it, until
+  someone else answers it there or in the topic, or an admin says Done. Every hour (`web/worker.ts`), once a talk has been quiet
+  for 20 minutes or has waited two hours; or Read now in the topic's settings. The topic says all this to everyone in it.
+  There is one bookmark (`chat_read_done`): a new use goes in this same reading, never in a second reader of `chat_for_portal()`.

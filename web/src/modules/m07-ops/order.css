@@ -1,0 +1,55 @@
+/* The board in the order of events (OrderPlace.tsx): headings in a column, the tag on a card someone moved, the questions */
+
+.opo-head { display: flex; align-items: baseline; gap: 6px; margin: 14px 4px 6px; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--ink-3, #6b7180); }
+.opo-head:first-of-type { margin-top: 2px; }
+.opo-head.is-now { color: var(--ink, #111317); }
+.opo-head.is-first { color: var(--green-ink, #1f6b3a); }
+
+.opo-item { position: relative; margin-bottom: 8px; }
+.opo-item .ops4-link, .opo-item .ops7-item { margin-bottom: 0; }
+/* The way to move a card: on a computer it shows when the card is pointed at */
+.opo-move { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); cursor: pointer; opacity: 0; transition: opacity 120ms; }
+.opo-move > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.opo-item:hover .opo-move, .opo-move:focus-visible { opacity: 1; }
+.opo-move:hover { background: var(--ctl-hover, #d8deee); }
+.opo-tag { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 4px 8px 6px; border: 0; background: none; font: inherit; font-size: 12px; line-height: 1.35; text-align: left; color: var(--ink-3, #6b7180); }
+.opo-tag b { font-weight: 600; color: var(--ink-2, #3a3f4a); }
+.opo-tag .v4-icon { flex-shrink: 0; margin-top: 1px; }
+.opo-tag > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+button.opo-tag { cursor: pointer; border-radius: 8px; }
+button.opo-tag:hover { background: var(--ctl, #e3e8f4); }
+.opo-move:focus-visible, .opo-tag:focus-visible, .opo-link:focus-visible { outline: 2px solid var(--ink, #111317); outline-offset: 2px; }
+
+.opo-ask { margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface, #fff); }
+.opo-q { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.4; color: var(--ink, #111317); overflow-wrap: anywhere; }
+.opo-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.opo-answers .v4-btn { max-width: 100%; }
+.opo-answers .v4-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.opo-done { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.opo-done > span { min-width: 0; overflow-wrap: anywhere; }
+.opo-link { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2, #3a3f4a); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.opo-error { margin: 10px 0 0; font-size: 13px; color: var(--red-ink, #b42318); }
+
+.opo-title { margin: 0 0 12px; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ink, #111317); overflow-wrap: anywhere; }
+.opo-what { display: flex; margin-bottom: 12px; }
+.opo-what button { flex: 1; justify-content: center; }
+.opo-now { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3, #6b7180); }
+.opo-options { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.opo-options label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+.opo-options label:hover, .opo-options label.on { background: var(--ctl, #e3e8f4); }
+.opo-options input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--ink, #111317); }
+.opo-options b { display: block; font-size: 15px; font-weight: 500; color: var(--ink, #111317); }
+.opo-options small { display: block; font-size: 13px; color: var(--ink-3, #6b7180); }
+.opo-dialog .pm-field { margin-top: 12px; }
+.opo-agreed { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--ink-2, #3a3f4a); cursor: pointer; }
+.opo-agreed input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink, #111317); }
+
+/* Phones and touch screens: nothing to point with, so it's a button of its own under the card */
+@media (max-width: 760px), (hover: none) {
+  .opo-move { position: static; width: auto; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: none; opacity: 1; font: inherit; font-size: 14px; color: var(--ink-3, #6b7180); }
+  .opo-move > span { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  button.opo-tag { min-height: 44px; padding: 10px 12px; font-size: 14px; }
+  .opo-head { font-size: 14px; }
+  .opo-answers .v4-btn { min-height: 44px; }
+  .opo-link { min-height: 44px; font-size: 14px; }
+}

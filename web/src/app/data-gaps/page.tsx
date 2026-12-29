@@ -9,7 +9,8 @@ import GapsPage from '@/modules/gaps/GapsPage'
 export const dynamic = 'force-dynamic'
 
 /** Data gaps: everything the portal doesn't know yet, to fill in here or to ask the team on WhatsApp. Admins and the hospitality lead */
-export default async function DataGaps() {
+export default async function DataGaps({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const here = (await searchParams).show === 'here'
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/auth/login?next=/data-gaps')
@@ -24,5 +25,5 @@ export default async function DataGaps() {
   if (!access.admin && !access.host) redirect('/dashboard')
   if (typeof read === 'string') error = read
   else [gaps, settings, people] = read
-  return <GapsPage gaps={gaps} settings={settings} people={people} everyone={everyone} questions={questions} captures={access.admin ? captures : []} today={todayKey()} admin={access.admin} initialError={error} />
+  return <GapsPage gaps={gaps} settings={settings} people={people} everyone={everyone} questions={questions} captures={access.admin ? captures : []} today={todayKey()} admin={access.admin} here={here} initialError={error} />
 }

@@ -21,7 +21,7 @@
 .gap-acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: flex-end; }
 .gap-acts--row { justify-content: flex-start; margin-top: 10px; }
 .gap-acts--row > span { display: flex; gap: 12px; }
-.gap-chips { margin-top: 22px; }
+.gap-chips { margin-top: 22px; scroll-margin-top: 72px; }
 .gap-more { margin: 10px 0 0; }
 
 /* Something from WhatsApp, and the form that puts it where it belongs */
