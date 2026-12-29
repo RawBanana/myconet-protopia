@@ -1,7 +1,9 @@
 import { sameSecret } from '@/core/lib/secret'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { STAY_SETTINGS, STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { thankable } from '@/modules/m20-stays/lib/after-stay'
 import { balanceDue } from '@/modules/m20-stays/lib/deal'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toGuest, toTeamDaily } from '@/modules/m20-stays/lib/messages'
@@ -36,7 +38,7 @@ import { beat } from '@/modules/ties/beat'
  *      whose departure has passed become Left.
  *   3b. Emails that follow the calendar, each once per stay: two days before arrival the guest gets how to get here
  *      (only with stays.arrivalGuide); one to three days after they left, a thank you with the review link (only with
- *      stays.reviewUrl), so a community turns each on by setting its link; the
+ *      stays.reviewUrl, never to team or staff), so a community turns each on by setting its link; the
  *      day after an arrival day nobody confirmed, the team is asked whether they came (never for test stays).
  *   4. Forget what is due (stays_forget_due).
  *   5. The morning summary to admins and the hospitality lead, only when something waits (arrivals to confirm too).
@@ -155,7 +157,21 @@ export async function POST(req: NextRequest) {
   }
   // A day to three after they left: thank you, and the review link (only with stays.reviewUrl set)
   const { data: left } = !STAY_SETTINGS?.reviewUrl ? { data: [] } : await service.from('stays').select('*').eq('stage', 'left').gte('check_out', addDays(today, -3)).lt('check_out', today).limit(20)
-  for (const s of (left ?? []) as StayRow[]) {
+  // Never to team or staff. When their types can't be read nobody gets it today: the window is three days wide
+  const leftIds = (left ?? []).map(s => s.id as string)
+  let toThank: StayRow[] = []
+  if (leftIds.length) {
+    const [types, bookers] = await Promise.all([
+      service.from('stay_staff').select('stay_id, guest_type').in('stay_id', leftIds),
+      service.from('stay_people').select('stay_id, profile_id').eq('is_booker', true).in('stay_id', leftIds),
+    ])
+    const who = (bookers.data ?? []).map(b => b.profile_id as string | null).filter((x): x is string => !!x)
+    const persons = who.length ? await (service as unknown as SupabaseClient).from('schedule_people').select('profile_id, stay_type').in('profile_id', who) : { data: [], error: null }
+    const failed = types.error ?? bookers.error ?? persons.error
+    if (failed) console.error('after stay: types', failed.message)
+    else toThank = thankable((left ?? []) as StayRow[], types.data ?? [], bookers.data ?? [], persons.data ?? [])
+  }
+  for (const s of toThank) {
     if ((done.after_stay ?? 0) >= 3) break
     if (await sent(s.id, 'after_stay')) continue
     await tellBooker(service, s.id, link => toGuest.afterStay(s, STAY_SETTINGS?.reviewUrl ?? '', link), { wait: true })
