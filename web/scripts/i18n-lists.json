@@ -167,6 +167,10 @@
 "taken"
 ],
 "not": [
+"put everyone back in the room they had",
+"turned that room suggestion down",
+"looking for a better room for $1, ask me again in a minute",
+"busco una habitación mejor para $1, pregúntame otra vez en un minuto",
 "English, also when what you looked up is in Spanish",
 "the language of the message",
 "item_id.in.({0})",
