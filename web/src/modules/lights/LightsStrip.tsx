@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Icon } from '@/core/components/v4'
+import LinkArrow from '@/core/components/v4/LinkArrow'
 import Lamp from './Lamp'
 import { COLOR_LABEL, lit, parts, type Board } from './lib'
 import './lights.css'
@@ -13,7 +13,7 @@ export default function LightsStrip({ board }: { board: Board | null }) {
       <ul>
         {all.map(p => <li key={p.key}><Link href={`/lights?part=${p.key}`} prefetch={false} title={`${p.name}: ${COLOR_LABEL[p.color]}`}><Lamp color={p.color} size={24} /><span>{p.name}</span></Link></li>)}
       </ul>
-      <Link href="/lights" prefetch={false} className="lgt-strip__all">Traffic lights <Icon name="right" size={16} /></Link>
+      <Link href="/lights" prefetch={false} className="lgt-strip__all">Traffic lights <LinkArrow /></Link>
     </nav>
   )
 }

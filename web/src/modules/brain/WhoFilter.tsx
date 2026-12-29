@@ -33,19 +33,19 @@ export default function WhoFilter({ me, world: w, today, filter, set, setDay }: 
   const person = (p: { id: string; name: string }, group: string): ComboOption => ({ value: `p:${p.id}`, label: p.name, group })
   const options: ComboOption[] = [
     ...w.types.map(t => ({ value: `t:${t.key}`, label: t.name, hint: String(t.people.length), group: 'Groups who are here' })),
-    ...(w.soon.length ? [{ value: 'soon', label: LABEL.soon, hint: String(w.soon.length), group: 'Groups who are here' }] : []),
     ...w.roles.map(r => ({ value: `r:${r.key}`, label: r.name, hint: r.people.length ? String(r.people.length) : 'nobody', group: 'Roles in the core team' })),
     ...w.circles.map(c => ({ value: `c:${c.key}`, label: c.name, group: 'Work of a circle' })),
     ...offered(w.people).filter(p => here.has(p.id)).map(p => person(p, 'People here')),
     ...offered(w.people).filter(p => !here.has(p.id)).map(p => person(p, 'Everyone else')),
   ].filter(o => !filter.picks.includes(o.value))
   const name = (k: string) => LABEL[k] ?? (k.startsWith('p:') ? w.people.find(p => p.id === k.slice(2))?.name : [...w.types.map(t => ({ ...t, key: `t:${t.key}` })), ...w.roles.map(t => ({ ...t, key: `r:${t.key}` })), ...w.circles.map(t => ({ ...t, key: `c:${t.key}` }))].find(t => t.key === k)?.name) ?? 'Someone who left'
-  const extra = filter.picks.filter(k => k !== mine && k !== 'nobody')
+  const extra = filter.picks.filter(k => k !== mine && k !== 'nobody' && k !== 'soon')
   return (
     <div className="brn-who" role="group" aria-label="Whose work to show">
       <Chip on={!isOn(filter)} onClick={() => set({ picks: [], here: false })}>Everything</Chip>
       <Chip on={filter.picks.includes(mine)} onClick={() => toggle(mine)}>Mine</Chip>
       <Chip on={filter.here} count={w.here.length} onClick={() => set({ ...filter, here: !filter.here })}>{w.day === today ? 'Here now' : `Here on ${fmtDate(w.day)}`}</Chip>
+      {(w.arrivals.length > 0 || filter.picks.includes('soon')) && <Chip on={filter.picks.includes('soon')} count={w.arrivals.length} onClick={() => toggle('soon')}>{LABEL.soon}</Chip>}
       <Chip on={filter.picks.includes('nobody')} onClick={() => toggle('nobody')}>{LABEL.nobody}</Chip>
       {extra.map(k => <button key={k} type="button" className="v4-chip v4-chip--on" aria-label={`Take away ${name(k)}`} onClick={() => toggle(k)}>{name(k)}<Icon name="x" size={14} /></button>)}
       <ComboBox className="brn-who__add" options={options} value="" onChange={toggle} label="Add a person, role or group" searchLabel="Name, role, circle or group" />

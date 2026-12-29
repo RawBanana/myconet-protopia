@@ -4,6 +4,7 @@ import { testProfiles } from '@/modules/m20-stays/lib/test-accounts'
 import { initiativeProgress } from '@/modules/m07-ops/lib/initiatives'
 import type { Db } from '@/core/types/database'
 import { pickable } from '@/modules/year/gate'
+import { arriving } from './arrivals.ts'
 import { CHECK_COLUMNS, path, STEP_COLUMNS, type Check, type Measure, type PathStep, type Step, type StepWork } from './lib'
 import type { Team, Work, World } from './who'
 
@@ -11,7 +12,7 @@ import type { Team, Work, World } from './who'
 
 type Card = Parameters<typeof initiativeProgress>[1][number] & { title: string; updated_at: string | null }
 type Row = Parameters<typeof initiativeProgress>[2][number] & { title: string; assignee_name: string | null; updated_at: string | null }
-type Here = { day: string; profile_id: string | null }
+type Here = { day: string; profile_id: string | null; name: string }
 
 export const communityToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.COMMUNITY_TIME_ZONE || 'America/Costa_Rica' }).format(new Date())
 /** A day from the address, or today. Not further back than today, nor more than a year ahead */
@@ -80,7 +81,7 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
   // Who is here: the schedule's own answer (stays, the team's word, days away)
   const nights = ((here.data ?? []) as Here[]).filter((h): h is Here & { profile_id: string } => !!h.profile_id)
   const onDay = new Set(nights.filter(h => h.day === day).map(h => h.profile_id))
-  const soon = new Set(nights.map(h => h.profile_id).filter(id => !onDay.has(id)))
+  const arrivals = arriving((here.data ?? []) as Here[], day).map(a => ({ ...a, name: name(a.id) ?? a.name })).filter(a => !a.id || !tests.has(a.id))
   const byType = new Map<string, string[]>()
   for (const t of (types.data ?? []) as { profile_id: string; stay_type: string }[]) byType.set(t.stay_type, [...(byType.get(t.stay_type) ?? []), t.profile_id])
   const unit = (m: { org_units: unknown }) => (Array.isArray(m.org_units) ? m.org_units[0] : m.org_units) as { circle: string } | null
@@ -90,7 +91,7 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
   ])]
   const anywhere = new Set((roles.data ?? []).filter(r => r.place !== 'on_site').map(r => r.id))
   const world: World = {
-    people: people.map(p => (tests.has(p.id) ? { ...p, test: true } : p)), day, here: [...onDay], soon: [...soon],
+    people: people.map(p => (tests.has(p.id) ? { ...p, test: true } : p)), day, here: [...onDay], soon: arrivals.flatMap(a => a.id ?? []), arrivals,
     remote: [...new Set((holders.data ?? []).flatMap(h => (h.profile_id && anywhere.has(h.role_id) ? [h.profile_id as string] : [])))],
     roles: (roles.data ?? []).map((r): Team => ({ key: r.id, name: r.name, people: (holders.data ?? []).flatMap(h => (h.role_id === r.id && h.profile_id ? [h.profile_id as string] : [])) })),
     circles: (circles.data ?? []).map((c): Team => ({ key: c.slug, name: c.name, people: inCircle(c.slug) })),

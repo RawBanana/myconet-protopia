@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — Bookings: split a stay, and see what fits while moving someone (Claude, for Roux)
+- What: "Split a stay" cuts a bar in two; free, shared and taken nights in every room while a bar is dragged; the confirmation draws the nights, sharing and gaps. How: `web/src/modules/m20-stays/README.md`.
+- Files: `web/src/modules/m20-stays/` (`admin/RoomFit.tsx`, `admin/CalendarBoard.tsx`, `admin/RoomPlan.tsx`, `lib/rooms.ts`).
+
 ## 2026-12-29 — WhatsApp assistant beside the team, and queued messages asked for again (Claude, for Roux)
 - What: general questions are answered while the team is in the conversation; a message that stays queued is asked for again.
 - Files: `web/src/modules/whatsapp/ai/`, `instance/migrations/20270425900000_protopia_whatsapp_queue_retry.sql`.
@@ -474,3 +478,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: Protopia posts through Postiz.
 - Files: `web/src/modules/marketing/`, `web/src/app/api/marketing/posts/`, `core/types/supabase.ts`, `LEXICON.md`, `design/decisions.md`, `instance/migrations/20270417900000_protopia_marketing_posts.sql`, `supabase/tests/marketing-posts-boundary.sql`.
 - Core later? Could be, once used.
+
+## 2026-12-29: Living brain: voice notes, files, the Obsidian notes (Roux)
+- What: record and upload on `/brain`, and read the second brain in with one button.
+- Why only here: part of Protopia's living brain.
+- Files: `web/src/modules/brain/`, `web/src/app/api/brain/{read,vault,tell}/`, `web/next.config.ts`, `web/public/_headers`.
+- Core later? With the living brain.

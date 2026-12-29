@@ -9,6 +9,7 @@ import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Check, type Measure, type PathStep, type Signal, type StepWork } from './lib'
 import { Answers, StepCard, useRun } from './parts'
 import StepModal from './StepModal'
+import Arrivals from './Arrivals.tsx'
 import Missions from './Missions'
 import WhoFilter, { useWho, WhoHas, WhoStep } from './WhoFilter'
 import { isOn, missions, offered, seen, type Filter, type LeadOf, type Work, type World } from './who'
@@ -44,6 +45,8 @@ export default function OrderClient({ me, admin, today, world, open, first, proj
   const only = who.filter.picks.length === 1 && who.filter.picks[0].startsWith('p:') && !who.filter.here ? who.filter.picks[0].slice(2) : null
   const forWhom = only ?? (on ? null : me)
   const list = forWhom ? missions(forWhom, world, steps, open, leadOf, today, admin && forWhom === me) : []
+  // Nobody who arrives has anything yet: what they could do says more than an empty list
+  const onlySoon = world.arrivals.length > 0 && who.filter.picks.join() === 'soon' && !who.filter.here
   const tick = (c: Check) => void run(c.id, () => db().from('brain_checks').update({ done_at: c.done_at ? null : new Date().toISOString() }).eq('id', c.id))
 
   function card(s: PathStep, list: PathStep[]) {
@@ -87,7 +90,9 @@ export default function OrderClient({ me, admin, today, world, open, first, proj
         </nav>
       )}
 
-      {theirs ? (
+      {who.filter.picks.includes('soon') && !who.filter.here && <Arrivals key={world.day} world={world} steps={steps} open={open} />}
+
+      {theirs && !theirs.size && onlySoon ? null : theirs ? (
         <div className="brn-cols">
           <section>
             <div className="brn-head"><h2 role="status">{theirs.size ? `${plural(things, 'thing')} to do in ${plural(theirs.size, 'step')}` : 'Nothing in the order for this choice'}</h2></div>

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Check, PathStep } from './lib.ts'
-import { dropExtra, ideas, lines, moved, noChanges, numbers, play, readChanges, stuck, take, type Changes, type Plan } from './scenario.ts'
+import { knows } from './arrivals.ts'
+import { dropExtra, effect, finishing, first, ideas, lines, moved, noChanges, numbers, play, readChanges, stuck, take, type Changes, type Plan } from './scenario.ts'
 import type { Work } from './who.ts'
 
 const job = (id: string, o: Partial<Work> = {}): Work => ({ kind: 'task', id, title: id, href: '/', status: 'backlog', circle: null, due: null, ownerId: null, ownerName: null, others: [], parent: null, parentId: null, changed: null, ...o })
@@ -11,7 +12,7 @@ const step = (id: string, sort: number, o: Partial<PathStep> = {}): PathStep => 
 const base: Plan = {
   steps: [step('a', 10, { state: 'now' }), step('b', 20, { state: 'next' }), step('c', 30)],
   work: { 'p-a': [job('a1', { ownerId: 'ana' }), job('a2', { circle: 'farm' })], 'p-b': [job('b1', { ownerId: 'leo' }), job('b2', { ownerName: 'Zed' })], 'p-c': [job('c1', { circle: 'nowhere' })] },
-  world: { day: '2027-01-05', people: ['ana', 'leo', 'kai', 'far'].map(id => ({ id, name: id })), here: ['ana', 'leo', 'kai'], soon: [], remote: ['far'], roles: [], types: [], circles: [{ key: 'farm', name: 'Farm', people: ['leo', 'kai'] }, { key: 'nowhere', name: 'Nowhere', people: [] }] },
+  world: { day: '2027-01-05', people: ['ana', 'leo', 'kai', 'far'].map(id => ({ id, name: id })), here: ['ana', 'leo', 'kai'], soon: [], arrivals: [], remote: ['far'], roles: [], types: [], circles: [{ key: 'farm', name: 'Farm', people: ['leo', 'kai'] }, { key: 'nowhere', name: 'Nowhere', people: [] }] },
   lead: { a: 'ana', b: 'far', c: null },
 }
 const c = (o: Partial<Changes>): Changes => ({ ...noChanges(), ...o })
@@ -52,4 +53,23 @@ test('what the database holds is kept to what we know, and a step moves within t
   assert.deepEqual(readChanges({ owners: { a: 1, b: null }, order: 'x', done: ['k', 2], extra: [{ id: 'x' }, null] }), c({ owners: { b: null }, done: ['k'] }))
   assert.deepEqual(readChanges(null), noChanges())
   assert.deepEqual([moved(base.steps, 'c', -1), moved(base.steps, 'a', -1)], [['a', 'c', 'b'], ['a', 'b', 'c']])
+})
+test('effect: what gets stuck by it apart from what was stuck already, and what comes first', () => {
+  const e = effect(run(), run({ away: ['leo'] }))
+  assert.deepEqual([e.now, e.held.map(s => s.key), e.before.map(s => s.key), e.loose.length], [null, ['task-b1'], ['task-a2', 'lead-c', 'task-c1'], 0])
+  assert.deepEqual(effect(run(), run({ order: first(base.steps, 'c') })).now, { was: 'a', is: 'c' })
+  assert.deepEqual(run({ done: finishing(base.steps[0]) }).steps.map(s => s.state), ['done', 'now', 'next'])
+  assert.deepEqual(effect(run(), run({ owners: { 'task-a2': 'kai' } })).loose.map(s => s.key), ['task-a2'])
+})
+test('ideas: who the scenario asks about gets what fits them, before the circle; what a finished step held isn’t loose', () => {
+  const p = play({ ...base, work: { ...base.work, 'p-a': [job('a2', { circle: 'farm', title: 'Water the garden' })] } }, c({ here: ['far'] }), []), k = new Map([['far', knows([], ['farming'])]])
+  assert.equal(ideas(p, 12, k)[0].to.id, 'kai')
+  assert.equal(ideas(p, 12, k, new Set(['far']))[0].to.id, 'far')
+  assert.deepEqual(effect(run(), run({ done: finishing(base.steps[0]) })).loose, [])
+})
+test('ideas from what someone applied with: only when no circle or step says more, and only someone made up is put forward to lead', () => {
+  const p = play({ ...base, work: { ...base.work, 'p-c': [job('c1', { title: 'Repair the fence' })] } }, c({ extra: [{ id: 'x-1', name: 'A farm lead', circle: null }] }), [])
+  p.steps[2].title = 'Back to the farm'
+  const got = ideas(p, 12, new Map([['ana', knows(['Carpentry'], [])], ['x-1', knows([], ['A farm lead'])]]))
+  assert.deepEqual(got.map(i => [i.key, i.to.id]), [['task-a2', 'kai'], ['lead-c', 'x-1'], ['task-c1', 'ana']])
 })

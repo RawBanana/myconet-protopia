@@ -82,7 +82,7 @@ export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx }: {
   const all = segments(data, peopleOf, loose).filter(x => x.from < end && x.to > first)
   const used = new Set(all.map(x => x.itemId))
   const rooms = data.rooms.filter(r => r.is_active !== false || used.has(r.id)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    .map(r => ({ id: r.id, name: r.name, group: roomGroup(r) }))
+    .map(r => ({ id: r.id, name: r.name, group: roomGroup(r), capacity: r.capacity ?? 1 }))
   const losing = all.filter(x => x.kind === 'request' && x.itemId && all.some(o => o !== x && o.itemId === x.itemId && holds(o.kind) && o.from < x.to && x.from < o.to))
   const roomName = new Map(rooms.map(r => [r.id, r.name]))
   const keys = new Set(all.map(x => x.rowKey).filter(Boolean))

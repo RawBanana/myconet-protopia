@@ -695,9 +695,9 @@ a:has(.dash-stat-card--link):hover .dash-stat-card--link {
 .v4-glyphs__opt--on { border-color: var(--ink, #14161c); }
 .v4-glyphs__opt:focus-visible { outline: 2px solid var(--ink, #14161c); outline-offset: 2px; }
 .v4-glyphs__opt:disabled { cursor: default; opacity: .6; }
-.v4-spin { animation: v4-spin 0.9s linear infinite; }
+.v4-spin, .v4-btn[aria-busy="true"] > .v4-icon { animation: v4-spin 0.9s linear infinite; }
 @keyframes v4-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .v4-spin { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { .v4-spin, .v4-btn[aria-busy="true"] > .v4-icon { animation-duration: 2.4s; } }
 .v4-btn { height: 42px; padding: 0 18px; border-radius: 999px; border: 0; font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; cursor: pointer; text-decoration: none; transition: opacity .15s, background .15s; }
 .v4-btn--sm { height: 34px; padding: 0 14px; font-size: 12px; }
 .v4-btn--primary { background: var(--ink, #111317); color: #fff; }

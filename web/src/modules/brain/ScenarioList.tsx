@@ -4,11 +4,12 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Button, EmptyState, PageHeader, Tag } from '@/core/components/v4'
+import { Button, PageHeader, Tag } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate, plural } from '@/core/lib/format'
 import type { Measure } from './lib'
-import { lines, numbers, play, type Numbers, type Plan, type Scenario } from './scenario'
+import ScenarioAsk from './ScenarioAsk'
+import { lines, noChanges, numbers, play, type Changes, type Numbers, type Plan, type Scenario } from './scenario'
 import { useRun } from './parts'
 import './brain.css'
 
@@ -46,9 +47,9 @@ export default function ScenarioList({ all, plan, measures, here, today }: { all
   const name = (id: string | null) => plan.world.people.find(p => p.id === id)?.name
   const dayOf = (s: Scenario) => (s.day && s.day > today ? s.day : today)
 
-  async function start() {
+  async function start(changes: Changes, name: string) {
     setMaking(true); setOops('')
-    const { data, error: e } = await db().from('brain_scenarios').insert({ name: `What if ${open.length + 1}` }).select('id').single()
+    const { data, error: e } = await db().from('brain_scenarios').insert({ name: name.slice(0, 80), changes }).select('id').single()
     if (e) { setOops(e.message); setMaking(false) } else router.push(`/order/scenarios?s=${data.id}`)
   }
   const columns = [{ key: 'plan', name: 'The plan', n: numbers(plan) }, ...open.slice(0, 5).map(s => ({
@@ -58,15 +59,16 @@ export default function ScenarioList({ all, plan, measures, here, today }: { all
   return (
     <div className="v4-page brn">
       <PageHeader title="Scenarios" back={{ href: '/order', label: 'Order of events' }}
-        subtitle="Try out who does what, who is here and what comes first. Nothing changes in the plan until you choose to."
-        actions={<Button icon="plus" disabled={making} onClick={() => void start()}>{making ? 'One moment…' : 'Try something out'}</Button>} />
+        subtitle="Ask what would happen, and see what we’d do about it. The plan stays as it is until you say so." />
       {oops && <p className="brn-error" role="alert">{oops}</p>}
       {said && <p role="status">{said}</p>}
-      {!all.length && <EmptyState title="Nothing tried out yet" text="What if someone leaves, a farm lead arrives, or camping goes first? Start one and see what gets stuck." />}
-      {open.length > 0 && <section><div className="brn-head"><h2>Side by side</h2></div><Compare columns={columns} /></section>}
+      <section>
+        <div className="brn-head"><h2>What if…</h2></div>
+        <ScenarioAsk plan={plan} played={plan} c={noChanges()} busy={making} go="Show me what happens" label="What if" onStart={(c, n) => void start(c, n)} />
+      </section>
       {open.length > 0 && (
         <section>
-          <div className="brn-head"><h2>Being tried</h2></div>
+          <div className="brn-head"><h2>What we’re trying out</h2></div>
           <div className="v4-card brn-numbers brn-has">
             {open.map(s => (
               <Link key={s.id} href={`/order/scenarios?s=${s.id}`} prefetch={false}>
@@ -76,6 +78,7 @@ export default function ScenarioList({ all, plan, measures, here, today }: { all
           </div>
         </section>
       )}
+      {open.length > 0 && <details className="brn-more brs-more"><summary>Compare them with the plan</summary><Compare columns={columns} /></details>}
       {past.length > 0 && (
         <section>
           <div className="brn-head"><h2>Became the plan</h2></div>

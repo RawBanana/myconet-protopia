@@ -5,10 +5,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ModalShell } from '@/core/components/ModalShell'
-import { Button, Icon } from '@/core/components/v4'
+import { Button } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate, plural } from '@/core/lib/format'
+import LinkArrow from '@/core/components/v4/LinkArrow'
 import Lamp from './Lamp'
 import History, { type Point } from './History'
 import { colorOf, COLOR_LABEL, limitsWrong, limitWords, PARTS, withUnit, type CircleKey, type CircleRow, type Light, type Lit, type Part } from './lib'
@@ -80,7 +81,7 @@ export default function LightModal({ light: l, circle, circles, today, admin, on
             <h3>{MISSING[l.key] ?? 'What’s behind it'}{behind && behind.length > 0 && ` (${behind.length === 60 ? 'the first 60' : behind.length})`}</h3>
             {!behind ? <p className="v4-hint">Looking…</p> : behind.length ? (
               <ul className="lgt-behind">{behind.map((b, i) => (
-                <li key={i}><Link href={b.href} prefetch={false}><span>{b.title}{(b.line || b.day) && <small>{[circles.find(c => c.slug === b.line)?.name ?? b.line, b.day && fmtDate(b.day)].filter(Boolean).join(' · ')}</small>}</span><Icon name="right" size={16} /></Link></li>
+                <li key={i}><Link href={b.href} prefetch={false}><span>{b.title}{(b.line || b.day) && <small>{[circles.find(c => c.slug === b.line)?.name ?? b.line, b.day && fmtDate(b.day)].filter(Boolean).join(' · ')}</small>}</span><LinkArrow /></Link></li>
               ))}</ul>
             ) : !failed && <p className="v4-hint">{value && !MISSING[l.key] ? 'You can see how many, but not which ones: that’s for whoever looks after them.' : 'Nothing here.'}</p>}
           </section>
@@ -90,9 +91,9 @@ export default function LightModal({ light: l, circle, circles, today, admin, on
           <section>
             <h3>Where to work on it</h3>
             <ul className="lgt-behind">
-              {steps.map(s => <li key={s.id}><Link href={`/order#step-${s.id}`}><span>{s.title}<small>Order of events</small></span><Icon name="right" size={16} /></Link></li>)}
-              {l.link && <li><Link href={l.link}><span>The page this number comes from</span><Icon name="right" size={16} /></Link></li>}
-              {circle && <li><Link href={l.key === 'circle_led' ? '/circles' : `/operations?circle=${circle.slug}`}><span>{l.key === 'circle_led' ? 'Circles' : `${circle.name} on the board`}</span><Icon name="right" size={16} /></Link></li>}
+              {steps.map(s => <li key={s.id}><Link href={`/order#step-${s.id}`}><span>{s.title}<small>Order of events</small></span><LinkArrow /></Link></li>)}
+              {l.link && <li><Link href={l.link}><span>The page this number comes from</span><LinkArrow /></Link></li>}
+              {circle && <li><Link href={l.key === 'circle_led' ? '/circles' : `/operations?circle=${circle.slug}`}><span>{l.key === 'circle_led' ? 'Circles' : `${circle.name} on the board`}</span><LinkArrow /></Link></li>}
             </ul>
           </section>
         )}
