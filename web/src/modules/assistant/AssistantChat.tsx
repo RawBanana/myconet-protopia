@@ -72,7 +72,7 @@ const SUGGESTIONS = [
 ]
 
 /** **bold**, "- " / "• " bullets and paragraphs, rendered as React elements (no HTML injection) */
-function Formatted({ text }: { text: string }) {
+export function Formatted({ text }: { text: string }) {
   const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part)
   const blocks: React.ReactNode[] = []

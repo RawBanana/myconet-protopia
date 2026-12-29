@@ -15,6 +15,15 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — Chat: people start their own groups (Claude, for Roux)
+- What: anyone starts a group and chooses who is in it; admins don't see it. How: `web/src/modules/chat/README.md`.
+- Files: `web/src/modules/chat/`, `instance/migrations/20270416900000_protopia_chat_groups.sql` (run it first).
+
+## 2026-12-29 — Chat: new look, typing, GIFs, an assistant (Claude, for Roux)
+- What: Enter sends; typing dots; GIFs from KLIPY; `/chat?ask` with one's own history. How: `web/src/modules/chat/README.md`.
+- Files: `web/src/modules/chat/`, `web/src/app/chat/page.tsx`, `web/src/app/api/chat/send/route.ts`, `web/src/app/api/assistant/route.ts`,
+  `web/src/modules/assistant/lib/`, `instance/migrations/20270412900000_protopia_chat_2.sql` (run it first).
+
 ## 2026-12-28 — Info sheet and role cards (Claude, for Roux)
 - What: `/info` as a bottom tab for everyone; ten role cards in the Playbook, with PDFs, opened from Today and the Schedule.
 - Files: `web/src/modules/info/`, `web/src/app/info/`, `web/src/core/lib/nav.ts`, `instance/migrations/20270403900000_protopia_role_cards.sql` (run it first).
