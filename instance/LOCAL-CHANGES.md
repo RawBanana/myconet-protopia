@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-29 — Date requests in a stay's history (Claude, for Roux)
+- What: the history allows the lines "Asked for other dates" and "Other dates answered", which it refused.
+- Files: `instance/migrations/20270428900000_protopia_stay_date_lines.sql`.
+
 ## 2026-12-29 — Room warnings by the nights in that room (Claude, for Roux)
 - What: "Already booked" and the other room checks on screen use each room's own nights for a stay in several rooms.
 - Files: `web/src/modules/m20-stays/` (`lib/clash.ts`, `lib/rooms.ts`, `lib/asked-dates-server.ts`, `admin/admin-server.ts`, `admin/StayPage.tsx`, `admin/PersonPanel.tsx`, `admin/ComingGoing.tsx`).
