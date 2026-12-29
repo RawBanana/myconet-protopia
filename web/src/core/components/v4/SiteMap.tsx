@@ -12,6 +12,7 @@ import { Icon, type IconName } from './index'
  * - A pin opens a card (`renderCard`); the list beside the map lights up its pin, and clicking a name
  *   flies to it.
  * - With `placing`, a click on the picture says where that thing goes.
+ * - `treasure` makes the picture look like an old map.
  * - `path` draws a line over the picture, `me` a dot where the person stands.
  */
 export type PinTone = 'yellow' | 'blue' | 'violet' | 'green' | 'red' | 'grey'
@@ -24,6 +25,8 @@ export interface SitePin {
   y: number
   icon: IconName
   tone: PinTone
+  /** Shown instead of the icon: people pick one for what they add */
+  emoji?: string | null
   /** Second line in the list beside the map */
   sub?: string
 }
@@ -31,7 +34,7 @@ export interface SitePin {
 const MIN = 1
 const MAX = 5
 
-export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard, placing, onPlace, selectedId, showList = false, wideCard = false, listLabel = 'On the map', initialOpen = null, path, me }: {
+export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard, placing, onPlace, selectedId, showList = false, wideCard = false, listLabel = 'On the map', initialOpen = null, path, me, treasure = false }: {
   url: string
   alt?: string
   pins: SitePin[]
@@ -49,6 +52,7 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
   path?: { x: number; y: number }[]
   /** Where the person stands, and how sure the phone is (a radius in percent of the width) */
   me?: { x: number; y: number; r: number } | null
+  treasure?: boolean
 }) {
   const viewport = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
@@ -185,7 +189,7 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
     <div className={`v4-mapwrap${showList ? ' v4-mapwrap--list' : ''}`}>
       <div
         ref={viewport}
-        className={`v4-map${placing ? ' v4-map--placing' : ''}${view.s > 1 ? ' v4-map--zoomed' : ''}`}
+        className={`v4-map${placing ? ' v4-map--placing' : ''}${view.s > 1 ? ' v4-map--zoomed' : ''}${treasure ? ' v4-map--treasure' : ''}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onDoubleClick={e => { if ((e.target as HTMLElement).closest('button')) return; const { left, top } = size(); zoomAt(1.8, e.clientX - left, e.clientY - top) }}
       >
@@ -210,7 +214,7 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
               onClick={() => { if (!placing) setPicked(picked === p.id ? null : p.id) }}
               aria-label={p.name} aria-expanded={picked === p.id}
             >
-              <Icon name={p.icon} size={14} />
+              {p.emoji ? <span className="v4-pin__emoji" aria-hidden>{p.emoji}</span> : <Icon name={p.icon} size={14} />}
               <span className="v4-pin__label">{p.name}</span>
             </button>
           ))}
@@ -236,7 +240,7 @@ export default function SiteMap({ url, alt = 'Map of the land', pins, renderCard
             <li key={p.id}>
               <button type="button" className={lit === p.id ? 'on' : ''} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)}
                 onFocus={() => setHover(p.id)} onBlur={() => setHover(null)} onClick={() => flyTo(p)}>
-                <span className={`v4-tile v4-tile--${p.tone}`}><Icon name={p.icon} size={15} /></span>
+                <span className={`v4-tile v4-tile--${p.tone}`}>{p.emoji ? <span aria-hidden>{p.emoji}</span> : <Icon name={p.icon} size={15} />}</span>
                 <span><b>{p.name}</b>{p.sub && <small>{p.sub}</small>}</span>
               </button>
             </li>

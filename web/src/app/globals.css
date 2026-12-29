@@ -1002,6 +1002,11 @@ textarea.v4-input { resize: vertical; line-height: 1.55; }
 .v4-map__img { width: 100%; height: auto; aspect-ratio: auto 5 / 3; display: block; pointer-events: none; }
 .v4-map--placing, .v4-map--placing:active { cursor: crosshair; }
 .v4-pin { position: absolute; transform: translate(-50%, -50%) scale(var(--k, 1)); width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.35); line-height: 1; z-index: 1; transition: transform .15s; }
+.v4-pin__emoji { font-size: 16px; line-height: 1; }
+/* A treasure map: old paper, and a red path that ends at the X */
+.v4-map--treasure .v4-map__img { filter: grayscale(1) sepia(.75) contrast(.6) brightness(1.55); }
+.v4-map--treasure .v4-map__path polyline { stroke: #b3261e; stroke-width: 4; stroke-dasharray: 8 9; }
+.v4-map--treasure .v4-map__path .under { stroke: rgba(255,244,214,.75); stroke-width: 8; stroke-dasharray: none; }
 .v4-pin--yellow { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
 .v4-pin--blue { background: var(--blue, #d6e4ff); color: var(--blue-ink, #2350b0); }
 .v4-pin--violet { background: var(--violet, #e5dcff); color: var(--violet-ink, #5b3fb0); }

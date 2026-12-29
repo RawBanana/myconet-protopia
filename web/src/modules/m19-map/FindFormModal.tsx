@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { ModalShell } from '@/core/components/ModalShell'
 import { Button, Icon } from '@/core/components/v4'
-import { FIND_KINDS, FIND_META, photoUrl, smallPhoto, type Find, type FindKind } from './lib/finds'
+import { EMOJI_IDEAS, FIND_KINDS, FIND_META, oneEmoji, photoUrl, smallPhoto, type Find, type FindKind } from './lib/finds'
 
-export interface FindPayload { name: string; kind: FindKind; note: string | null; hidden?: boolean }
+export interface FindPayload { name: string; kind: FindKind; emoji: string | null; note: string | null; hidden?: boolean }
 
 /** Add or change a find: a photo, a name, what it is and its story. Its spot comes next, on the map. */
 export default function FindFormModal({ existing, team, canRemove, onClose, onSave, onRemove, onPlace }: {
@@ -20,6 +20,7 @@ export default function FindFormModal({ existing, team, canRemove, onClose, onSa
 }) {
   const [name, setName] = useState(existing?.name ?? '')
   const [kind, setKind] = useState<FindKind>(existing?.kind ?? 'find')
+  const [emoji, setEmoji] = useState(existing?.emoji ?? null)
   const [note, setNote] = useState(existing?.note ?? '')
   const [hidden, setHidden] = useState(existing?.hidden ?? false)
   const [photo, setPhoto] = useState<Blob | null | 'remove'>(null)
@@ -40,7 +41,7 @@ export default function FindFormModal({ existing, team, canRemove, onClose, onSa
     e.preventDefault()
     if (!name.trim()) { setError('Give it a name.'); return }
     setBusy('save')
-    const err = await onSave({ name: name.trim(), kind, note: note.trim() || null, ...(team && existing ? { hidden } : {}) }, photo)
+    const err = await onSave({ name: name.trim(), kind, emoji, note: note.trim() || null, ...(team && existing ? { hidden } : {}) }, photo)
     setBusy(null)
     if (err) setError(err)
   }
@@ -72,6 +73,17 @@ export default function FindFormModal({ existing, team, canRemove, onClose, onSa
             {FIND_KINDS.map(k => (
               <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`v4-chip${kind === k ? ' v4-chip--on' : ''}`}>{FIND_META[k].label}</button>
             ))}
+          </div>
+        </div>
+
+        <div className="v4-field">
+          <span>Its sign on the map <small>pick one, or type any emoji</small></span>
+          <div className="v4-chiprow fnd-emoji">
+            <button type="button" aria-pressed={!emoji} aria-label="No emoji, the usual icon" onClick={() => setEmoji(null)} className={`v4-chip${!emoji ? ' v4-chip--on' : ''}`}><Icon name={FIND_META[kind].icon} size={18} /></button>
+            {EMOJI_IDEAS.map(e => (
+              <button key={e} type="button" aria-pressed={emoji === e} onClick={() => setEmoji(e)} className={`v4-chip${emoji === e ? ' v4-chip--on' : ''}`}>{e}</button>
+            ))}
+            <input className="v4-input" value={emoji && !EMOJI_IDEAS.includes(emoji) ? emoji : ''} onChange={e => setEmoji(oneEmoji(e.target.value))} placeholder="Yours" aria-label="Type your own emoji" autoComplete="off" />
           </div>
         </div>
 
