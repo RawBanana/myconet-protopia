@@ -61,7 +61,7 @@ export const WORDS: Record<string, string> = {
   dashboard: 'home dashboard my tasks', inbox: 'whatsapp email instagram messages', bookings: 'stays rooms beds guests calendar', gaps: 'missing questions unknown',
   order: 'priorities next now plan steps', chat: 'community messages gif ai assistant', laundry: 'wash clothes bags', shopping: 'food groceries deliveries costs buy', schedule: 'rota cooking cleaning kitchen duties who cooks',
   info: 'emergency wifi rules role cards help', playbook: 'guide how to handbook docs', people: 'members who guests volunteers contacts', calendar: 'events what is on', circles: 'teams groups leads',
-  space: 'amenities tools rooms places map', brain: 'suggestions numbers ideas learned', operations: 'tasks board kanban projects', meetings: 'notes recordings', governance: 'votes proposals decisions', about: 'values story blueprint', stay: 'book room bed accommodation',
+  marketing: 'posters photos videos logos brand social media instagram captions flyers images files', space: 'amenities tools rooms places map', brain: 'suggestions numbers ideas learned', operations: 'tasks board kanban projects', meetings: 'notes recordings', governance: 'votes proposals decisions', about: 'values story blueprint', stay: 'book room bed accommodation',
 }
 
 export function mayOpen(who: PlaceWho, role: { team: boolean; admin: boolean }): boolean {
