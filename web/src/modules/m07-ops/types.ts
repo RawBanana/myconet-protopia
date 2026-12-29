@@ -63,6 +63,8 @@ export interface Deliverable {
   /** The meeting it came from, and what was said */
   source_meeting_id?: string | null
   source_item?: string | null
+  /** week · two_weeks · month: marking it done makes the next one */
+  repeats?: string | null
   user_profiles?: { first_name: string | null; username: string | null } | null
   /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
   tags?: string[]

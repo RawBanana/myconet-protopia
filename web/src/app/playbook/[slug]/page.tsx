@@ -5,6 +5,7 @@ import { fmtDate } from '@/core/lib/format'
 import GuideText from '@/modules/m17-org/GuideText'
 import { audienceOf, grouped, type PlaybookPage } from '@/modules/playbook/lib'
 import { listPages, playbookViewer } from '@/modules/playbook/store'
+import { PrintButton } from '@/modules/playbook/PrintButton'
 import '@/modules/m17-org/circles-v4.css'
 import { cardIcon, cardNote, cardPdf, isCard } from '@/modules/info/lib'
 import '@/modules/playbook/playbook.css'
@@ -48,7 +49,8 @@ export default async function PlaybookPageView({ params }: { params: Promise<{ s
           ))}
         </nav>
         <div>
-          <article className={`v4-card cv4-guide${card ? ' inf-sheet' : ''}`}>
+          <article className={`v4-card cv4-guide pb-print${card ? ' inf-sheet' : ''}`}>
+            <h1 className="pb-print__t">{page.title}</h1>
             {card && <span className="inf-sheet__ic"><Icon name={cardIcon(page.slug)} size={24} /></span>}
             {/* [[beds]] links another page of the Playbook; one this person can't read stays plain text */}
             <GuideText text={note ? `${note}\n\n${page.body}` : page.body} linkTo={t => (known.has(t) ? `/playbook/${t}` : null)} />
@@ -56,6 +58,7 @@ export default async function PlaybookPageView({ params }: { params: Promise<{ s
           <p className="v4-hint pb-foot">
             {page.audience !== 'everyone' && <Icon name="lock" size={12} />}{audienceOf(page.audience).help} · Updated {fmtDate(page.updated_at)}
           </p>
+          {!pdf && <p className="pb-print-btn"><PrintButton /></p>}
           {pdf && <p className="inf-pdf"><Button icon="file" variant="secondary" href={pdf}>Print this card (PDF)</Button></p>}
           {next && <Link href={`/playbook/${next.slug}`} className="pb-next"><span>Next</span><b>{next.title}</b><Icon name="right" size={16} /></Link>}
         </div>

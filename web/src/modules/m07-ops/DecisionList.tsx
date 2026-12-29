@@ -18,11 +18,12 @@ import { TaskModal, type TaskPerson, type TaskProjectOption, type TaskTeamOption
 import type { AgentSuggestion, Deliverable, PmAction } from './types'
 import type { DecisionRow } from './lib/decisions'
 import { EDITABLE_SELECT } from './lib/task-edit'
+import { SaidInMeeting } from '@/modules/m18-meetings/SaidInMeeting'
 import '@/modules/m18-meetings/meetings-v4.css'
 import { fmtDate, plural } from '@/core/lib/format'
 
 /** What the task's window needs, as the board loads it (app/operations/page.tsx) */
-const TASK_SELECT = 'id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)'
+const TASK_SELECT = 'id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, repeats, created_at, user_profiles(username, first_name)'
 
 export type DecisionOptions = { people: TaskPerson[]; projectOptions: TaskProjectOption[]; teams: TaskTeamOption[] }
 
@@ -176,10 +177,10 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
     <ModalShell title="Why this draft" onClose={() => setWhy(null)} maxWidth={480}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink-2)' }}>
         <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{whyRow.title}</div>
-        {whyRow.item_text && (
+        {(whyRow.item_text || whyRow.meeting?.title) && (
           <div>
             <div style={whyLabel}>What was said</div>
-            “{whyRow.item_text}”{whyRow.said_by && <span style={{ color: 'var(--ink-3)' }}> · {whyRow.said_by}</span>}
+            <SaidInMeeting meetingId={whyRow.meeting?.title ? whyRow.meeting.id : null} title={whyRow.title} line={whyRow.item_text} by={whyRow.said_by} />
           </div>
         )}
         {whyRow.meeting && (
