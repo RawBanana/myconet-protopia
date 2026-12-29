@@ -10,7 +10,7 @@ import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Measure, type PathStep } from './lib'
 import { Compare } from './ScenarioList'
 import { dropExtra, ideas, keyOf, lines, moved, numbers, play, stuck, take, type Changes, type Idea, type Plan, type Scenario, type Stuck } from './scenario'
-import type { Work } from './who'
+import { offered, type Work } from './who'
 import './brain.css'
 
 const db = () => createClient() as unknown as SupabaseClient
@@ -27,8 +27,8 @@ function Who({ value, other, label, plan, onChange }: { value: string | null; ot
   return (
     <select className="v4-input brs-who__pick" aria-label={label} autoFocus value={value ?? NOBODY} onBlur={() => setOpen(false)} onChange={e => { onChange(e.target.value === NOBODY ? null : e.target.value); setOpen(false) }}>
       <option value={NOBODY}>{other ?? 'Nobody yet'}</option>
-      {group('Here', plan.world.people.filter(p => here.has(p.id)))}
-      {group('Not here', plan.world.people.filter(p => !here.has(p.id)))}
+      {group('Here', offered(plan.world.people, value).filter(p => here.has(p.id)))}
+      {group('Not here', offered(plan.world.people, value).filter(p => !here.has(p.id)))}
     </select>
   )
 }
@@ -142,7 +142,7 @@ export default function ScenarioEditor({ scenario: s, plan, measures, today }: {
   }
 
   const around = [...new Set([...plan.world.here, ...c.here, ...c.extra.map(e => e.id)])]
-  const comes = plan.world.people.filter(p => !around.includes(p.id))
+  const comes = offered(plan.world.people).filter(p => !around.includes(p.id))
   const say = (i: Idea) => (i.stuck.work ? <>{i.to.name} takes “{i.stuck.work.title}”</> : <>{i.to.name} leads “{i.stuck.step.title}”</>)
   const line = (l: (typeof changes)[number]) => <li key={l.key}><span>{l.text}</span><button type="button" className="brs-x" aria-label={`Take back: ${l.text}`} onClick={() => setC(l.undo(c))}><Icon name="x" size={14} /></button></li>
   return (

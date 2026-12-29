@@ -7,7 +7,7 @@ import { Chip, Icon, Result, Tag } from '@/core/components/v4'
 import { ComboBox, type ComboOption } from '@/core/components/v4/ComboBox'
 import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type PathStep } from './lib'
-import { chosen, isOn, loads, type Filter, type LeadOf, type Load, type Seen, type Work, type World } from './who'
+import { chosen, isOn, loads, offered, type Filter, type LeadOf, type Load, type Seen, type Work, type World } from './who'
 
 /** The filter, kept in the address so it can be shared and survives going back. The day is read by the server: another day is another list of who's here */
 export function useWho(first: Filter, today: string, day: string) {
@@ -36,8 +36,8 @@ export default function WhoFilter({ me, world: w, today, filter, set, setDay }: 
     ...(w.soon.length ? [{ value: 'soon', label: LABEL.soon, hint: String(w.soon.length), group: 'Groups who are here' }] : []),
     ...w.roles.map(r => ({ value: `r:${r.key}`, label: r.name, hint: r.people.length ? String(r.people.length) : 'nobody', group: 'Roles in the core team' })),
     ...w.circles.map(c => ({ value: `c:${c.key}`, label: c.name, group: 'Work of a circle' })),
-    ...w.people.filter(p => here.has(p.id)).map(p => person(p, 'People here')),
-    ...w.people.filter(p => !here.has(p.id)).map(p => person(p, 'Everyone else')),
+    ...offered(w.people).filter(p => here.has(p.id)).map(p => person(p, 'People here')),
+    ...offered(w.people).filter(p => !here.has(p.id)).map(p => person(p, 'Everyone else')),
   ].filter(o => !filter.picks.includes(o.value))
   const name = (k: string) => LABEL[k] ?? (k.startsWith('p:') ? w.people.find(p => p.id === k.slice(2))?.name : [...w.types.map(t => ({ ...t, key: `t:${t.key}` })), ...w.roles.map(t => ({ ...t, key: `r:${t.key}` })), ...w.circles.map(t => ({ ...t, key: `c:${t.key}` }))].find(t => t.key === k)?.name) ?? 'Someone who left'
   const extra = filter.picks.filter(k => k !== mine && k !== 'nobody')

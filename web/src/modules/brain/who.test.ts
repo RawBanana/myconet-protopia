@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chosen, has, isOn, loads, missions, readPicks, seen, type Filter, type LeadOf, type StepRef, type Work, type World } from './who.ts'
+import { chosen, has, isOn, loads, missions, offered, readPicks, seen, type Filter, type LeadOf, type StepRef, type Work, type World } from './who.ts'
 
 const w: World = {
   day: '2027-01-05', people: ['ana', 'leo', 'kai', 'mia'].map(id => ({ id, name: id })), here: ['ana', 'leo'], soon: ['mia'], remote: [],
@@ -53,4 +53,9 @@ test('missions: mine first, whom to ask only in a step or task I lead, and only 
   assert.deepEqual(of('mia', true), [['lead', 's2', null, null]])
   const slip = (state: StepRef['state']) => missions('mia', w, [{ ...steps[1], title: 'Two', state }], {}, leadOf, '2027-01-05', true).length
   assert.deepEqual([slip('slipping'), slip('later')], [1, 0])
+})
+test('test accounts aren’t offered, except where one is already chosen', () => {
+  const people = [{ id: 'ana', name: 'Ana' }, { id: 'try', name: 'Try', test: true }]
+  assert.deepEqual(offered(people).map(p => p.id), ['ana'])
+  assert.deepEqual(offered(people, 'try').map(p => p.id), ['ana', 'try'])
 })
