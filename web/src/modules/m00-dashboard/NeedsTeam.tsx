@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Icon, SectionHead, type IconName } from '@/core/components/v4'
+import LinkArrow from '@/core/components/v4/LinkArrow'
 import { gapsLine, type GapRow } from '@/modules/gaps/GapsNotice'
 import { HERE_HREF, hereLine } from '@/modules/gaps/store'
 import { questionsLine } from '@/modules/whatsapp/ai/topics'
@@ -45,7 +46,7 @@ function Line({ icon, title, line, href }: { icon: IconName; title: string; line
       <Link href={href} className="tie-line">
         <Icon name={icon} size={20} className="tie-icon" />
         <span className="tie-main"><b>{title}</b><small>{line}</small></span>
-        <Icon name="right" size={16} />
+        <LinkArrow />
       </Link>
     </li>
   )

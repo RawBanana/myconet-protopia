@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { PageHeader } from '@/core/components/v4'
+import { Icon, PageHeader } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import HubAdmin from './HubAdmin'
 import { btn, bad, card, field, h2, hint, label, p, row, small } from './styles'
@@ -43,6 +43,9 @@ export default function TeamAdmin() {
   const [editing, setEditing] = useState<TeamPerson | null>(null)
   const [askTo, setAskTo] = useState('')
   const [askText, setAskText] = useState('')
+  const [asking, setAsking] = useState(false)
+  // How the question went: said right below it, the page's own message is far above
+  const [asked, setAsked] = useState<boolean | null>(null)
   const [done, setDone] = useState('')
 
   const load = useCallback(async () => {
@@ -52,7 +55,7 @@ export default function TeamAdmin() {
   useEffect(() => { void Promise.resolve().then(load) }, [load])
 
   const post = async (body: Record<string, unknown>, ok = '') => {
-    setBusy(true); setDone('')
+    setBusy(true); setDone(''); setAsked(null)
     const r = await call({ method: 'POST', body: JSON.stringify(body) })
     setBusy(false)
     if (!r.ok) { setError(r.error); return false }
@@ -208,8 +211,13 @@ export default function TeamAdmin() {
             </select>
             <input style={{ ...field, flex: 1, minWidth: 220 }} value={askText} maxLength={1000} placeholder="Your question" onChange={e => setAskText(e.target.value)} />
             <button style={btn(true)} disabled={busy || !askTo || askText.trim().length < 2}
-              onClick={async () => { if (await post({ action: 'ask', user_id: askTo, text: askText.trim() }, 'Question queued. The website sends it in a few seconds.')) setAskText('') }}>Send</button>
+              onClick={async () => {
+                setAsking(true)
+                const text = askText.trim(), ok = await post({ action: 'ask', user_id: askTo, text }, 'Question queued. The website sends it in a few seconds.')
+                setAsking(false); setAsked(ok); if (ok) setAskText('')
+              }}>{asking ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="loader" size={14} className="v4-spin" />Sending…</span> : 'Send'}</button>
           </div>
+          {asked !== null && <p style={asked ? { ...p, color: '#15803d', margin: '10px 0 0' } : bad}>{asked ? done : error}</p>}
         </section>
 
         <section style={card}>

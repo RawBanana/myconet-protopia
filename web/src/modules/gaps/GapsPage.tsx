@@ -49,6 +49,13 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
     if (said) setLast({ said, undo: body.action === 'skip' ? { action: 'reopen', id: body.id } : body.action === 'capture' ? { action: 'capture', id: body.id, what: 'back' } : undefined })
     return true
   }
+  // Which button was pressed: the row is also busy while "Not needed" saves
+  const [asking, setAsking] = useState<string | null>(null)
+  async function ask(id: string) {
+    setAsking(id)
+    await act({ action: 'ask', id }, 'The question is on its way on WhatsApp.')
+    setAsking(a => (a === id ? null : a))
+  }
   async function change(s: Partial<GapSettings>) {
     const before = settings
     setSettings(x => x && { ...x, ...s })
@@ -88,7 +95,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
                       onSaved={() => { setGaps(all => all.filter(y => y.id !== x.id)); setLast({ said: `Saved for ${s.about}.`, undo: { action: 'undo', id: x.id } }) }} />
                     <div className="gap-acts">
                       {openLink(x) && <Link href={openLink(x)!.href} prefetch={false} className="v4-btn v4-btn--quiet v4-btn--sm"><span>{openLink(x)!.label}</span></Link>}
-                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={busy(x.id)} onClick={() => act({ action: 'ask', id: x.id }, 'The question is on its way on WhatsApp.')}>Ask on WhatsApp</Button>}
+                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={busy(x.id)} aria-busy={asking === x.id} icon={asking === x.id ? 'loader' : undefined} onClick={() => void ask(x.id)}>{asking === x.id ? 'Sending…' : 'Ask on WhatsApp'}</Button>}
                       <Button size="sm" variant="quiet" disabled={busy(x.id)} onClick={() => act({ action: 'skip', id: x.id }, 'Taken off the list.')}>Not needed</Button>
                     </div>
                     {failed(x.id) && <p className="gap-failed" role="alert">{failed(x.id)}</p>}
