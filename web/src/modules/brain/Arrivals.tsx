@@ -116,7 +116,7 @@ function ArrivalCard({ person: p, ideas, reading, steps, open }: { person: Arriv
         : ideas.length > 0
           ? <ul className="brn-arrival__ideas">{ideas.map(f => (
               <li key={`${f.step.id}-${f.work?.id}`}>
-                <span>{f.work ? f.work.title : <>Something of their own in “{f.step.title}”</>}<small>{f.work && <>Part of “{f.step.title}”. </>}{f.circle && <>For the circle {f.circle}. </>}{f.as === 'skill' ? <>They’re good at or curious about “{f.word}”.</> : <>In their own words: “{f.word}”.</>}</small></span>
+                <span>{f.work ? f.work.title : <>Something of their own in “{f.step.title}”</>}<small>{f.work && <>Part of “{f.step.title}”. </>}{f.parent && <>It belongs to the task “{f.parent}”. </>}{f.circle && <>For the circle {f.circle}. </>}{f.as === 'skill' ? <>They’re good at or curious about “{f.word}”.</> : <>In their own words: “{f.word}”.</>}</small></span>
                 {f.work
                   ? <Button size="sm" variant="secondary" disabled={busy} aria-label={`Give “${f.work.title}” to ${p.name}`} onClick={() => void give(f.work!)}>Give it to {first}</Button>
                   : <Button size="sm" variant="secondary" disabled={busy} aria-label={`Write something for ${p.name} in “${f.step.title}”`} onClick={() => setOwn({ step: f.step.id, title: '', by: '' })}>Write it down</Button>}

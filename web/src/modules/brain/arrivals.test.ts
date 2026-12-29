@@ -34,6 +34,12 @@ test('fits: what the task says goes before its circle, and a circle alone is sai
   const got = fits([{ key: 'ana', id: null, knows: knows(['Gardening', 'Carpentry'], []) }], [step('a', 'Start', 'now')], work, world).get('ana')!
   assert.deepEqual(got.map(f => [f.work?.id, f.word, f.circle]), [['1', 'Carpentry', null], ['2', 'Gardening', 'Farming']])
 })
+test('fits: a task that only belongs to something fitting comes after a step named after it, and says so', () => {
+  const steps = [step('a', 'Run the month', 'now'), step('b', 'Build the first big art piece', 'later')]
+  const work = { 'p-a': [job('1', 'Topic: the start', { parent: 'Plan the art classes' })] }
+  const got = fits([{ key: 'ana', id: null, knows: knows(['Art'], []) }], steps, work, world).get('ana')!
+  assert.deepEqual(got.map(f => [f.work?.id ?? f.step.id, f.parent]), [['b', null], ['1', 'Plan the art classes']])
+})
 test('fits: free work first, soonest first, one task to one person, and a step of its own when nothing is free', () => {
   const steps = [step('a', 'Welcome the first group', 'now'), step('b', 'Bring people back to the farm', 'later')]
   const work = { 'p-a': [job('1', 'Cook for the first evening'), job('2', 'Cook brunch', { ownerId: 'x' }), job('3', 'Cook a big dinner', { kind: 'card' })], 'p-b': [job('4', 'Repair the fence', { ownerId: 'x' })] }

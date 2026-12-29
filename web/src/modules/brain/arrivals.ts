@@ -66,8 +66,8 @@ export function shared(k: Knows | undefined, about: Iterable<string>) {
   return hits.find(h => h.as === 'skill') ?? hits[0] ?? null
 }
 const circleOf = (x: Work, w: World) => w.circles.find(c => c.key === x.circle)?.name ?? ''
-/** What the work itself says: "order wood" is for a carpenter, also when the farm asks for it. Its circle is another reason, and said as one */
-export const subjectsOfWork = (x: Work) => [...subjects(`${x.title}. ${x.parent ?? ''}`).keys()]
+/** What the work itself says: "order wood" is for a carpenter, also when the farm asks for it. Its circle and the task it's part of are other reasons, and said as such */
+export const subjectsOfWork = (x: Work) => [...subjects(x.title).keys()]
 export const subjectsOfStep = (s: PathStep) => [...subjects([s.title, ...s.checks.map(c => c.label), s.why, s.unlocks].filter(Boolean).join('. ')).keys()]
 
 /** Someone who arrives in the two weeks after the day looked at. `id` is null for someone with no account yet */
@@ -111,7 +111,7 @@ export function knowsAll(ids: Iterable<string>, stays: StayRow[], bios: BioRow[]
   }))
 }
 
-export interface Fit { step: PathStep; /** An open task nobody has; null: the step itself, with something of their own */ work: Work | null; word: string; as: 'skill' | 'wrote'; /** Only its circle fits, not what the task says */ circle: string | null }
+export interface Fit { step: PathStep; /** An open task nobody has; null: the step itself, with something of their own */ work: Work | null; word: string; as: 'skill' | 'wrote'; /** Not what it says itself fits, but its circle or the task it's part of */ circle: string | null; parent: string | null }
 const WEIGHT: Partial<Record<PathStep['state'], number>> = { now: 6, next: 5, slipping: 4, running: 3, later: 2, holds: 1 }
 const free = (x: Work) => !x.ownerId && !x.ownerName && !x.others.length
 
@@ -122,16 +122,17 @@ const free = (x: Work) => !x.ownerId && !x.ownerName && !x.others.length
 export function fits(who: { key: string; id: string | null; knows: Knows }[], steps: PathStep[], work: Record<string, Work[]>, w: World, each = 2): Map<string, Fit[]> {
   const out = new Map<string, Fit[]>(who.map(p => [p.key, []]))
   const all: { p: string; f: Fit; score: number }[] = []
-  const about = steps.filter(s => WEIGHT[s.state] && s.initiative_id).map(s => ({ s, own: subjectsOfStep(s), list: (work[s.initiative_id!] ?? []).filter(free).map(x => ({ x, of: subjectsOfWork(x), circle: circleOf(x, w) })) }))
-  for (const p of who) for (const { s, own, list } of about) {
+  const about = steps.filter(s => WEIGHT[s.state] && s.initiative_id).map(s => ({ s, name: [...subjects(s.title).keys()], own: subjectsOfStep(s), list: (work[s.initiative_id!] ?? []).filter(free).map(x => ({ x, of: subjectsOfWork(x), circle: circleOf(x, w) })) }))
+  for (const p of who) for (const { s, name, own, list } of about) {
     for (const { x, of, circle } of list) {
       // Leading a task on the board takes an account
       if (x.kind === 'card' && !p.id) continue
-      const own = shared(p.knows, of), hit = own ?? shared(p.knows, subjects(circle).keys())
-      if (hit) all.push({ p: p.key, f: { step: s, work: x, ...hit, circle: own ? null : circle }, score: WEIGHT[s.state]! * 10 + (own ? 5 : -15) + (hit.as === 'skill' ? 2 : 0) })
+      const own = shared(p.knows, of), part = own ?? shared(p.knows, subjects(x.parent ?? '').keys()), hit = part ?? shared(p.knows, subjects(circle).keys())
+      if (hit) all.push({ p: p.key, f: { step: s, work: x, ...hit, circle: part ? null : circle, parent: !own && part ? x.parent : null }, score: WEIGHT[s.state]! * 10 + (own ? 5 : -45) + (hit.as === 'skill' ? 2 : 0) })
     }
-    const hit = shared(p.knows, own)
-    if (hit) all.push({ p: p.key, f: { step: s, work: null, ...hit, circle: null }, score: WEIGHT[s.state]! * 10 + (hit.as === 'skill' ? 2 : 1) })
+    // A step named after it is a better place than one that only mentions it
+    const named = shared(p.knows, name), hit = named ?? shared(p.knows, own)
+    if (hit) all.push({ p: p.key, f: { step: s, work: null, ...hit, circle: null, parent: null }, score: WEIGHT[s.state]! * 10 + (named ? 2 : -50) + (hit.as === 'skill' ? 1 : 0) })
   }
   const gone = new Set<string>()
   // First everyone's best, then the next: nobody gets two while another could still have one
