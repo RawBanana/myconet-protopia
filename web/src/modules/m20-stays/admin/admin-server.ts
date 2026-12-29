@@ -12,7 +12,7 @@ import type { StayAccess, StayChargeRow, StayEventRow, StayPaymentRow, StayPerso
 import type { Unmatched } from './UnmatchedMoney'
 import type { Db } from '@/core/types/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { legsOf, type StayRoomRow } from '../lib/rooms'
+import { byRoom, legsOf, type StayRoomRow } from '../lib/rooms'
 
 export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
 export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown; capacity?: number | null
@@ -103,9 +103,15 @@ export async function loadStay(supabase: Db, id: string) {
     supabase.from('booking_items').select('*').eq('category', 'accommodation').order('name'),
     supabase.from('stay_charges').select('*').eq('stay_id', id).order('created_at'),
     closedDays(supabase),
-    (supabase as unknown as SupabaseClient).from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').eq('stay_id', id),
+    (supabase as unknown as SupabaseClient).from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').limit(3000),
   ])
-  const plans = (plan.data ?? []) as StayRoomRow[]
+  // Everyone's, few rows: someone else in several rooms is in this one only on some of their nights
+  const allPlans = (plan.data ?? []) as StayRoomRow[], plans = allPlans.filter(r => r.stay_id === id)
+  const myRooms = byRoom([{ id: stay.id, ref: stay.ref, item_id: stay.item_id, check_in: stay.check_in, check_out: stay.check_out, stage: stay.stage as StayRow['stage'], booking_id: stay.booking_id }], plans)
+  const myItems = [...new Set(myRooms.map(r => r.item_id).filter(Boolean))] as string[]
+  // The nights they have, and the ones they ask for
+  const from = [stay.check_in, stay.asked_check_in].filter(Boolean).sort()[0], to = [stay.check_out, stay.asked_check_out].filter(Boolean).sort().pop()
+  const inMyItems = [...new Set(allPlans.filter(r => r.stay_id !== id && r.item_id && myItems.includes(r.item_id)).map(r => r.stay_id))]
   const personIds = (people.data ?? []).map(p => p.id)
   const profileIds = (people.data ?? []).map(p => p.profile_id).filter(Boolean) as string[]
   const authorIds = [...new Set((events.data ?? []).map(e => e.by).concat(stay.decided_by).filter(Boolean))] as string[]
@@ -133,8 +139,9 @@ export async function loadStay(supabase: Db, id: string) {
     // Who wrote each log line
     authorIds.length ? supabase.from('user_profiles').select('id, first_name, username').in('id', authorIds) : none,
     // Other stays on the same place and nights (lib/clash.ts decides which really clash: a shared room doesn't)
-    placed ? supabase.from('stays').select('id, ref, item_id, check_in, check_out, stage, booking_id').eq('item_id', stay.item_id!)
-      .lt('check_in', stay.check_out!).gt('check_out', stay.check_in!).neq('id', id) : none,
+    myItems.length && from && to ? supabase.from('stays').select('id, ref, item_id, check_in, check_out, stage, booking_id')
+      .or([`item_id.in.(${myItems.join(',')})`, ...(inMyItems.length ? [`id.in.(${inMyItems.join(',')})`] : [])].join(','))
+      .lt('check_in', to).gt('check_out', from).neq('id', id) : none,
     // Room bookings that already hold this room on some of these nights (not the stay's own): Confirm would be refused
     // by the calendar (bookings_no_overlap), so the page says so before Confirm (a live test)
     (async () => {
@@ -143,7 +150,9 @@ export async function loadStay(supabase: Db, id: string) {
         .lt('starts_at', `${stay.check_out}T00:00:00Z`).gt('ends_at', `${stay.check_in}T00:00:00Z`)
       const ids = (holding ?? []).map(b => b.id as string).filter(b => b !== stay.booking_id)
       if (!ids.length) return { ids, refs: [] }
-      const { data: takenBy } = await supabase.from('stays').select('ref').in('booking_id', ids).neq('id', id)
+      // The booking of a room someone has for a part of their stay is on that room, not on the stay
+      const theirs = [...new Set(allPlans.filter(r => r.booking_id && ids.includes(r.booking_id)).map(r => r.stay_id))]
+      const { data: takenBy } = await supabase.from('stays').select('ref').or([`booking_id.in.(${ids.join(',')})`, ...(theirs.length ? [`id.in.(${theirs.join(',')})`] : [])].join(',')).neq('id', id)
       return { ids, refs: [...new Set((takenBy ?? []).map(t => t.ref as string))] }
     })(),
   ])
@@ -167,7 +176,9 @@ export async function loadStay(supabase: Db, id: string) {
     otherStays: (otherStays ?? []) as Pick<StayRow, 'id' | 'ref' | 'check_in' | 'check_out' | 'stage'>[],
     profiles: await withAccounts((profiles ?? []) as Omit<ProfileLite, 'account'>[]),
     authors: Object.fromEntries((authors ?? []).map(a => [a.id, a.first_name || a.username || 'Someone'])) as Record<string, string>,
-    sameRoom: (sameRoom ?? []) as Pick<StayRow, 'id' | 'ref' | 'item_id' | 'check_in' | 'check_out' | 'stage' | 'booking_id'>[],
+    /** This stay's rooms and the others there, one entry for each room of a stay with its own nights (lib/clash.ts › clashesOf) */
+    myRooms,
+    sameRoom: byRoom((sameRoom ?? []) as Pick<StayRow, 'id' | 'ref' | 'item_id' | 'check_in' | 'check_out' | 'stage' | 'booking_id'>[], allPlans),
     /** Photos from the booking: person id → a signed link (an hour) */
     photos,
   }

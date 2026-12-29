@@ -2,6 +2,7 @@ import { arrivalToConfirm, BOOKED, type Stage } from '../lib/stages'
 import { addDays, fullName, money, partyName } from '../lib/show'
 import { balanceDue, nights } from '../lib/deal'
 import type { StayPersonRow, StayRow } from '../lib/types'
+import { byRoom, legsOf } from '../lib/rooms'
 import type { StaysData } from './admin-server'
 import type { LooseBooking } from './SheetViews'
 import type { ContactRow } from './contacts-server'
@@ -70,11 +71,14 @@ export function dayRows({ data, today, peopleOf, roomName, food, contacts, loose
   // A room taken again the day a leaver goes: another booked stay, or a booking made in Rooms, starting that day
   const starts = new Map<string, string[]>()
   const starting = (item: string, date: string, stayId: string) => starts.set(`${item}|${date}`, [...(starts.get(`${item}|${date}`) ?? []), stayId])
-  for (const s of data.stays) if (BOOKED.includes(s.stage) && s.item_id && s.check_in) starting(s.item_id, s.check_in, s.id)
+  // Someone in several rooms: each on its own nights, and they leave the last one
+  const inRooms = byRoom(data.stays, data.plans)
+  const roomOf = (s: StayRow, last: boolean) => { const l = legsOf(s, data.plans); return (last ? l[l.length - 1] : l[0])?.item ?? (l.length ? null : s.item_id) }
+  for (const s of inRooms) if (BOOKED.includes(s.stage) && s.item_id && s.check_in) starting(s.item_id, s.check_in, s.id)
   for (const b of loose) starting(b.item_id, b.starts_at.slice(0, 10), '')
-  const takenAgain = (s: StayRow) => !!s.item_id && (starts.get(`${s.item_id}|${s.check_out}`) ?? []).some(id => id !== s.id)
+  const takenAgain = (s: StayRow) => (starts.get(`${roomOf(s, true)}|${s.check_out}`) ?? []).some(id => id !== s.id)
   // A shared room (a bed for 2): another booked stay in the same room goes on past this one's last night
-  const staysOn = (s: StayRow) => !!s.item_id && !!s.check_out && data.stays.some(o => o.id !== s.id && o.item_id === s.item_id && BOOKED.includes(o.stage)
+  const staysOn = (s: StayRow) => !!roomOf(s, true) && !!s.check_out && inRooms.some(o => o.id !== s.id && o.item_id === roomOf(s, true) && BOOKED.includes(o.stage)
     && !!o.check_in && !!o.check_out && o.check_in < s.check_out! && o.check_out > s.check_out!)
 
   const row = (s: StayRow, date: string, leaver: boolean): DayRow => {
@@ -90,7 +94,7 @@ export function dayRows({ data, today, peopleOf, roomName, food, contacts, loose
       late: !leaver && date < today && s.stage !== 'on_site' ? true : undefined,
       toConfirm: !leaver && arrivalToConfirm(s) ? true : undefined,
       time: !leaver && booker ? contacts.get(booker.id)?.time ?? null : null,
-      room: s.item_id ? roomName.get(s.item_id) ?? null : null,
+      room: roomName.get(roomOf(s, leaver) ?? '') ?? null,
       nights: nights(s.check_in, s.check_out),
       due: due && due > 0 ? money(due, s.currency) : null,
       phone: (booker && contacts.get(booker.id)?.phone) || people.map(p => contacts.get(p.id)?.phone).find(Boolean) || null,

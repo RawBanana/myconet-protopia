@@ -24,7 +24,7 @@ import { MIN_STAY } from '../lib/config'
 import { shortRequest } from '../lib/min-stay'
 import { isCampsite } from '../lib/room-group'
 import { MinStayNote } from './MinStayNote'
-import { clashLine, clashesWith, type Clash } from '../lib/clash'
+import { clashLine, clashesOf, type Clash } from '../lib/clash'
 import type { StayDetail } from './admin-server'
 import type { ContactRow } from './contacts-server'
 import { Row, type Ctx } from './ContactsTable'
@@ -185,7 +185,7 @@ export function ClashLine({ clash, taken }: { clash: Clash[]; taken?: string[] |
 /** The panel's clash line: the stay page's check once the stay has loaded, the row's until then; not on a closed stay */
 function PanelClash({ d, rowClash }: { d: StayDetail | null; rowClash?: Clash[] }) {
   const closed = d && ['left', 'not_coming'].includes(d.stay.stage)
-  const clash = d ? clashesWith(d.stay, d.sameRoom) : rowClash ?? []
+  const clash = d ? clashesOf(d.myRooms, d.sameRoom) : rowClash ?? []
   const taken = d && !closed && ['lead', 'new', 'talking', 'call_booked', 'waiting_list'].includes(d.stay.stage) ? d.bedTaken?.refs ?? null : null
   if (closed || (!clash.length && !taken)) return null
   return <ClashLine clash={clash} taken={taken} />
