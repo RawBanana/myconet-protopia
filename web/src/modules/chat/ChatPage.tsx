@@ -252,7 +252,7 @@ function Room({ home, topic, messages, error, onBack, put, drop, onEditTopic }: 
         {topic.audience === 'group' ? <button type="button" className="chat-ic" onClick={onEditTopic} aria-label="People in this group" title="People in this group"><Icon name="users" size={20} /></button>
           : home.admin && <button type="button" className="chat-ic" onClick={onEditTopic} aria-label="Change this topic" title="Change this topic"><Icon name="settings" size={20} /></button>}
       </header>
-      {topic.portalReads && <p className="chat-reads"><Icon name="eye" size={16} />The portal reads this topic to find ideas, without names.</p>}
+      {topic.portalReads && <p className="chat-reads"><Icon name="eye" size={16} />The portal reads this topic. Ideas are kept without names; a message that needs someone also shows in the team’s inbox, with your name.</p>}
 
       {/* Upside down, so the newest message stays in place at the foot while older ones load above it */}
       <div className="chat-scroll" ref={scroller} onScroll={e => {

@@ -10,6 +10,7 @@
  *     safe to call again, so a failed call is tried twice more, a few minutes apart. Each run is logged (console, seen
  *     in `wrangler tail` and the Worker's logs) and Cloudflare lists it under the Worker's cron events.
  *   - Calendar invites: every hour, POST /api/calendar/invites/run with the same key.
+ *   - The chat: every hour, POST /api/chat/read with the same key. The portal reads the topics it may read.
  */
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore `.open-next/worker.js` is generated at build time
@@ -34,16 +35,17 @@ function localHour(timeZone: string, at: Date): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(at))
 }
 
-/** Calendar invites, every hour: arrivals, departures and changes from linked calendars. The route answers "off" until an
- *  admin turns invites on. A failed hour is caught up by the next one, so it isn't tried again */
-async function calendarInvites(env: Env): Promise<void> {
-  const url = `${(env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}/api/calendar/invites/run`
+/** Every hour: calendar invites (arrivals, departures and changes from linked calendars; the route answers "off" until an
+ *  admin turns invites on), and what's new in the chat. A failed hour is caught up by the next one, so it isn't tried again */
+async function hourly(env: Env, what: string, path: string): Promise<void> {
+  const url = `${(env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}${path}`
   if (!env.STAYS_DAILY_SECRET || !/^https?:\/\//.test(url)) return
   const req = new Request(url, { method: 'POST', headers: { 'x-stays-key': env.STAYS_DAILY_SECRET, 'user-agent': 'myconet-cron' } })
   const res = env.WORKER_SELF_REFERENCE ? await env.WORKER_SELF_REFERENCE.fetch(req) : await fetch(req)
   const body = (await res.text()).slice(0, 500)
-  if (!res.ok) throw new Error(`calendar invites failed: ${res.status} ${body}`)
-  console.log(`[cron] calendar invites: ${body}`)
+  if (res.status === 404) return // that part of the portal is off
+  if (!res.ok) throw new Error(`${what} failed: ${res.status} ${body}`)
+  console.log(`[cron] ${what}: ${body}`)
 }
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -80,7 +82,7 @@ const worker = {
   async scheduled(controller: { scheduledTime: number; cron: string }, env: Env, ctx: Ctx) {
     const at = new Date(controller.scheduledTime)
     const hour = localHour(env.COMMUNITY_TIME_ZONE || 'UTC', at)
-    const jobs: Promise<void>[] = [calendarInvites(env)]
+    const jobs: Promise<void>[] = [hourly(env, 'calendar invites', '/api/calendar/invites/run'), hourly(env, 'chat', '/api/chat/read')]
     if (env.STAYS_DAILY_HOUR !== undefined && env.STAYS_DAILY_HOUR !== '' && Number(env.STAYS_DAILY_HOUR) === hour) jobs.push(staysDaily(env))
     // Each job runs to its end whatever happens to the other; a failure still shows on the cron event
     const all = Promise.allSettled(jobs).then(done => {

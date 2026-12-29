@@ -29,9 +29,10 @@ export default function TopicDialog({ topic, onClose, onSaved }: { topic: Topic 
     setBusy(true); setError(''); setFound('')
     try {
       const res = await fetch('/api/chat/read', { method: 'POST' })
-      const got = await res.json() as { topics?: number; ideas?: number; error?: string }
+      const got = await res.json() as { topics?: number; ideas?: number; important?: number; error?: string }
       if (!res.ok) throw new Error(got.error)
-      setFound(!got.topics ? 'Nothing new to read.' : !got.ideas ? 'Read. No new ideas this time.' : `${got.ideas} new in Admin › Reports.`)
+      setFound(!got.topics ? 'Nothing new to read.' : !got.ideas && !got.important ? 'Read. Nothing that needs the team, and no new ideas.'
+        : `Read. New in the inbox: ${got.important ?? 0}. New ideas in Reports: ${got.ideas ?? 0}.`)
     } catch (e) { setError(e instanceof Error && e.message ? e.message : 'The portal couldn’t read the chat.') }
     setBusy(false)
   }
@@ -47,8 +48,8 @@ export default function TopicDialog({ topic, onClose, onSaved }: { topic: Topic 
         </fieldset>
         {audience !== 'team' && <fieldset>
           <legend>The portal</legend>
-          <label><input type="checkbox" checked={reads} onChange={e => setReads(e.target.checked)} /><span><b>May read this topic to find ideas</b>
-            <small>Every morning, without names, from the moment you turn it on. Everyone in the topic sees that it does. Ideas arrive in <Link href="/admin/reports">Reports</Link>.</small></span></label>
+          <label><input type="checkbox" checked={reads} onChange={e => setReads(e.target.checked)} /><span><b>May read this topic</b>
+            <small>Every hour, from the moment you turn it on. Everyone in the topic sees that it does. Ideas arrive without names in <Link href="/admin/reports">Reports</Link>; unanswered questions, problems and requests in the <Link href="/admin/inbox">Inbox</Link>.</small></span></label>
           {topic?.portalReads && <Button size="sm" variant="secondary" onClick={() => void readNow()} disabled={busy}>Read now</Button>}
           {found && <p role="status">{found}</p>}
         </fieldset>}

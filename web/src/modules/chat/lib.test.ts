@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { follows, gifLink, groupsOf, ideasFrom, klipyGifs, mentionAt, mentioned, merge, pieces, typingWords, whoIn, type Message, type Topic } from './lib.ts'
+import { follows, foundIn, gifLink, groupsOf, klipyGifs, mentionAt, mentioned, merge, pieces, readyToRead, typingWords, whoIn, type Message, type ReadRow, type Topic } from './lib.ts'
 
 const msg = (id: number, over: Partial<Message> = {}): Message => ({
   id, topic: 't', author: 'a', name: 'Ana', avatar: null, body: `m${id}`, at: '2026-12-23T10:00:00Z', edited: false, removed: false,
@@ -40,9 +40,21 @@ test('a name shows again after five minutes, for someone else, and on a reply', 
   assert.equal(follows(msg(1), msg(2, { author: 'b' })), false)
 })
 
-test('ideas are read from the answer, whatever surrounds them', () => {
-  assert.deepEqual(ideasFrom('<think>[1]</think>```json\n["A shared ride board", "A shared ride board", 3, "x"]\n```'), ['A shared ride board'])
-  assert.deepEqual(ideasFrom('No ideas today.'), [])
+test('the assistant\u2019s answer is cleaned: only known messages, known reasons, at most five ideas', () => {
+  const got = foundIn('<think>{"x":1}</think>```json\n{"ideas":["A shared ride board","A shared ride board",3,"x"],"important":[{"id":7,"why":"question"},{"id":"8","why":"problem"},{"id":7,"why":"request"},{"id":3,"why":"question"},{"id":9,"why":"fun"},null],"answered":[2,5,2]}\n```', [7, 8, 9], [2])
+  assert.deepEqual(got, { ideas: ['A shared ride board'], important: [{ id: 7, why: 'question' }, { id: 8, why: 'problem' }], answered: [2] })
+  assert.deepEqual(foundIn('{}', [1], []), { ideas: [], important: [], answered: [] })
+  assert.equal(foundIn('Nothing today.', [1], []), null)
+  assert.equal(foundIn('{"ideas": [', [1], []), null)
+})
+
+test('a talk is read once it has gone quiet, or after two hours', () => {
+  const at = (min: number, isNew = true): ReadRow => ({ id: 1, who: 1, at: new Date(1e12 - min * 60_000).toISOString(), answers: null, body: 'x', new: isNew })
+  assert.equal(readyToRead([at(30), at(5)], 1e12), false)
+  assert.equal(readyToRead([at(300, false), at(5)], 1e12), false)
+  assert.equal(readyToRead([at(40), at(21)], 1e12), true)
+  assert.equal(readyToRead([at(125), at(1)], 1e12), true)
+  assert.equal(readyToRead([at(50, false)], 1e12), false)
 })
 
 test('a link to a GIF is known, a page on GIPHY becomes the GIF, anything else is text', () => {

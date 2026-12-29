@@ -13,7 +13,7 @@ import { stayStatus } from './person'
  * stay"). From their stay (matched by phone or email), their portal account, and their WhatsApp contact. WhatsApp's
  * 24-hour window sits at the top for a chat.
  */
-export default function PersonPanel({ name, stay, others, contact, window: w, today, who, children }: {
+export default function PersonPanel({ name, stay, others, contact, window: w, today, who, profileId = null, children }: {
   name: string
   stay: InboxBooking | null
   /** Their other stays, newest first */
@@ -23,6 +23,8 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
   today: string
   /** Who they are in a few words, as People says it ("Volunteer · D1-3 · Leaves 28 Dec") */
   who?: string
+  /** Their portal account, when it's known without a stay (they wrote in the chat) */
+  profileId?: string | null
   /** Their WhatsApp name, labels and team note, under the name */
   children?: React.ReactNode
 }) {
@@ -78,6 +80,11 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
               ))}
             </>
           )}
+        </>
+      ) : profileId ? (
+        <>
+          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>No booking is linked to their portal account.</p>
+          <a href={`/people/${profileId}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Everything about {name}</a>
         </>
       ) : (
         <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
