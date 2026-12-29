@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanSettings, grouped, onPage, type Gap } from './store.ts'
+import { cleanSettings, grouped, hereLine, onPage, type Gap } from './store.ts'
 
 const gap = (x: Partial<Gap>): Gap => ({
   id: Math.random().toString(36), kind: 'email', about: 'Cleo', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null, stay_id: null,
@@ -39,4 +39,10 @@ test('the page asks without saying how to reply', () => {
   assert.equal(onPage('has Ivy paid the $150 deposit (3 Jan to 17 Jan)? No payment is recorded. Say yes, no or how much.'), 'Has Ivy paid the $150 deposit (3 Jan to 17 Jan)? No payment is recorded.')
   assert.equal(onPage('Ivy\'s total says $279. What total was agreed? Say "yes" if it\'s that.'), 'Ivy\'s total says $279. What total was agreed?')
   assert.equal(onPage('Ivy\'s total is $279. Is it still right? Say "yes" or send the right total.'), 'Ivy\'s total is $279. Is it still right?')
+})
+test('Today says who to ask in person: only people here now, most to answer first', () => {
+  assert.equal(hereLine([gap({ profile_id: 'o', priority: 2 }), gap({ kind: 'step_lead', about: 'Open camping' }), gap({ kind: 'other', about: 'The office' }), gap({ kind: 'stay_paid', stay_id: '1', about: 'Ivy' })]), null)
+  assert.deepEqual(hereLine([gap({ profile_id: 'a', about: 'Ada', kind: 'phone' })]), { title: 'Ask 1 person who is here now', who: [{ about: 'Ada', asks: 'WhatsApp number' }], more: 0 })
+  assert.deepEqual(hereLine([gap({ profile_id: 'a', about: 'Ada', kind: 'phone' }), gap({ profile_id: 'c', kind: 'diet' }), gap({ profile_id: 'c' }), gap({ profile_id: 'i', about: 'Ivy', kind: 'leaving' })]),
+    { title: 'Ask 3 people who are here now', who: [{ about: 'Cleo', asks: 'email address, what they eat' }, { about: 'Ada', asks: 'WhatsApp number' }], more: 1 })
 })

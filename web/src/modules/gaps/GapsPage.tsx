@@ -8,7 +8,7 @@ import { plural } from '@/core/lib/format'
 import AnswerField, { gapCall } from './AnswerField'
 import SavedLately from './SavedLately'
 import ToSort from './ToSort'
-import { grouped, KIND_LABEL, OPEN, openLink, type Capture, type Gap, type GapPerson, type GapSettings, type Person } from './store'
+import { grouped, HERE, KIND_LABEL, OPEN, openLink, type Capture, type Gap, type GapPerson, type GapSettings, type Person } from './store'
 import './gaps.css'
 
 /**
@@ -17,13 +17,14 @@ import './gaps.css'
  * Everything is dealt with where it stands (28 Dec): what WhatsApp couldn't place, then the gaps, then what was saved.
  */
 export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | null; people: GapPerson[]; admin: boolean; initialError: string
-  /** Anyone who can be chosen as a lead or for a task */ everyone: Person[]; /** The full question of prices and payments, by gap */ questions: Record<string, string>; captures: Capture[]; today: string }) {
+  /** Anyone who can be chosen as a lead or for a task */ everyone: Person[]; /** The full question of prices and payments, by gap */ questions: Record<string, string>; captures: Capture[]; today: string
+  /** Opened from "Ask people who are here now" */ here?: boolean }) {
   const { run, busy, error: failed } = useEach()
   const [gaps, setGaps] = useServerState(props.gaps)
   const [settings, setSettings] = useServerState(props.settings)
   const [error, setError] = useServerState(props.initialError)
   const [captures, setCaptures] = useServerState(props.captures)
-  const [only, setOnly] = useState<number | null>(null)
+  const [only, setOnly] = useState<number | null>(props.here ? HERE : null)
   // What was just saved, with the way back
   const [last, setLast] = useState<{ said: string; undo?: Record<string, unknown> } | null>(null)
   // Long enough to press Undo, then out of the way
@@ -59,7 +60,7 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
 
       <ToSort captures={captures.filter(c => c.status !== 'saved')} gaps={gaps} everyone={everyone} today={props.today} busy={busy} failed={failed} act={act}
         onSorted={(id, label, made) => { setCaptures(all => all.filter(c => c.id !== id)); setLast({ said: `Saved: ${label}.`, undo: { action: 'capture', id: made, what: 'undo' } }) }} />
-      {groups.length > 1 && <div className="gap-chips"><ChipRow>
+      {groups.length > 1 && <div className="gap-chips" id="gaps"><ChipRow>
         <Chip on={shown === groups} onClick={() => setOnly(null)} count={missing}>All gaps</Chip>
         {groups.map(g => <Chip key={g.key} on={shown !== groups && only === g.key} onClick={() => setOnly(g.key)} count={count(g)}>{g.title}</Chip>)}
       </ChipRow></div>}

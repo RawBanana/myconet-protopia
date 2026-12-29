@@ -109,12 +109,13 @@ export function menuGroups(communityName: string): MenuGroup[] {
 
 /**
  * The pages that stand above the parts on a computer, by what someone does here: the phone's tabs (tabKeys), and what a
- * wider screen has room for. An item the person can't see is left out by the menu.
+ * wider screen has room for. Data gaps is one of them for whoever fills them in (29 Dec 2026).
+ * An item the person can't see is left out by the menu.
  */
 export function dailyKeys(role: string, signedIn = true): string[] {
   if (!signedIn || !isJoiningOrAbove(role)) return tabKeys(role, signedIn)
-  return isAdmin(role) ? ['dashboard', 'order', 'inbox', 'chat', 'operations', 'info']
-    : isCircleAdmin(role) ? ['dashboard', 'order', 'operations', 'schedule', 'chat', 'info']
+  return isAdmin(role) ? ['dashboard', 'order', 'gaps', 'inbox', 'chat', 'operations', 'info']
+    : isCircleAdmin(role) ? ['dashboard', 'order', 'gaps', 'operations', 'schedule', 'chat', 'info']
     : role === 'project_lead' ? ['dashboard', 'operations', 'schedule', 'chat', 'info']
     : ['dashboard', 'schedule', 'chat', 'calendar', 'info']
 }

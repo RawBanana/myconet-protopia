@@ -57,6 +57,31 @@ const KIND_ORDER: GapKind[] = ['stay_paid', 'stay_price_check', 'stay_price', 'e
 // Leads and questions of the order of events come first while their step is next
 const groupOf = (x: Gap) => x.stay_id ? -1 : x.kind === 'step_lead' || x.kind === 'other' ? (x.priority === 1 ? 0 : 5) : Math.min(x.priority, 5)
 
+/** Missing about someone who is here now: ask them in person */
+export const isHere = (x: Pick<Gap, 'kind' | 'priority' | 'stay_id'>) => !x.stay_id && x.kind !== 'step_lead' && x.kind !== 'other' && x.priority === 1
+/** The group "People here now", and the address that opens the page on it */
+export const HERE = 1
+export const HERE_HREF = '/data-gaps?show=here#gaps'
+
+/** Who to walk over to, and what to ask, for Today: the one with most to answer first */
+export function hereLine(gaps: Pick<Gap, 'kind' | 'about' | 'priority' | 'profile_id' | 'stay_id'>[]): { title: string; who: { about: string; asks: string }[]; more: number } | null {
+  const by = new Map<string, { about: string; kinds: GapKind[] }>()
+  for (const x of gaps.filter(isHere)) {
+    const key = x.profile_id ?? x.about
+    const who = by.get(key) ?? { about: x.about, kinds: [] }
+    who.kinds.push(x.kind)
+    by.set(key, who)
+  }
+  const people = [...by.values()].sort((a, b) => b.kinds.length - a.kinds.length || a.about.localeCompare(b.about))
+  if (!people.length) return null
+  return {
+    title: people.length === 1 ? 'Ask 1 person who is here now' : `Ask ${people.length} people who are here now`,
+    who: people.slice(0, 2).map(p => ({ about: p.about, asks: p.kinds.sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b)).map(k => ASK[k] ?? 'a question').join(', ') })),
+    more: Math.max(0, people.length - 2),
+  }
+}
+const ASK: Partial<Record<GapKind, string>> = { email: 'email address', phone: 'WhatsApp number', leaving: 'leaving date', diet: 'what they eat' }
+
 export interface Subject { key: string; about: string; gaps: Gap[] }
 /** The open gaps as people read them: by where they are, then one block per person or event with all it's missing */
 export function grouped(gaps: Gap[]): { key: number; title: string; subjects: Subject[] }[] {
