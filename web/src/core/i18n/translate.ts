@@ -17,6 +17,9 @@ const MARK = /\uE000\d+\uE001/
 /** Counts, times, prices, a drawn element, or nothing: safe to put in even a very short pattern ("{0} days") */
 const PLAIN = /^(?:[\s\d.,:/+$%€–-]|\uE000\d+\uE001)*$/
 
+/** A room or a reference (GH2, PROTO-3306): the same in every language */
+const CODE = /^\s*[A-Z][A-Z\d]*(?:-?\d+)\s*$/
+
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DATE_WORDS = [...DAYS, ...MONTHS].flatMap(w => [w, w.slice(0, 3)]).concat('to', 'and').filter((w, i, a) => a.indexOf(w) === i)
@@ -62,6 +65,15 @@ export function translator(dict: Dict, names: string[] = []): Translate {
     if (/\{\d+\}/.test(k)) { patterns.push(toPattern(k, out)); templates.set(k, out) }
     else exact.set(k, out)
   }
+  // A piece put after something else ("· {0} more waiting", ". Ask them by phone") is also known without what joins it
+  for (const [key, out] of Object.entries(dict)) {
+    const k = normal(key), join = /^[·.,:;] +/.exec(k)?.[0]
+    if (!join || !out.startsWith(join)) continue
+    const rest = k.slice(join.length), said = out.slice(join.length)
+    if (exact.has(rest) || templates.has(rest)) continue
+    if (/\{\d+\}/.test(rest)) patterns.push(toPattern(rest, said))
+    else exact.set(rest, said)
+  }
   // The most specific first: "{0} people here" before "{0} people"
   patterns.sort((a, b) => b.size - a.size)
   const cache = new Map<string, string>()
@@ -83,6 +95,8 @@ export function translator(dict: Dict, names: string[] = []): Translate {
     if (depth > 3) return null
     for (const p of patterns) {
       if (!k.includes(p.anchor)) continue
+      // A short pattern doesn't swallow the pieces after a dot: "Arrives {0}" in "Arrives Fri 1 Jan · R4"
+      if (p.weak && !p.out.includes('·') && k.includes(' · ')) continue
       const m = p.re.exec(k)
       if (!m) continue
       if (p.weak && !m.slice(1).every(v => PLAIN.test(v) || names.includes(v) || core(v, depth + 1) !== null)) continue
@@ -96,7 +110,7 @@ export function translator(dict: Dict, names: string[] = []): Translate {
       const bits = s.split(sep)
       const done = bits.map(b => LETTER.test(b) ? edges(b, depth + 1) : b)
       // A comma or a sentence also occurs in what people write: only when every piece is ours
-      if (done.some(d => d === null) && sep !== '\n' && sep !== ' · ') continue
+      if (done.some((d, i) => d === null && !CODE.test(bits[i])) && sep !== '\n' && sep !== ' · ') continue
       if (done.every(d => d === null)) continue
       return done.map((d, i) => d ?? bits[i]).join(sep)
     }

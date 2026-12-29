@@ -70,3 +70,13 @@ test('every language: each text keeps what the page fills in, and days and month
     assert.deepEqual([say('Mon 5 Jan'), say('5 March')], dates[code], code)
   }
 })
+
+test('what is joined onto another text, as Today and People do', () => {
+  assert.equal(es('Today · Nobody has this yet'), 'Hoy · Nadie tiene esto todavía')
+  assert.equal(es('Was due Mon 28 Dec · Nobody has this yet'), 'Era para el lun 28 dic · Nadie tiene esto todavía')
+  assert.equal(es('Stay request · 11 days ago · 1 more waiting'), 'Solicitud de estancia · hace 11 días · 1 más esperando')
+  assert.equal(es('Arrives in 3 days · GH2 · PROTO-1. Ask them on WhatsApp or by phone').startsWith('Llega en 3 días · GH2'), true)
+  assert.equal(es('Arrived Mon 28 Dec'), 'Llegó el lun 28 dic')
+  assert.equal(es.known('. Hello, {0}.{1}'), '. Hola, {0}.{1}')
+  assert.equal(es('Ana Lima: Fix the pump'), 'Ana Lima: Fix the pump')
+})

@@ -6,4 +6,5 @@ public: Besides English and Spanish, everything guests and members see is now al
 About 3,700 texts each: signing in, joining, booking, Today, info, laundry, calendar, chat, map, profiles, shopping, the schedule,
 tasks, circles, Governance and agreements. A text without a translation shows in English; `node scripts/i18n.mjs` (in `web/`) lists them.
 Also: on a phone in Spanish, a page's title no longer shows twice (`AppTopBar.tsx` compares with the title as the bar shows it).
+Also: pieces joined onto another text ("· Nobody has this yet", "· 1 more waiting") and the standard guest steps are translated.
 No migration.
