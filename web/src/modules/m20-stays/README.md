@@ -303,7 +303,7 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
 a day, to a day) or `stay_add`; never by writing the table. They refuse a taken room unless `p_share`, and never touch the price.
 `lib/rooms.ts` works out the plan on screen (tested), `admin/RoomPlan.tsx` is the window, `admin/AddPerson.tsx` adds someone.
 **Split a stay** cuts a bar where it is pressed (`CalendarBoard` keeps the cut, unsaved); each part then moves alone. While a bar is up, `fitIn`
-says per room which nights are free, shared or full (a bed for one, or a booking with no stay), and `gapsAround` the empty nights beside it;
+says per room which nights are free, shared or full (as many people as places, or a booking with no stay), and `gapsAround` the empty nights beside it;
 `admin/RoomFit.tsx` puts both in words, tags and the drawing in the window.
 A booking made here for someone without an account has no `bookings.user_id`. Rules: `supabase/tests/stay-rooms-boundary.sql`.
 

@@ -89,7 +89,7 @@ export function othersIn(plan: Leg[], stayId: string | null, beds: InRoom[]): { 
   return out
 }
 
-/** free: nobody. shared: someone, and the room has a place for one more. full: a bed for one, or held by a booking with no stay */
+/** free: nobody. shared: someone, and the room has a place for one more. full: as many as it has places, or held by a booking with no stay */
 export type Fit = 'free' | 'shared' | 'full'
 export interface Stretch { from: string; to: string; fit: Fit; people: InRoom[] }
 
@@ -100,7 +100,7 @@ export function fitIn(item: string, from: string, to: string, stayId: string | n
   const cuts = [...new Set([from, to, ...there.flatMap(b => [b.from, b.to]).filter(d => d > from && d < to)])].sort()
   return cuts.slice(0, -1).map((a, i) => {
     const people = there.filter(b => b.from < cuts[i + 1] && b.to > a)
-    return { from: a, to: cuts[i + 1], people, fit: !people.length ? 'free' as const : capacity < 2 || people.some(p => !p.stayId) ? 'full' as const : 'shared' as const }
+    return { from: a, to: cuts[i + 1], people, fit: !people.length ? 'free' as const : people.length >= capacity || people.some(p => !p.stayId) ? 'full' as const : 'shared' as const }
   })
 }
 

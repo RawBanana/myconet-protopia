@@ -77,6 +77,11 @@ function bedLabel(name: string) {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
+/** The name beside the pointer: above a finger, which would hide it, and never off the screen */
+function place(g: HTMLElement | null, p: { px: number; py: number; touch: boolean } | null) {
+  if (g && p) g.style.transform = `translate(${Math.max(8, Math.min(p.px + 12, window.innerWidth - g.offsetWidth - 8))}px, ${p.touch ? Math.max(8, p.py - g.offsetHeight - 26) : Math.min(p.py + 14, window.innerHeight - g.offsetHeight - 8)}px)`
+}
+
 /** A bar in two: the icon of "Split a stay" */
 const CutMark = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 8H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4M15 8h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4M12 4v3M12 10.5v3M12 17v3" /></svg>
 
@@ -220,9 +225,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   function track() {
     const p = press.current
     if (!p?.lifted) return
-    const g = ghost.current
-    // Above a finger, which would hide it, and never off the screen
-    if (g) g.style.transform = `translate(${Math.max(8, Math.min(p.px + 12, window.innerWidth - g.offsetWidth - 8))}px, ${p.touch ? Math.max(8, p.py - g.offsetHeight - 26) : p.py + 14}px)`
+    place(ghost.current, p)
     const { over, by } = under(p)
     setLift(l => (l && (l.over !== over || l.by !== by) ? { ...l, over, by } : l))
   }
@@ -287,6 +290,8 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
     else if (was.over !== p.x.itemId) setAsk({ who: mover(p.x), start: { kind: 'move', item: was.over || null, leg: p.x.legs.length > 1 ? p.x.leg : undefined, day: p.night } })
     else if (was.by) setAsk({ who: mover(p.x), start: { kind: 'plan', next: planShift(p.x.legs, was.by) } })
   }
+  // It says more over another room: put again where it fits
+  useLayoutEffect(() => place(ghost.current, press.current), [lift])
   const roomShort = (id: string | null) => (id === null ? null : id === NO_ROOM ? 'No room yet' : rooms.find(r => r.id === id)?.name ?? null)
   // The grid spans three months and scrolls sideways. On every month change it opens on today (a day back, to see who
   // just arrived) when today is in it, else on the 1st: the arrows keep the page mounted, so the old sideways position
@@ -412,7 +417,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
               {legend.map(st => <span key={st}><i className={`stc-dot ${stc(st)}`} aria-hidden="true" />{STATUS_LABEL[st]}</span>)}
               {requests && segs.some(x => x.request) && <span><i className="mg-key mg-key--request" aria-hidden="true" />?Name: a request, holds nothing</span>}
             </span>
-            <p>Click a name to open and change the booking.{ctx.access.admin ? ' Drag a name to another room, for the whole stay or from a day; along its row to move the dates; an end to change one of them (on a phone, press and hold first). “Split a stay” cuts one in two where you press, so each part can go to its own room. While you drag, green nights are free, yellow ones are shared and striped red ones are taken. Click a free night to add someone. It always asks before it saves.' : ''}</p>
+            <p>Click a name to open and change the booking.{ctx.access.admin ? ' Drag a name to another room, for the whole stay or from a day; along its row to move the dates; an end to change one of them (on a phone, press and hold first). “Split a stay” cuts one in two where you press, so each part can go to its own room. While you drag, green nights are free, yellow ones would be shared and striped red ones are taken. Click a free night to add someone. It always asks before it saves.' : ''}</p>
           </div>
         </details>
       </div>

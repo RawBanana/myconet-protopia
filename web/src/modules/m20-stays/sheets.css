@@ -259,6 +259,7 @@ button.sh-type--btn:hover, button.sh-type--btn:focus-visible { box-shadow: inset
 .mg-ghost .rf-say { display: block; margin: 5px -5px 0; padding: 2px 7px; border-radius: 6px; background: #fff; font-size: 12px; }
 .mg-said .ct-chip { background: var(--ctl, #e3e8f4); color: var(--ink); }
 @media (max-width: 640px) { .mg-step button { width: 44px; height: 44px; } .mg-parts .ct-chip, .mg-says .ct-chip { min-height: 44px; } .mg-ghost { white-space: normal; max-width: 78vw; } }
+.mg-ghost { white-space: normal; width: max-content; max-width: min(320px, 78vw); }
 /* The line stands on top while a stay is being split, or it would cover the rows it is about */
 .mg.mg--cutting .mg-says, .mg.mg--cut .mg-says { bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: max-content; -webkit-user-select: none; user-select: none; }
 @media (max-width: 640px) { .mg--lifting .mg-room:has(.rf-tag) { padding: 0 5px; } }

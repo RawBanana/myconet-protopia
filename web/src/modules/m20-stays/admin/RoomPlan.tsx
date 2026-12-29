@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { Button, Icon } from '@/core/components/v4'
 import { addDays, dates, day, daysBetween } from '../lib/show'
 import { GapWords, hasGap, NightStrip } from './RoomFit'
-import { othersIn, planEnds, planMove, samePlan, type Leg } from '../lib/rooms'
+import { fitIn, othersIn, planEnds, planMove, samePlan, worst, type Leg } from '../lib/rooms'
 import { BOOKED, type Stage } from '../lib/stages'
 import { ROOM_GROUPS } from '../lib/room-group'
 import { loadRooms, setRooms, type RoomsNow } from './rooms-client'
@@ -80,6 +80,8 @@ export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover;
     }
   })()
   const full = others.fresh.filter(x => (room(x.item)?.capacity ?? 1) < 2 || x.people.some(p => !p.stayId))
+  // As many as it has places already: said, but it's the team's call
+  const crowded = others.fresh.filter(x => (next ?? []).some(l => l.item === x.item && worst(fitIn(x.item, l.from, l.to, who.stayId, now?.beds ?? [], room(x.item)?.capacity ?? 1)) === 'full'))
   const canShare = others.fresh.length > 0 && full.length === 0
   const onlyDates = start.kind === 'plan'
   const late = who.stage === 'on_site' && next && next[0].from > today
@@ -123,7 +125,7 @@ export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover;
                 const list = now.rooms.filter(r => r.group === g && (r.active || r.id === item))
                 return list.length ? <optgroup key={g} label={g}>{list.map(r => {
                   const in_ = spanOk && booked ? othersIn([{ item: r.id, ...span }], who.stayId, now.beds)[0]?.people : undefined
-                  return <option key={r.id} value={r.id}>{label(r.id)}{in_ ? ` (${r.capacity > 1 && in_.every(p => p.stayId) ? tr('with') : tr('taken')}: ${in_.map(p => p.name).join(', ')})` : ''}</option>
+                  return <option key={r.id} value={r.id}>{label(r.id)}{in_ ? ` (${worst(fitIn(r.id, span.from, span.to, who.stayId, now.beds, r.capacity)) === 'full' ? tr('taken') : tr('with')}: ${in_.map(p => p.name).join(', ')})` : ''}</option>
                 })}</optgroup> : null
               })}
               <option value="none">No room yet</option>
@@ -171,6 +173,7 @@ export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover;
         {others.fresh.length > 0 && (
           <div className="rp-note" role="status">
             {others.fresh.map(x => <p key={x.item}><b>{room(x.item)?.short}</b> has {x.people.map(p => `${p.name} (${dates(p.from, p.to)})`).join(', ')}.</p>)}
+            {canShare && crowded.map(x => <p key={x.item}><b>{room(x.item)?.short}</b> would have more people than places: it has {room(x.item)?.capacity}.</p>)}
             {canShare ? <label className="rp-check"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)} />They share the room</label>
               : <p>{full.some(x => x.people.some(p => !p.stayId)) ? 'That is a booking made in Bookings: change it there first.' : 'It’s a bed for one: pick another.'}</p>}
           </div>

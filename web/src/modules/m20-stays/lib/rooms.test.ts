@@ -50,7 +50,8 @@ test('several rooms are several places for the clash rule, one room stays as it 
 test('how nights fit into a room: free, shared or a clash, cut where the people change', () => {
   const beds = [{ item: 'B', from: '2027-03-01', to: '2027-03-08', stayId: 's2', name: 'Oli' }, { item: 'B', from: '2027-03-06', to: '2027-03-10', stayId: 's3', name: 'Gus' }]
   const at = (capacity: number) => fitIn('B', '2027-03-05', '2027-03-12', 's1', beds, capacity).map(x => `${x.fit} ${Number(x.from.slice(8))}-${Number(x.to.slice(8))} ${x.people.map(p => p.name).join('+')}`)
-  assert.deepEqual(at(2), ['shared 5-6 Oli', 'shared 6-8 Oli+Gus', 'shared 8-10 Gus', 'free 10-12 '])
+  assert.deepEqual(at(2), ['shared 5-6 Oli', 'full 6-8 Oli+Gus', 'shared 8-10 Gus', 'free 10-12 '])
+  assert.equal(at(3)[1], 'shared 6-8 Oli+Gus')
   assert.deepEqual(at(1), ['full 5-6 Oli', 'full 6-8 Oli+Gus', 'full 8-10 Gus', 'free 10-12 '])
   assert.equal(worst(fitIn('B', '2027-03-05', '2027-03-12', 's1', beds, 1)), 'full')
   assert.equal(worst(fitIn('B', '2027-03-10', '2027-03-12', 's1', beds, 1)), 'free')

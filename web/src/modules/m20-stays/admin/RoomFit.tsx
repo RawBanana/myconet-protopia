@@ -21,12 +21,12 @@ function whoIn(list: Stretch[]): InRoom[] {
   return [...out.values()]
 }
 
-/** "free on all those nights", "shares with Oli, 2 – 9 Jan", "clash with Oli, 2 – 9 Jan" */
+/** "free on all those nights", "would share with Oli, 2 – 9 Jan", "clash with Oli, 2 – 9 Jan" */
 export function FitWords({ list }: { list: Stretch[] }) {
   const fit = worst(list), people = whoIn(list)
   if (fit === 'free') return <span className="rf-say rf-say--free">free on all those nights</span>
   const names = people.slice(0, 3).map((p, i) => <span key={i}>{i > 0 && ', '}<span translate="no">{p.name}</span> ({dates(p.from, p.to)})</span>)
-  return <span className={`rf-say rf-say--${fit}`}>{fit === 'full' ? 'clash with' : 'shares with'} {names}{people.length > 3 && ` +${people.length - 3}`}</span>
+  return <span className={`rf-say rf-say--${fit}`}>{fit === 'full' ? 'clash with' : 'would share with'} {names}{people.length > 3 && ` +${people.length - 3}`}</span>
 }
 
 const nights = (n: number): ReactNode => (n === 1 ? '1 empty night' : <>{n} empty nights</>)
@@ -51,7 +51,7 @@ export function GapWords({ item, from, to, stayId, beds }: { item: string; from:
 const MARK: Record<Fit, string> = { free: '\u2713', shared: '+', full: '\u00d7' }
 /** The word beside a room's name while a bar is up; on a phone only its sign */
 export function FitTag({ fit }: { fit: Fit }) {
-  return <em className={`rf-tag rf-tag--${fit}`}><i aria-hidden="true">{MARK[fit]}</i><span>{fit === 'free' ? 'Free' : fit === 'shared' ? 'Shared' : 'Taken'}</span></em>
+  return <em className={`rf-tag rf-tag--${fit}`}><i aria-hidden="true">{MARK[fit]}</i><span>{fit === 'free' ? 'Free' : fit === 'shared' ? 'Would share' : 'Taken'}</span></em>
 }
 
 export interface StripRoom { id: string | null; label: string; capacity: number }
