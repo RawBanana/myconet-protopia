@@ -55,7 +55,10 @@ export default async function PlaybookPage({ searchParams }: { searchParams: Pro
           <form action="/playbook" role="search" className="pb-search">
             <label className="v4-search"><Icon name="search" size={16} /><input name="q" enterKeyHint="search" defaultValue={q} placeholder="Search the Playbook" aria-label="Search the Playbook" /></label>
           </form>
-          {who.admin && <Button icon="plus" variant="secondary" href="/playbook/edit">Page</Button>}
+          <div className="pb-bar__a">
+            <Button icon="file" variant="secondary" href="/playbook/all">Download</Button>
+            {who.admin && <Button icon="plus" variant="secondary" href="/playbook/edit">Page</Button>}
+          </div>
         </div>
       )}
 

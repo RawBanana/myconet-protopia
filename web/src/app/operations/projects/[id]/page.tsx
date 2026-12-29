@@ -20,7 +20,7 @@ export default async function InitiativePage({ params }: { params: Promise<{ id:
       .select('id, title, description, status, open_for_collaborators, circle, team_id, deadline, created_at, created_by, lead_user_id, people, tags')
       .eq('is_chores', false),
     supabase.from('deliverables')
-      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at'),
+      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, repeats, created_at'),
     loadTaskOptions(supabase),
     fetchCircleDirectory(supabase),
   ])

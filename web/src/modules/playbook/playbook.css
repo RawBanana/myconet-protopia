@@ -43,3 +43,23 @@
 @media (max-width: 860px) { .pb-read { grid-template-columns: minmax(0, 1fr); } .pb-nav { display: none; } }
 /* The pill draws the field, not the input: :not(#_) outranks globals.css's rule for plain inputs, as v4-mobile.css does */
 .pb-search .v4-search input:not(#_) { background: none !important; box-shadow: none !important; border-radius: 0 !important; }
+
+/* Print or save as PDF: only the text goes on the paper. The page's scroll boxes open up, or it would stop after one sheet */
+.pb-bar__a { display: flex; gap: 8px; }
+.pb-print-btn { margin: 16px 0 0; }
+.pb-print__t { display: none; }
+.pb-all .pb-print__t { display: block; margin: 0 0 8px; font-size: 28px; }
+.pb-all__p { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.1)); }
+.pb-all__p > h2 { margin: 4px 0 12px; font-size: 22px; }
+.pb-all__p > p:first-child { margin: 0; }
+@media print {
+  html:has(.pb-print), body:has(.pb-print), body:has(.pb-print) :has(.pb-print) {
+    display: block !important; position: static !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body:has(.pb-print) :has(.pb-print) > :not(:has(.pb-print)):not(.pb-print), body:has(.pb-print) > :not(:has(.pb-print)):not(.pb-print) { display: none !important; }
+  .pb-print { box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; background: #fff !important; color: #111 !important; }
+  .pb-print__t { display: block; margin: 0 0 12px; }
+  .pb-print h2, .pb-print h3 { break-after: avoid; }
+  .pb-print li, .pb-print tr { break-inside: avoid; }
+  .pb-all__p { break-before: page; border-top: 0; margin-top: 0; padding-top: 0; }
+}

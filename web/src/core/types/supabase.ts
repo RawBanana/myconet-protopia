@@ -1059,6 +1059,8 @@ export type Database = {
           priority: string
           progress: number
           project_id: string | null
+          repeat_of: string | null
+          repeats: string | null
           source: string
           source_item: string | null
           source_meeting_id: string | null
@@ -1088,6 +1090,8 @@ export type Database = {
           priority?: string
           progress?: number
           project_id?: string | null
+          repeat_of?: string | null
+          repeats?: string | null
           source?: string
           source_item?: string | null
           source_meeting_id?: string | null
@@ -1116,6 +1120,8 @@ export type Database = {
           priority?: string
           progress?: number
           project_id?: string | null
+          repeat_of?: string | null
+          repeats?: string | null
           source?: string
           source_item?: string | null
           source_meeting_id?: string | null

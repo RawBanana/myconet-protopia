@@ -35,7 +35,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       .order('created_at', { ascending: false }),
     supabase
       .from('deliverables')
-      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
+      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, repeats, created_at, user_profiles(username, first_name)')
       .order('due_date', { ascending: true })
       // The same order after every change, so a card edited in place doesn't jump
       .order('created_at', { ascending: true }).order('id'),
@@ -72,6 +72,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     source: d.source ?? undefined,
     source_meeting_id: (d.source_meeting_id ?? null) as string | null,
     source_item: (d.source_item ?? null) as string | null,
+    repeats: (d.repeats ?? null) as string | null,
     user_profiles: d.user_profiles ? { first_name: d.user_profiles.first_name ?? null, username: d.user_profiles.username ?? null } : null,
     assignee_id: d.assignee_id as string | null,
     assignee_name: d.assignee_name as string | null,

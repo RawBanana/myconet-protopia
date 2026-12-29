@@ -20,6 +20,8 @@ import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
 import { InitiativePicker } from './InitiativePicker'
 import { initiativeHref, type InitiativeOption } from './lib/initiatives'
 import { fmtDate } from '@/core/lib/format'
+import { REPEATS, repeatLabel } from './lib/repeats'
+import { SaidInMeeting } from '@/modules/m18-meetings/SaidInMeeting'
 
 // ─── A task changed in a window: the page hears it at once ──────────────────
 // A task window can open from the board, the List, the Drafts panel or a task's page, and each keeps its own copy of
@@ -125,6 +127,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   const [others, setOthers] = useState<string[]>(task.people ?? [])
   const [priority, setPriority] = useState<Priority>((task.priority as Priority) ?? 'none')
   const [notes, setNotes] = useState(task.notes ?? '')
+  const [repeats, setRepeats] = useState(task.repeats ?? '')
+  const [saidOpen, setSaidOpen] = useState(false)
   const [tags, setTags] = useState<string[]>(task.tags ?? [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -215,6 +219,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       priority,
       // Only when this window knows the task's tags (a list that didn't load them must never clear them)
       ...(task.tags != null || tags.length ? { tags } : {}),
+      ...(task.repeats !== undefined || repeats ? { repeats: repeats || null } : {}),
       // Same for the people on it
       ...(task.people != null || others.length ? { people: others.filter(x => x !== assignee) } : {}),
       // A subtask is in its task's project, never in one of its own
@@ -399,6 +404,22 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             {task.due_date && <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 6 }}>Anything with a date also shows on the calendar.</div>}
           </div>
 
+          {/* Repeats: marking it done makes the next one */}
+          {(canManage || task.repeats) && (
+            <div style={{ marginBottom: 16 }}>
+              <label style={labelStyle} htmlFor="task-repeats">Repeats</label>
+              {canManage ? (
+                <select id="task-repeats" value={repeats} onChange={e => setRepeats(e.target.value)} className="v4-input pj5-field">
+                  <option value="">Does not repeat</option>
+                  {REPEATS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select>
+              ) : (
+                <div style={{ fontSize: 13, color: 'var(--ink-2)' }}>{repeatLabel(task.repeats)}</div>
+              )}
+              {repeats && <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 6 }}>When it’s marked done, the next one appears with its new date.</div>}
+            </div>
+          )}
+
           {/* Tags (Protopia's board review: "shopping list", "research") */}
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle} htmlFor="task-tags">Tags</label>
@@ -468,7 +489,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           {task.source_meeting_id && (
             <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 16, lineHeight: 1.5 }}>
               <Link href={`/meetings/${task.source_meeting_id}`} style={{ color: 'var(--m18, var(--m7))', fontWeight: 600, textDecoration: 'none' }}><InlineIcon name="file" />From a meeting →</Link>
-              {task.source_item && task.source_item !== task.title && <> · “{task.source_item.slice(0, 200)}”</>}
+              {' · '}<button type="button" className="dl4-link" onClick={() => setSaidOpen(o => !o)} aria-expanded={saidOpen}>What was said</button>
+              {saidOpen && <div style={{ marginTop: 8, color: 'var(--ink-2)' }}><SaidInMeeting meetingId={task.source_meeting_id} title={task.title} line={task.source_item} /></div>}
             </div>
           )}
 
