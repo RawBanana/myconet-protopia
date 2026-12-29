@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { fmtDate } from '@/core/lib/format'
-import { INTENT_LABEL, STAGE_LABEL, type AiSettings, type Conversation, type HandoffTeam, type Intent, type Place } from './engine'
+import { ADMIN_STOP, INTENT_LABEL, STAGE_LABEL, type AiSettings, type Conversation, type HandoffTeam, type Intent, type Place } from './engine'
 import type { AiRun } from './store'
 
 /**
@@ -96,11 +96,11 @@ function ThisConversation({ phone, name }: { phone: string; name: string | null 
       {conv && (
         <>
           {conv.status === 'handed_off' ? (
-            <p style={p}><b style={{ color: '#b45309' }}>The team has this one.</b> {conv.handoff_reason ?? ''}{conv.handoff_team ? ` (${TEAM_LABEL[conv.handoff_team].split(' (')[0].toLowerCase()})` : ''}. The AI stays quiet for this number until you hand it back.</p>
+            <p style={p}><b style={{ color: '#b45309' }}>The team has this one.</b> {conv.handoff_reason ?? ''}{conv.handoff_team ? ` (${TEAM_LABEL[conv.handoff_team].split(' (')[0].toLowerCase()})` : ''}. {conv.handoff_reason === ADMIN_STOP ? <>The AI stays quiet for this number until you hand it back.</> : <>The AI still answers general questions and leaves the rest to you.</>}</p>
           ) : conv.waiting_since ? (
-            <p style={p}><b style={{ color: '#b45309' }}>Waiting for you.</b> {conv.handoff_reason ?? ''} The AI stays quiet until someone replies to them (from here or the phone), then picks up again.</p>
+            <p style={p}><b style={{ color: '#b45309' }}>Waiting for you.</b> {conv.handoff_reason ?? ''} Until someone replies to them (from here or the phone), the AI only answers general questions.</p>
           ) : (
-            <p style={p}><b style={{ color: '#15803d' }}>The AI is answering.</b> {conv.intent ? `${INTENT_LABEL[conv.intent]}.` : ''} When you reply from here yourself, it pauses for this number.</p>
+            <p style={p}><b style={{ color: '#15803d' }}>The AI is answering.</b> {conv.intent ? `${INTENT_LABEL[conv.intent]}.` : ''} When you reply yourself, it gives you 30 minutes for each new message, then answers what’s general.</p>
           )}
           {known.length > 0 && <p style={p}><b>Known:</b> {known.join(' · ')}</p>}
           {conv.summary && <p style={{ ...p, color: 'var(--ink-3)' }}>{conv.summary}</p>}
