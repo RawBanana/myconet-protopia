@@ -334,7 +334,7 @@
 "- [[{0}{1}/README|{2}]] · circle in the portal",
 "- [{0}]({1}/README.md) · circle in the portal",
 "Second brain map: {0}",
-"id, title, status, needs_review, due_date, due_time, project_id, circle, team_id, assignee_id, assignee_name, priority, notes, created_by, source_meeting_id, source_item,",
+"id, title, status, needs_review, due_date, due_time, project_id, circle, team_id, assignee_id, assignee_name, priority, notes, created_by, created_at, source_meeting_id, source_item,",
 "Facebook",
 "text/calendar, */*",
 "(not found: check the link, and that the calendar is public or the secret address is current)",

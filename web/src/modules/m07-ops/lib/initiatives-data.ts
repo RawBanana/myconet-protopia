@@ -26,6 +26,12 @@ export async function loadInitiatives(supabase: Db): Promise<InitiativeData | nu
   return { initiatives: i.data as Initiative[], ofTask: links(tasks.data), ofOwn: links(own.data) }
 }
 
+/** The projects alone, for a page whose own rows carry initiative_id. Null when they can't be read */
+export async function loadInitiativeList(supabase: Db): Promise<Initiative[] | null> {
+  const { data, error } = await supabase.from('initiatives').select(INITIATIVE_SELECT).order('title')
+  return error ? null : (data as Initiative[])
+}
+
 /** Put a task in a project, or take it out (null). The error to show, or null when it's saved. */
 export async function setTaskInitiative(supabase: Db, kind: 'task' | 'own', id: string, initiativeId: string | null): Promise<string | null> {
   // RLS rejects silently (0 rows, no error), so ask for the row back to tell

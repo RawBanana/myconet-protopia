@@ -10,9 +10,9 @@ import { promoteToMemberIfEligible } from '@/core/lib/promotions'
 import { isActiveProject } from '@/core/lib/project-status'
 import { fetchCircleDirectory } from '@/core/lib/ops-permissions'
 import type { SubscriberProfile } from '@/modules/m07-ops/types'
-import { loadInitiatives } from '@/modules/m07-ops/lib/initiatives-data'
+import { loadInitiativeList } from '@/modules/m07-ops/lib/initiatives-data'
 import { loadBoardOrder } from '@/modules/m07-ops/lib/order-data'
-import { loadTaskOptions } from '@/modules/m07-ops/lib/task-options'
+import { loadPeopleAndTeams, openProjectOptions } from '@/modules/m07-ops/lib/task-options'
 import { MEMBER_SELECT, toMember } from '@/modules/m17-org/lib/org'
 
 const OPS_TABS = ['board', 'projects', 'tasks', 'updates', 'circles'] as const
@@ -23,22 +23,22 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  // Everything the board shows, asked at once: one after the other, these were a dozen trips to the database. Only what
-  // to decide waits for the person's role
+  // Everything the board shows, asked at once: one after the other, these were a dozen trips to the database. The
+  // Worker sends only a few requests at a time, so nothing here is read twice: each extra read makes the others wait
   const meP = (async () => {
     if (!user) return { role: 'explorer', leadCircles: [] as string[] }
     const { data: profile } = await supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle()
     return { role: profile?.role ?? 'explorer', leadCircles: (profile?.lead_circles ?? []) as string[] }
   })()
-  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, taskOptions, initiatives, boardOrder, lights] = await Promise.all([
+  const [me, { data: projects }, { data: deliverablesRaw }, { data: updatesRaw }, { data: subsRaw }, circleDirectory, pm, meetingCounts, circleMembers, { people, teams, names }, initiatives, boardOrder, lights] = await Promise.all([
     meP,
     supabase
       .from('projects')
-      .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, people, tags')
+      .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, people, tags, initiative_id')
       .order('created_at', { ascending: false }),
     supabase
       .from('deliverables')
-      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, repeats, created_at, user_profiles(username, first_name)')
+      .select('id, project_id, title, assignee_id, assignee_name, people, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, repeats, created_at, initiative_id, user_profiles(username, first_name)')
       .order('due_date', { ascending: true })
       // The same order after every change, so a card edited in place doesn't jump
       .order('created_at', { ascending: true }).order('id'),
@@ -53,12 +53,12 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       .select('project_id, user_id, user_profiles(first_name, username)'),
     fetchCircleDirectory(supabase),
     // Everything to decide, as one list (v4.114.0): drafts and the project manager's suggestions, each task once
-    user ? meP.then(m => loadDecisions(supabase, { id: user.id, role: m.role, leadCircles: m.leadCircles }, { all: true })) : { rows: [], suggestions: [], actions: [] },
+    user ? loadDecisions(supabase, meP.then(m => ({ id: user.id, role: m.role, leadCircles: m.leadCircles })), { all: true }) : { rows: [], suggestions: [], actions: [] },
     user ? meetingCountsByCircle(supabase) : null,
     loadCircleMembers(supabase),
-    loadTaskOptions(supabase),
+    loadPeopleAndTeams(supabase),
     // The projects (the layer above tasks), signed in only
-    user ? loadInitiatives(supabase) : null,
+    user ? loadInitiativeList(supabase) : null,
     user ? loadBoardOrder(supabase) : null,
     // How each part is doing: the database answers only the team
     user ? loadLights(supabase) : null,
@@ -93,7 +93,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     people: (user ? d.people ?? [] : []) as string[],
     created_at: (d.created_at ?? null) as string | null,
     assignee_username: d.user_profiles?.username ?? null,
-    initiative_id: initiatives?.ofOwn[d.id] ?? null,
+    initiative_id: initiatives ? (d.initiative_id ?? null) as string | null : null,
   }))
 
   const updates = (updatesRaw ?? []).map((u: any) => ({
@@ -117,9 +117,9 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     })
   }
 
-  const allProjects = (projects ?? []).map(p => ({ ...p, initiative_id: initiatives?.ofTask[p.id] ?? null }))
+  const allProjects = (projects ?? []).map(p => ({ ...p, initiative_id: initiatives ? p.initiative_id : null }))
 
-  // Fetch user profiles for all project creators and leads
+  // The names of all project creators and leads
   const uniqueUserIds = [...new Set([
     ...allProjects.map(p => p.created_by).filter(Boolean) as string[],
     ...allProjects.map(p => p.lead_user_id).filter(Boolean) as string[],
@@ -127,12 +127,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     ...(user ? allProjects.flatMap(p => (p.people ?? []) as string[]) : []),
     ...deliverables.flatMap(d => d.people),
   ])]
-  const { data: userProfilesData } = uniqueUserIds.length > 0
-    ? await supabase.from('user_profiles').select('id, first_name, username').in('id', uniqueUserIds)
-    : { data: [] }
-  const userProfiles: Record<string, { first_name: string | null; username: string | null }> = Object.fromEntries(
-    (userProfilesData ?? []).map((p: any) => [p.id, { first_name: p.first_name ?? null, username: p.username ?? null }])
-  )
+  const userProfiles = Object.fromEntries(uniqueUserIds.flatMap(id => (names[id] ? [[id, names[id]]] : [])))
   const activeCount = allProjects.filter(p => !p.is_chores && isActiveProject(p.status)).length
   const deliverableCount = deliverables.length
   const doneCount = deliverables.filter(d => d.status === 'done').length
@@ -164,11 +159,13 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
       pmActions={pm.actions}
       decisions={pm.rows}
       initialTaskId={task ?? null}
-      initiatives={initiatives?.initiatives ?? null}
+      initiatives={initiatives}
       boardOrder={initiatives ? boardOrder : null}
       initialView={view === 'tasks' ? 'tasks' : 'projects'}
       {...circleMembers}
-      {...taskOptions}
+      people={people}
+      teams={teams}
+      projectOptions={openProjectOptions(projects ?? [])}
     />
   )
 }

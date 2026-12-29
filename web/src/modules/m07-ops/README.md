@@ -46,7 +46,7 @@ table, so a task on screen.
 - Who: anyone signed in reads; admins, circle leads and task leads start one; its lead, whoever started it and admins
   change it. Putting a task in a project is an edit of the task, so the task's own rule decides.
 - Progress (`lib/initiatives.ts`, tested) counts a bigger task's subtasks, or the task itself when it has none.
-- `lib/initiatives-data.ts` reads them apart from the board's queries and returns null when it can't (a visitor, or
+- `lib/initiatives-data.ts` reads them; which one a task is in comes with the board's own rows. Null when they can't be read (a visitor, or
   migration `20270214900000` not applied), and then Operations shows no projects and works as before.
 - On the board: the project on each card, the **All projects** filter (`?project=`), **Put in project…** in Select, and
   **Project** in both task windows.
