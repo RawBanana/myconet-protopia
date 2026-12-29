@@ -15,7 +15,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon' | 'image'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon' | 'image' | 'lights'
 
 export interface MenuItem {
   key: string
@@ -68,6 +68,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
     { label: 'Work', line: 'How we plan, agree and decide', items: [
       // The order of events (Roux, 24 Dec 2026: "make it a primary page on the platform"): what we do now, next, and what it unlocks. Team only
       { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
+      // The main numbers as green, amber and red, by part and by circle (Roux, 29 Dec 2026). Team only
+      { key: 'lights', name: 'Traffic lights', href: '/lights', icon: 'lights', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'mic' as const, joiningUp: true }] : []),
       // Posters, photos, clips and logos in folders (modules/marketing; Roux, 29 Dec 2026)
@@ -114,8 +116,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
  */
 export function dailyKeys(role: string, signedIn = true): string[] {
   if (!signedIn || !isJoiningOrAbove(role)) return tabKeys(role, signedIn)
-  return isAdmin(role) ? ['dashboard', 'order', 'gaps', 'inbox', 'chat', 'operations', 'info']
-    : isCircleAdmin(role) ? ['dashboard', 'order', 'gaps', 'operations', 'schedule', 'chat', 'info']
+  return isAdmin(role) ? ['dashboard', 'order', 'lights', 'gaps', 'inbox', 'chat', 'operations', 'info']
+    : isCircleAdmin(role) ? ['dashboard', 'order', 'lights', 'gaps', 'operations', 'schedule', 'chat', 'info']
     : role === 'project_lead' ? ['dashboard', 'operations', 'schedule', 'chat', 'info']
     : ['dashboard', 'schedule', 'chat', 'calendar', 'info']
 }

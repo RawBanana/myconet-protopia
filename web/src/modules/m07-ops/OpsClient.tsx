@@ -68,6 +68,8 @@ interface OpsClientProps {
   meetingCounts: Record<string, number> | null
   /** ?circle= : the board opens filtered to it (the circles' Project manager buttons) */
   initialCircle: string | null
+  /** A row above the board: how each part is doing (modules/lights), for the team */
+  lights?: React.ReactNode
   pmSuggestions: AgentSuggestion[]
   /** Everything to decide (v4.114.0): drafts and tasks with the project manager's suggestions */
   decisions?: DecisionRow[]
@@ -112,7 +114,7 @@ export default function OpsClient({
   activeCount, deliverableCount, doneCount, atRiskCount,
   isAdmin, userId, userRole, leadCircles,
   projectSubscribers, userProfiles, canPropose, circleDirectory, initialTab, meetingCounts,
-  initialCircle, pmSuggestions, pmActions, decisions = [], initialTaskId = null, people = [], projectOptions = [], teams = [],
+  initialCircle, lights, pmSuggestions, pmActions, decisions = [], initialTaskId = null, people = [], projectOptions = [], teams = [],
   circleUnits = [], circleMembers = [], initialView = 'projects', initiatives = null, boardOrder = null,
 }: OpsClientProps) {
   const circles = useCircles()
@@ -584,6 +586,7 @@ export default function OpsClient({
 
   return (
     <div className="v4-page v4-page--wide v4-ops">
+      {lights}
 
       {/* The page's name is in the top bar (decision #41); one row of controls, everything else in menus (#159) */}
       <h1 className="sr-only">Operations</h1>

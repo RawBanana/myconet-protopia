@@ -22,6 +22,8 @@ import TiesNotices from '@/modules/ties/TiesNotices'
 import { loadStillComing, loadTies } from '@/modules/ties/ties'
 import GuestTurns from '@/modules/guest-steps/GuestTurns'
 import { loadGuestTurns } from '@/modules/guest-steps/lib'
+import LightsStrip from '@/modules/lights/LightsStrip'
+import { loadLights } from '@/modules/lights/server'
 import NeedsTeam from './NeedsTeam'
 import NowAndNext from './NowAndNext'
 import { MyTasks, TeamTasks } from './TodayTasks'
@@ -46,7 +48,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -59,6 +61,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     loadTies(supabase),
     STAYS_ON ? loadStillComing(supabase) : [],
     STAYS_ON ? loadGuestTurns(supabase) : [],
+    isLead ? loadLights(supabase) : null,
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -75,6 +78,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     <div className="v4-page tdy">
       <PageHeader title="Today" subtitle={<><b>{dayWords(today)}</b>. Hello, {firstName}.{tier ? ` ${standingLine(tier, communityName)}` : ''}</>} />
       <NowAndNext focus={mine.focus} open={isLead} />
+      <LightsStrip board={lights} />
       <div className="v4-split">
         <div>
           {next && waiting && <NextStep title={next.title} text={next.line} href={next.href} />}

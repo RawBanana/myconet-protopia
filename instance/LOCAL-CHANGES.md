@@ -24,6 +24,11 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - What: unanswered questions, problems and requests from the topics the portal may read, in Admin › Inbox. How: `web/src/modules/chat/README.md`.
 - Files: `web/src/modules/chat/`, `web/src/modules/inbox/`, `web/src/app/api/chat/read/route.ts`, `web/worker.ts`, `instance/migrations/20270423900000_protopia_chat_inbox.sql`.
 
+## 2026-12-29 — Traffic lights (Claude, for Roux)
+- What: `/lights`, the main numbers as green, amber or red by part and circle, each opening down to what's behind it; one row on Today and Operations. How: `web/src/modules/lights/README.md`.
+- Files: `web/src/modules/lights/`, `web/src/app/lights/`, `web/src/core/lib/nav.ts`, `web/src/modules/m00-dashboard/TodayV4.tsx`, `web/src/app/operations/page.tsx`,
+  `instance/migrations/20270420900000_protopia_traffic_lights.sql` (run it first).
+
 ## 2026-12-29 — Chat: people start their own groups (Claude, for Roux)
 - What: anyone starts a group and chooses who is in it; admins don't see it. How: `web/src/modules/chat/README.md`.
 - Files: `web/src/modules/chat/`, `instance/migrations/20270416900000_protopia_chat_groups.sql` (run it first).
