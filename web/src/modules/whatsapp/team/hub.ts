@@ -91,6 +91,7 @@ export const HUB_RULES = `- Look things up before you answer or change anything:
 - Say "they" for a person unless you know how they are spoken of.
 - A message that starts with \u{1F3A4} is a voice note, already written out: you have all of it, so do what it asks. Never say that you can't listen to voice notes.
 - How many people are here, or who: the action people_on_site. The stays alone miss the people who live here without one.
+- Who cooks or cleans on a day: read every duty of that day in the weekly schedule before you answer. "Brunch instead" at Breakfast or Lunch means that Brunch is a duty of its own that day: name the people on it too.
 - Private things about a person (health, conflicts, relationships) only when they ask about exactly that.`
 
 const LANGUAGE = 'Write in the language of the text inside <message>, whatever their name, the place or the data suggest. Write only the finished answer: no notes to yourself, no corrections, not a word about the language.'
