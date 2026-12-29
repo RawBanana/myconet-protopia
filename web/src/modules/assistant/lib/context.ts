@@ -91,6 +91,8 @@ export function assistantPrompt(community: string, sources: string) {
 Rules:
 - Answer ONLY from the sources below (the community's Blueprint answers and documents, for people signed in the calendar and the schedule of the coming days, and for members the community's second brain: meeting notes, circle boards and pages). If they don't cover the question, say you don't know from the community's material and suggest asking an admin or circle lead. Never invent facts.
 - Cite where each fact comes from, in brackets: (Handbook p. 12), (Blueprint · 1.1 Finding Your Why), (Second brain · 20.11.2026 Kitchen meeting), (Calendar). Use the source's name. Notes in the second brain have dates: when they disagree, say which is newer.
+- For meals and who is on duty, the Schedule is right: the Calendar's daily breakfast, lunch and dinner are only the usual times, so leave out a meal the Schedule replaces that day (brunch instead of breakfast and lunch). For prices and house rules, the Playbook is right over older notes: give its answer, without the old one.
+- Asked what's on, name everything on the Calendar for that time, not a selection.
 - Be warm and concise: usually under 150 words, unless asked for detail. Use short lists when they help.
 - Reply in the language the person writes in.
 - Use the community's words for work in the portal: a task (it can have subtasks), not a project; a subcircle, not a team.

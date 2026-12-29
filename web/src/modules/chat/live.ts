@@ -13,6 +13,8 @@ export type Ping = { topic: string; message: number | null }
 
 let home: ChatHome | null = null
 let live = false
+// No connection yet a few seconds after opening: only then the page says so, not on every first load
+let late = false
 let users = 0
 let stop: (() => void) | null = null
 const watchers = new Set<() => void>()
@@ -38,6 +40,7 @@ const soon = () => { timer ??= setTimeout(() => { timer = null; void refreshHome
 function start(): () => void {
   const supabase = createClient()
   let gone = false, wasLive = false
+  const wait = setTimeout(() => { late = true; tell() }, 6000)
   const channel = supabase.channel('chat', { config: { private: true } })
     .on('broadcast', { event: 'changed' }, ({ payload }) => { soon(); listeners.forEach(f => f(payload as Ping)) })
   void supabase.realtime.setAuth().then(() => {
@@ -45,7 +48,7 @@ function start(): () => void {
     channel.subscribe(status => {
       live = status === 'SUBSCRIBED'
       if (live && wasLive) { soon(); listeners.forEach(f => f('back')) }
-      if (live) wasLive = true
+      if (live) { wasLive = true; late = true }
       tell()
     })
   }).catch(() => { /* no live connection: checked every 20 seconds, below */ })
@@ -54,7 +57,8 @@ function start(): () => void {
   document.addEventListener('visibilitychange', catchUp)
   if (!home) soon()
   return () => {
-    gone = true; live = false
+    gone = true; live = false; late = false
+    clearTimeout(wait)
     if (timer) { clearTimeout(timer); timer = null }
     clearInterval(poll)
     document.removeEventListener('visibilitychange', catchUp)
@@ -107,7 +111,7 @@ export function useTyping(topic: string, me: string): { ids: string[]; typed: ()
 
 const watch = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
 export const useHome = (first: ChatHome | null = null) => useSyncExternalStore(watch, () => home ?? first, () => first)
-export const useLive = () => useSyncExternalStore(watch, () => live, () => true)
+export const useLive = () => useSyncExternalStore(watch, () => live || !late, () => true)
 /** Messages waiting in topics that aren't quiet: mentions always count */
 export const useChatUnread = () => useSyncExternalStore(watch,
   () => (home?.topics ?? []).reduce((n, t) => n + (t.notify === 'all' ? t.unread : t.mentions), 0), () => 0)
