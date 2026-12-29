@@ -23,7 +23,13 @@
 "For laundry",
 "For money",
 "nobody",
-"{0} later"
+"{0} later",
+"now",
+"next",
+"later",
+"parked",
+"needs attention",
+"going, being measured"
 ],
 "not": [
 "use client",

@@ -63,7 +63,7 @@ export default function OrderClient({ me, admin, today, world, open, first, proj
     <div className="v4-page brn">
       <PageHeader title="Order of events"
         subtitle="What we do now, what it unlocks, and how we’ll know it worked. Only the team sees this page."
-        actions={<><Button href="/order/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" icon="plus" onClick={() => setEdit('new')}>Add a step</Button></>} />
+        actions={<><Button variant="secondary" href="/order/scenarios">Scenarios</Button><Button href="/order/session">{sessions[0] && !sessions[0].ended_at ? 'Join the session' : 'Decide together'}</Button><Button variant="secondary" icon="plus" onClick={() => setEdit('new')}>Add a step</Button></>} />
       {error('order') && <p className="brn-error" role="alert">{error('order')}</p>}
       {!order.length && <EmptyState title="No steps yet" text="Add the first thing that has to be true, then what it makes possible." />}
 

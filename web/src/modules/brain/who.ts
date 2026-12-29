@@ -32,6 +32,8 @@ export interface World {
   types: Team[]
   /** On site on the day looked at; `soon`: arriving in the two weeks after it */
   here: string[]; soon: string[]
+  /** Whose role can be done from elsewhere: not being here doesn't stop their work */
+  remote: string[]
   day: string
 }
 

@@ -15,6 +15,12 @@ knows, and the numbers. The dashboard shows now and next on top.
   everything the order needs, once, with the viewer's own rights.
 - **Next for you** (`missions` in `who.ts`, `Missions.tsx`): one person's list, by name. Their own things, whom to ask about
   what (late or still for two weeks, only in a step or task they lead), and what has nobody.
+- **Scenarios** (`/order/scenarios`; `scenario.ts`, `ScenarioList.tsx`, `ScenarioEditor.tsx`; `brain_scenarios`): what if. The
+  order with other people here, other owners and leads, another order, a step parked or something supposed done, beside the
+  plan: what comes now, what is stuck, who has most, who has room. `ideas` offers someone here with a reason to take what is
+  stuck (their circle, or already on that step), the one with the least to do. It saves by itself and changes nothing else.
+  "Make this the plan" (`brain_scenario_apply`) changes leads, owners, order and parked steps in one go; who is here, someone
+  new and what is supposed done never reach the plan. `brain_scenario_undo` puts back what nobody changed since.
 - **Measures** (`brain_measures`, `brain_readings`): counted every hour by `private.brain_value(key)`, one reading a day.
   To add one from another module: a row in `brain_measures` and a function `private.brain_measure_<key>() returns numeric`.
 - **Rules and proposals** (`brain_rules`, `brain_signals`): a rule that is true opens one proposal. Yes makes the task, crew,

@@ -40,7 +40,7 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
     pickable(db),
     db.from('projects').select('id, title, status, circle, deadline, lead_user_id, people, initiative_id, updated_at').not('initiative_id', 'is', null),
     db.from('deliverables').select('id, title, project_id, status, circle, due_date, due_time, assignee_id, assignee_name, people, needs_review, initiative_id, updated_at').order('created_at'),
-    db.from('core_roles').select('id, name').order('sort').order('name'),
+    db.from('core_roles').select('id, name, place').order('sort').order('name'),
     db.from('core_role_people').select('role_id, profile_id'),
     db.from('circles').select('slug, name').is('archived_at', null).order('name'),
     db.from('org_unit_members').select('user_id, org_units(circle)'),
@@ -85,11 +85,19 @@ export async function loadOrder(db: SupabaseClient, day: string): Promise<Order>
     ...(leads.data ?? []).filter(p => ((p.lead_circles ?? []) as string[]).includes(slug)).map(p => p.id as string),
     ...(members.data ?? []).filter(m => unit(m)?.circle === slug).map(m => m.user_id as string),
   ])]
+  const anywhere = new Set((roles.data ?? []).filter(r => r.place !== 'on_site').map(r => r.id))
   const world: World = {
     people, day, here: [...onDay], soon: [...soon],
+    remote: [...new Set((holders.data ?? []).flatMap(h => (h.profile_id && anywhere.has(h.role_id) ? [h.profile_id as string] : [])))],
     roles: (roles.data ?? []).map((r): Team => ({ key: r.id, name: r.name, people: (holders.data ?? []).flatMap(h => (h.role_id === r.id && h.profile_id ? [h.profile_id as string] : [])) })),
     circles: (circles.data ?? []).map((c): Team => ({ key: c.slug, name: c.name, people: inCircle(c.slug) })),
     types: [...byType].map(([k, ids]): Team => ({ key: k, name: GUEST_TYPE_LABEL[k as GuestType] ?? k, people: ids })).sort((a, b) => a.name.localeCompare(b.name)),
   }
   return { steps: order, measures, work, open, projects: (projects.data ?? []) as Order['projects'], world, missing: !!steps.error }
+}
+
+/** Who is on site on each of these days, for scenarios set on another day than the one loaded */
+export async function hereOn(db: SupabaseClient, days: string[]): Promise<Record<string, string[]>> {
+  const lists = await Promise.all(days.map(d => db.rpc('schedule_on_site', { p_from: d, p_to: d })))
+  return Object.fromEntries(days.map((d, i) => [d, [...new Set(((lists[i].data ?? []) as Here[]).flatMap(h => h.profile_id ?? []))]]))
 }

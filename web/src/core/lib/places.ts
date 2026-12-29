@@ -28,6 +28,7 @@ export const PLACES: Place[] = [
   { name: 'Add someone who is coming', href: '/admin/stays/new', under: 'Bookings', words: 'new stay lead guest booking arrival', who: 'admin', act: true },
   { name: 'Add a meeting', href: '/meetings/upload', under: 'Meetings', words: 'recording transcript upload notes', who: 'team', module: 'meetings', act: true },
   { name: 'Decide together', href: '/order/session', under: 'Order of events', words: 'priorities vote session core team', who: 'team', act: true },
+  { name: 'Try out a scenario', href: '/order/scenarios', under: 'Order of events', words: 'what if plan simulate who does what', who: 'team' },
   { name: 'Edit your profile', href: '/profile/edit', under: 'You', words: 'photo diet allergies food skills name', who: 'all', act: true },
 
   { name: 'Arriving and leaving', href: '/admin/bookings?view=arrivals', under: 'Bookings', words: 'arrivals departures check in check out', who: 'admin' },

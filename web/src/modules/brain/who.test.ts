@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chosen, has, isOn, loads, missions, readPicks, seen, type Filter, type LeadOf, type StepRef, type Work, type World } from './who.ts'
 
 const w: World = {
-  day: '2027-01-05', people: ['ana', 'leo', 'kai', 'mia'].map(id => ({ id, name: id })), here: ['ana', 'leo'], soon: ['mia'],
+  day: '2027-01-05', people: ['ana', 'leo', 'kai', 'mia'].map(id => ({ id, name: id })), here: ['ana', 'leo'], soon: ['mia'], remote: [],
   roles: [{ key: 'food', name: 'Food', people: ['ana', 'kai'] }], circles: [{ key: 'farm', name: 'Farm', people: ['leo'] }], types: [{ key: 'volunteer', name: 'Volunteer', people: ['leo'] }],
 }
 const job = (id: string, o: Partial<Work> = {}): Work => ({ kind: 'task', id, title: id, href: '/', status: 'backlog', circle: null, due: null, ownerId: null, ownerName: null, others: [], parent: null, parentId: null, changed: null, ...o })
