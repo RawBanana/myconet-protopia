@@ -452,7 +452,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Core later? Could be, once used.
 
 ## 2026-12-29: The portal in Spanish (Roux)
-- What: every page in the reader's language, Spanish first, with a language choice in the top bar.
+- What: every page in the reader's language, Spanish first, with a language choice in the top bar. The same day also Portuguese, French, German, Italian and Dutch, for what guests and members see.
 - Why only here: asked for by Roux for Protopia.
 - Files: `web/src/core/i18n/`, `web/src/app/api/i18n/`, `web/scripts/i18n.mjs` and `i18n-lists.json`, `core/components/LanguagePicker.tsx`, `tsconfig.json` (`jsxImportSource`), `app/layout.tsx`, `AppTopBar.tsx`, `FocusShell.tsx`, `TopBarSearch.tsx`, `core/lib/places.ts`, `AuthReview.tsx`, `JoinNow.tsx`, `StaysShell.tsx`, `CalendarBoard.tsx` (weekday letters).
 - Core later? Could be: nothing in it is Protopia's own.

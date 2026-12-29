@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { translator, OPEN, CLOSE } from './translate.ts'
-import { pickLang } from './languages.ts'
+import { LANGUAGES, pickLang } from './languages.ts'
 
 const dict = JSON.parse(fs.readFileSync(new URL('./dict/es.json', import.meta.url), 'utf8'))
 const es = translator(dict)
@@ -54,4 +54,19 @@ test('the chosen language, else the browser’s first one we have, else English'
 test('Next still keeps the request where current.ts reads it', async () => {
   const m = await import('next/dist/server/app-render/work-unit-async-storage.external.js')
   assert.equal(typeof (m.default ?? m).workUnitAsyncStorage.getStore, 'function')
+})
+
+test('every language: each text keeps what the page fills in, and days and months are in that language', () => {
+  const dates: Record<string, [string, string]> = {
+    es: ['Lun 5 ene', '5 marzo'], pt: ['Seg 5 jan', '5 março'], fr: ['Lun 5 janv', '5 mars'],
+    de: ['Mo 5 Jan', '5 März'], it: ['Lun 5 gen', '5 marzo'], nl: ['Ma 5 jan', '5 maart'],
+  }
+  const holes = (s: string) => [...new Set(s.match(/\{\d+\}/g) ?? [])].sort().join()
+  for (const { code } of LANGUAGES) {
+    if (code === 'en') continue
+    const texts: Record<string, string> = JSON.parse(fs.readFileSync(new URL(`./dict/${code}.json`, import.meta.url), 'utf8'))
+    for (const [k, t] of Object.entries(texts)) { assert.ok(t.trim(), `${code}: ${k}`); assert.equal(holes(t), holes(k), `${code}: ${k}`) }
+    const say = translator(texts)
+    assert.deepEqual([say('Mon 5 Jan'), say('5 March')], dates[code], code)
+  }
 })
