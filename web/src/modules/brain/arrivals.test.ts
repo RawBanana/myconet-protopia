@@ -40,6 +40,10 @@ test('fits: a task that only belongs to something fitting comes after a step nam
   const got = fits([{ key: 'ana', id: null, knows: knows(['Art'], []) }], steps, work, world).get('ana')!
   assert.deepEqual(got.map(f => [f.work?.id ?? f.step.id, f.parent]), [['b', null], ['1', 'Plan the art classes']])
 })
+test('fits: the name of a website is not a subject', () => {
+  const work = { 'p-a': [job('1', 'List it on Booking.com, Hotels.com and Hostelworld'), job('2', 'Answer the booking requests')] }
+  assert.deepEqual(fits([{ key: 'ana', id: null, knows: knows(['Hospitality'], []) }], [step('a', 'Start', 'now')], work, world).get('ana')!.map(f => f.work?.id), ['2'])
+})
 test('fits: free work first, soonest first, one task to one person, and a step of its own when nothing is free', () => {
   const steps = [step('a', 'Welcome the first group', 'now'), step('b', 'Bring people back to the farm', 'later')]
   const work = { 'p-a': [job('1', 'Cook for the first evening'), job('2', 'Cook brunch', { ownerId: 'x' }), job('3', 'Cook a big dinner', { kind: 'card' })], 'p-b': [job('4', 'Repair the fence', { ownerId: 'x' })] }

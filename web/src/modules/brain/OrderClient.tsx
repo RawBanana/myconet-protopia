@@ -9,7 +9,7 @@ import { fmtDate, plural } from '@/core/lib/format'
 import { STATE_LABEL, type Check, type Measure, type PathStep, type Signal, type StepWork } from './lib'
 import { Answers, StepCard, useRun } from './parts'
 import StepModal from './StepModal'
-import Arrivals from './Arrivals.tsx'
+import ArrivalCards from './ArrivalCards'
 import Missions from './Missions'
 import WhoFilter, { useWho, WhoHas, WhoStep } from './WhoFilter'
 import { isOn, missions, offered, seen, type Filter, type LeadOf, type Work, type World } from './who'
@@ -90,7 +90,7 @@ export default function OrderClient({ me, admin, today, world, open, first, proj
         </nav>
       )}
 
-      {who.filter.picks.includes('soon') && !who.filter.here && <Arrivals key={world.day} world={world} steps={steps} open={open} />}
+      {who.filter.picks.includes('soon') && !who.filter.here && <ArrivalCards key={world.day} world={world} steps={steps} open={open} />}
 
       {theirs && !theirs.size && onlySoon ? null : theirs ? (
         <div className="brn-cols">

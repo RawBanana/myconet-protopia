@@ -66,8 +66,10 @@ export function shared(k: Knows | undefined, about: Iterable<string>) {
   return hits.find(h => h.as === 'skill') ?? hits[0] ?? null
 }
 const circleOf = (x: Work, w: World) => w.circles.find(c => c.key === x.circle)?.name ?? ''
+/** A website's name says nothing about the work: "list it on Booking.com" isn't for who likes to welcome guests */
+const SITE = /[\p{L}\p{N}-]+\.(?:com|org|net|co|io)(?![\p{L}\p{N}])|hostelworld/giu
 /** What the work itself says: "order wood" is for a carpenter, also when the farm asks for it. Its circle and the task it's part of are other reasons, and said as such */
-export const subjectsOfWork = (x: Work) => [...subjects(x.title).keys()]
+export const subjectsOfWork = (x: Work) => [...subjects(x.title.replace(SITE, ' ')).keys()]
 export const subjectsOfStep = (s: PathStep) => [...subjects([s.title, ...s.checks.map(c => c.label), s.why, s.unlocks].filter(Boolean).join('. ')).keys()]
 
 /** Someone who arrives in the two weeks after the day looked at. `id` is null for someone with no account yet */

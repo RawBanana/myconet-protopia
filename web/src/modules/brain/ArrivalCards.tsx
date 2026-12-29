@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate } from '@/core/lib/format'
-import { applicationOf, fits, knows, type Arrival, type BioRow, type Fit, type StayRow } from './arrivals.ts'
+import { applicationOf, fits, knows, type Arrival, type BioRow, type Fit, type StayRow } from './arrivals'
 import type { PathStep } from './lib'
 import type { Work, World } from './who'
 
@@ -37,7 +37,7 @@ interface Own { step: string; title: string; by: string }
 interface Given { title: string; undo: () => PromiseLike<{ error: { message: string } | null }> }
 
 /** Who arrives in the two weeks to come, what they wrote when they applied, and what in the order of events that fits */
-export default function Arrivals({ world: w, steps, open }: { world: World; steps: PathStep[]; open: Record<string, Work[]> }) {
+export default function ArrivalCards({ world: w, steps, open }: { world: World; steps: PathStep[]; open: Record<string, Work[]> }) {
   const known = useKnown(w.day, true)
   const people = useMemo(() => w.arrivals.map(a => {
     const app = known ? applicationOf(a, known.stays) : null, bio = a.id ? known?.bios.find(b => b.user_id === a.id) : undefined

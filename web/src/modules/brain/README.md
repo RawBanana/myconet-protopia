@@ -15,7 +15,7 @@ knows, and the numbers. The dashboard shows now and next on top.
   everything the order needs, once, with the viewer's own rights.
 - **Next for you** (`missions` in `who.ts`, `Missions.tsx`): one person's list, by name. Their own things, whom to ask about
   what (late or still for two weeks, only in a step or task they lead), and what has nobody.
-- **Who arrives soon** (`arrivals.ts`, `Arrivals.tsx`): "Arriving in two weeks" shows each person with what they wrote when they
+- **Who arrives soon** (`arrivals.ts`, `ArrivalCards.tsx`): "Arriving in two weeks" shows each person with what they wrote when they
   applied and up to two things that fit: a task nobody has, or something of their own in a step. Plain rules on words
   (`SUBJECTS`), no AI: the word it comes from is shown, and nothing they wrote leaves the portal. Applications are read in the
   browser with the viewer's own rights, only when asked for: who doesn't manage stays sees only what profiles say. The answers
