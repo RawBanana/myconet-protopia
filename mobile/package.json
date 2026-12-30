@@ -1,0 +1,29 @@
+{
+  "name": "protopia-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "cap sync",
+    "ios": "cap sync ios && cap open ios",
+    "android": "cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "^8.7.0",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/keyboard": "^8.0.7",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capawesome/capacitor-badge": "^8.0.4",
+    "firebase": "^12.19.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.2",
+    "typescript": "^5.9.3"
+  }
+}

@@ -26,6 +26,7 @@
     "migrations:check": "node scripts/migration-check.mjs --db"
   },
   "dependencies": {
+    "@capacitor/core": "^8.7.2",
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",

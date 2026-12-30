@@ -10,6 +10,7 @@ import {
   Gift, HelpCircle, Pencil, LogOut, ChevronUp,
 } from '@/core/components/v4/lucide-compat'
 import { useState } from 'react'
+import { pausePush } from '@/modules/chat/push-client'
 
 const NAV_ITEMS = [
   { title: 'Dashboard',      href: '/members',          icon: LayoutDashboard },
@@ -33,6 +34,8 @@ export default function NetworkSidebar({ user }: Props) {
   const initial = (user?.first_name ?? user?.username ?? '?')[0].toUpperCase()
 
   async function signOut() {
+    // Never holds up signing out
+    await Promise.race([pausePush().catch(() => {}), new Promise(r => setTimeout(r, 2000))])
     await supabase.auth.signOut({ scope: 'local' })
     router.push('/')
     router.refresh()

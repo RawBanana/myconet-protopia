@@ -745,6 +745,11 @@
 "mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging mg-bar--lifted",
 "mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging mg-bar--open",
 "mg-bar {0} mg-bar--ask cut-l cut-r mg-bar--on mg-bar--came mg-bar--resize mg-bar--move mg-bar--piece mg-bar--piece-{1} mg-bar--nocut mg-bar--dragging",
-"mg-bar--piece mg-bar--piece-{0}"
+"mg-bar--piece mg-bar--piece-{0}",
+"App",
+"FirebaseMessaging",
+"Badge",
+"Haptics",
+"Google refused the messaging key ({0})"
 ]
 }

@@ -91,6 +91,7 @@ export default function ChangePasswordPage() {
             </form>
           </>
         )}
+        {email && <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '32px 0 0' }}><Link href="/account/delete" style={{ color: 'inherit' }}>Delete my account</Link></p>}
       </div>
     </div>
   )

@@ -7,6 +7,7 @@ import './v4-mobile.css'
 // The design review's look (rules apply under data-review on <html>, always set below)
 import './v4-review.css'
 import AppShell from '@/core/components/shell/AppShell'
+import NativeApp from '@/core/components/NativeApp'
 import { createClient } from '@/core/lib/supabase/server'
 import { loadCircleRows } from '@/core/lib/circles-server'
 import { CirclesProvider } from '@/core/components/CirclesProvider'
@@ -117,6 +118,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: WHOLE_PICTURE_SCRIPT }} />
       </head>
       <body>
+        <NativeApp signedIn={!!user} />
         <LanguageSetup saved={typeof user?.user_metadata?.lang === 'string' ? user.user_metadata.lang : null} />
         <BrandingProvider branding={branding}>
           <CirclesProvider rows={circles}>

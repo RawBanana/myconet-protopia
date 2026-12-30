@@ -6,6 +6,7 @@ import { fmtDate } from '@/core/lib/format'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { chatDb, onPing, refreshHome, useHome, useLive, useTyping } from './live'
 import { audienceOf, follows, gifLink, groupsOf, KINDS, mayWrite, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, whoIn, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
+import { inApp } from '@/core/lib/native'
 import { keepPushMine, pushState, turnPushOff, turnPushOn, type PushState } from './push-client'
 import TopicDialog from './TopicDialog'
 import GroupDialog from './GroupDialog'
@@ -524,7 +525,7 @@ function Loudness({ topic, onError }: { topic: Topic; onError: (s: string) => vo
         <div className="chat-device">
           <b>On this device</b>
           {device === 'install' ? <p>On an iPhone, add the portal to your Home Screen first: Share, then Add to Home Screen. Open it from there and come back here.</p>
-            : device === 'blocked' ? <p>This browser blocks notifications from the portal. Allow them in the browser’s settings for this site.</p>
+            : device === 'blocked' ? inApp() ? <p>Your phone blocks notifications from this app. Allow them in the phone’s settings, under Notifications.</p> : <p>This browser blocks notifications from the portal. Allow them in the browser’s settings for this site.</p>
             : device === 'unsupported' ? <p>This browser can’t show notifications.</p>
             : <><p>{device === 'on' ? 'On, for every topic, also with the portal closed.' : 'Get a notification when someone writes, also with the portal closed.'}</p>
               <Button size="sm" variant={device === 'on' ? 'secondary' : 'primary'} onClick={() => void flip()} disabled={busy || !device}>{busy ? 'One moment…' : device === 'on' ? 'Turn off' : 'Turn on'}</Button></>}

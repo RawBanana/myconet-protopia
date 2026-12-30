@@ -9,6 +9,8 @@ self.addEventListener('push', e => {
   const url = m.url || '/chat'
   e.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    // The number on the icon, where the portal is installed as an app
+    if (typeof m.badge === 'number') await (m.badge ? self.navigator.setAppBadge?.(m.badge) : self.navigator.clearAppBadge?.())?.catch?.(() => {})
     // Already looking at that topic: the message is on the screen
     if (windows.some(w => w.focused && w.url.startsWith(self.location.origin + url))) return
     await self.registration.showNotification(m.title || 'New message', {

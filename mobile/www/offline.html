@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protopia</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8f9fd; color: #111317; font: 17px/1.5 system-ui, sans-serif; text-align: center }
+  main { padding: 24px; max-width: 320px }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 0 0 24px; color: #555b66 }
+  a { display: block; padding: 14px; border-radius: 14px; background: #111317; color: #fff; text-decoration: none; font-weight: 600 }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">This page didn’t open</h1>
+  <p id="p">You may be offline. It opens again by itself when there’s a connection.</p>
+  <a id="a" href="https://portal.protopia.community/">Try again</a>
+</main>
+<script>
+  if (/^es/i.test(navigator.language)) {
+    document.documentElement.lang = 'es'
+    document.getElementById('h').textContent = 'Esta página no se abrió'
+    document.getElementById('p').textContent = 'Puede que no tengas conexión. Se abre sola cuando vuelva.'
+    document.getElementById('a').textContent = 'Intentar de nuevo'
+  }
+  addEventListener('online', function () { location.replace(document.getElementById('a').href) })
+</script>
+</body>
+</html>
