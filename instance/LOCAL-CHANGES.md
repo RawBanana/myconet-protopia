@@ -513,3 +513,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: part of Protopia's living brain.
 - Files: `web/src/modules/brain/`, `web/src/app/api/brain/{read,vault,tell}/`, `web/next.config.ts`, `web/public/_headers`.
 - Core later? With the living brain.
+
+## 2026-12-30: What the driver charges (Roux)
+- What: Shopping › Driver, a price list people look up or ask in, also read by the AI chat and WhatsApp.
+- Why only here: part of Protopia's shopping and central tools.
+- Files: `web/src/modules/shopping/`, `web/src/app/shopping/page.tsx`, `web/src/app/api/shopping/route.ts`, `web/src/modules/assistant/lib/live.ts`, `web/src/core/lib/places.ts`, `instance/migrations/20270506900000_protopia_driver_prices.sql`, `supabase/tests/driver-prices.sql`.
+- Core later? With shopping.

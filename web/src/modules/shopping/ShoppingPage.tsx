@@ -8,6 +8,8 @@ import { byTrip, CATEGORIES, catLabel, readAmount, whenWords, type Board, type C
 import Bulk from './BulkList'
 import { byStore, type Staple } from './bulk'
 import Deliveries from './Deliveries'
+import Driver from './Driver'
+import type { DriverPrice } from './driver'
 import { Costs, Stock } from './Costs'
 import './shopping.css'
 
@@ -16,11 +18,12 @@ import './shopping.css'
  *   List: anyone adds; the team ticks what was bought, with the price
  *   Bulk: the dry goods from the big shops, counted once a month (28 Dec)
  *   Deliveries: the dates ahead, the weekly days behind them, who shops
+ *   Driver: what trips and errands cost (30 Dec)
  *   Costs, What we have: for the team
  * The database (public.supply_act) decides who may do what; the page follows changes live.
  */
 export type Act = (body: Record<string, unknown>) => Promise<boolean>
-type Lens = 'list' | 'bulk' | 'deliveries' | 'costs' | 'stock'
+type Lens = 'list' | 'bulk' | 'deliveries' | 'driver' | 'costs' | 'stock'
 
 export const tripWhen = (t: Trip, today: string) => `${fmtDate(t.on_date, 'weekday')}${whenWords(t.on_date, today) ? ` (${whenWords(t.on_date, today)})` : ''}, ${t.from_time}–${t.to_time}`
 
@@ -35,17 +38,18 @@ export function useAct() {
   return { act, busy: busy('it'), error: error('it') }
 }
 
-export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: Staple[] | null }) {
+export default function ShoppingPage({ initial, bulk, driver }: { initial: Board; bulk: Staple[] | null; driver: DriverPrice[] | null }) {
   const [board] = useServerState(initial)
   const [staples] = useServerState(bulk)
+  const [prices] = useServerState(driver)
   const [lens, setLensState] = useState<Lens>('list')
   const { act, busy, error } = useAct()
   const team = board.role === 'team'
-  const lenses: { key: Lens; label: string }[] = [{ key: 'list', label: 'List' }, ...(staples ? [{ key: 'bulk' as const, label: 'Bulk' }] : []), { key: 'deliveries', label: 'Deliveries' }, ...(team ? [{ key: 'costs' as const, label: 'Costs' }, { key: 'stock' as const, label: 'What we have' }] : [])]
+  const lenses: { key: Lens; label: string }[] = [{ key: 'list', label: 'List' }, ...(staples ? [{ key: 'bulk' as const, label: 'Bulk' }] : []), { key: 'deliveries', label: 'Deliveries' }, ...(prices ? [{ key: 'driver' as const, label: 'Driver' }] : []), ...(team ? [{ key: 'costs' as const, label: 'Costs' }, { key: 'stock' as const, label: 'What we have' }] : [])]
 
   useEffect(() => {
     const l = new URLSearchParams(window.location.search).get('view') as Lens | null
-    if (l && ['list', 'bulk', 'deliveries', 'costs', 'stock'].includes(l)) setLensState(l) // eslint-disable-line react-hooks/set-state-in-effect -- read once from the address after hydration
+    if (l && ['list', 'bulk', 'deliveries', 'driver', 'costs', 'stock'].includes(l)) setLensState(l) // eslint-disable-line react-hooks/set-state-in-effect -- read once from the address after hydration
   }, [])
   const setLens = (l: Lens) => {
     setLensState(l)
@@ -63,6 +67,7 @@ export default function ShoppingPage({ initial, bulk }: { initial: Board; bulk: 
       {shown === 'list' && <ListView board={board} staples={staples ?? []} act={act} busy={busy} />}
       {shown === 'bulk' && staples && <Bulk board={board} staples={staples} act={act} busy={busy} />}
       {shown === 'deliveries' && <Deliveries board={board} act={act} busy={busy} />}
+      {shown === 'driver' && prices && <Driver board={board} prices={prices} />}
       {shown === 'costs' && <Costs board={board} />}
       {shown === 'stock' && <Stock board={board} />}
     </div>
