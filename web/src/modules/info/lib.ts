@@ -28,7 +28,8 @@ const ROLE: Record<string, { icon: IconName; duty: RegExp }> = {
 export const cardIcon = (slug: string): IconName => ROLE[slug]?.icon ?? 'tasks'
 /** The card as it hangs on the wall, to print */
 export const cardPdf = (slug: string): string | null => (ROLE[slug] ? `/role-cards/${slug}.pdf` : null)
-export const ALL_CARDS_PDF = '/role-cards/protopia-role-cards.pdf'
+/** Two cards on each Letter page, to cut and laminate */
+export const ALL_CARDS_PDF = '/role-cards/role-cards-to-print.pdf'
 
 /** The card for a duty on the schedule, by its name ("Water refill / trash"); null when it has none */
 export function cardFor(duty: string): string | null {
