@@ -1,7 +1,7 @@
 // Run: cd web && npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { follows, foundIn, gifLink, groupsOf, klipyGifs, mentionAt, mentioned, merge, pieces, readyToRead, typingWords, whoIn, type Message, type ReadRow, type Topic } from './lib.ts'
+import { follows, foundIn, gifLink, groupsOf, inviteCode, klipyGifs, mayWrite, mentionAt, mentioned, merge, pieces, readyToRead, typingWords, whoIn, type Message, type ReadRow, type Topic } from './lib.ts'
 
 const msg = (id: number, over: Partial<Message> = {}): Message => ({
   id, topic: 't', author: 'a', name: 'Ana', avatar: null, body: `m${id}`, at: '2026-12-23T10:00:00Z', edited: false, removed: false,
@@ -87,4 +87,14 @@ test('groups: the last one written in first, a new one on top, and how many peop
   assert.equal(whoIn(t('a', 'group', null)), '1 person')
   assert.equal(whoIn(t('a', 'group', null, 4)), '4 people')
   assert.equal(whoIn(t('a', 'community', null)), 'Everyone')
+})
+
+test('a chat between two, announcements, and the code in a link', () => {
+  const g = (over: Partial<Topic>): Topic => ({ id: 'a', slug: 'g-a', name: 'A', about: '', audience: 'group', portalReads: false, sort: 0, notify: 'all', seen: 0, unread: 0, mentions: 0, last: null, ...over })
+  assert.equal(whoIn(g({ kind: 'direct', people: 2 })), 'Only the two of you')
+  assert.equal(mayWrite(g({ leadsWrite: true })), false)
+  assert.equal(mayWrite(g({ leadsWrite: true, owner: true })), true)
+  assert.equal(mayWrite(g({})), true)
+  assert.equal(inviteCode('a1'.repeat(32)), 'a1'.repeat(32))
+  for (const bad of ['', 'A1'.repeat(32), 'a1'.repeat(33), `${'a1'.repeat(32)}\n`, null, 4]) assert.equal(inviteCode(bad), null)
 })

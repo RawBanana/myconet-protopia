@@ -63,6 +63,9 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
   // A badge someone shared: its own page, for people who don't know the portal (M08)
   if (pathname.startsWith('/badge/')) return <>{children}</>
 
+  // A chat group's link: its own page, for people who don't know the portal
+  if (pathname.startsWith('/chat/invite/')) return <>{children}</>
+
   // Joining at once (decision #107): each screen is the whole phone screen, with its own top bar
   if (JOIN_AT_ONCE && pathname === '/join') return <>{children}</>
 

@@ -12,6 +12,7 @@ import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
 import { HomePicker } from '@/core/components/v4/HomePicker'
 import { homesOf, homesToFields, type Home } from '@/core/lib/homes'
+import { moduleOn } from '@/core/lib/modules'
 import { DESCRIBES, pastel } from '@/core/lib/skills-interests'
 import { CLAIM_KEY, type JoinNowProfile, type Screen } from './join-now-screens'
 import './join-now.css'
@@ -421,6 +422,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
                 <Link href={CHOOSE_SHARED.href} className="jn-inline">Change</Link>
               </div>
               <div className="jn-next">
+                {moduleOn('chat') && <Link href="/chat" className="jn-next__wide"><Icon name="chat" size={20} /><b>Say hello in the chat</b></Link>}
                 <Link href="/profile/edit"><Icon name="user" size={20} /><b>Finish your profile</b></Link>
                 <Link href={STAYS_ON ? '/book' : '/amenities'}><Icon name="bed" size={20} /><b>{STAYS_ON ? 'Stay with us' : 'Plan a stay'}</b></Link>
               </div>

@@ -6,6 +6,7 @@ import { COMMUNITY_NAME, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { AuthField, AuthFrame, AuthHead, AuthNotice } from '../AuthReview'
 import { knownGuest } from '@/modules/m20-stays/lib/known-guest'
 import { MAGIC_NEXT_KEY } from '../magic/next'
+import { inviteCode } from '@/modules/chat/lib'
 
 // The #part the page was opened with, read as it loads: the Supabase client signs in from an #access_token= by
 // itself as it starts and then clears it, which could happen before the page's own effect reads it. Used once
@@ -35,6 +36,9 @@ export default function AuthPage() {
     if (m === 'register' && JOIN_AT_ONCE) { window.location.replace('/join?step=signup'); return }
     if (m === 'forgot' || m === 'magic' || m === 'register') setMode(m)
   }, [])
+  // Sent here by a link to the chat (from the WhatsApp group, say): many of them have no account yet
+  const [forChat, setForChat] = useState(false)
+  useEffect(() => { setForChat(/^\/chat(\?|$)/.test(afterSignIn())) }, []) // eslint-disable-line react-hooks/set-state-in-effect -- only the browser knows the address
   const supabase = createClient()
   const router = useRouter()
 
@@ -85,13 +89,13 @@ export default function AuthPage() {
     const failed = hash.get('error_description')
     if (!failed && !(access_token && refresh_token)) return
     const signIn = failed
-      ? Promise.resolve({ error: true })
+      ? Promise.resolve({ data: null, error: true })
       : supabase.auth.setSession({ access_token: access_token!, refresh_token: refresh_token! })
-    signIn.then(({ error }) => {
+    signIn.then(({ data, error }) => {
       window.history.replaceState(null, '', window.location.pathname)
       if (error) setLoginError(expired)
       // Design review: a new account lands on My dashboard, whose next step is Start joining (#25, #68)
-      else { router.push(onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : afterSignIn()); router.refresh() }
+      else { const group = onboarding ? inviteCode(data?.user?.user_metadata?.chat_invite) : null; router.push(group ? `/chat/invite/${group}` : onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : afterSignIn()); router.refresh() }
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
 
@@ -188,7 +192,13 @@ export default function AuthPage() {
     <AuthFrame>
       {mode === 'login' && (
         <>
-          <AuthHead title="Sign in" sub={`Welcome back to ${COMMUNITY_NAME}.`} />
+          {forChat && JOIN_AT_ONCE
+            ? <>
+                <AuthHead title="Come into the chat" sub="It’s for everyone in the community. New here? Join first, it takes a few minutes." />
+                <a className="arv__btn" href="/join?step=signup">Join and come in</a>
+                <p className="arv__switch" style={{ marginBottom: 16 }}>Already have an account? Sign in:</p>
+              </>
+            : <AuthHead title="Sign in" sub={`Welcome back to ${COMMUNITY_NAME}.`} />}
           <form onSubmit={handleLogin} className="arv__form">
             <AuthField id="login-email" label="Email">
               <input id="login-email" className="arv__input" type="email" autoComplete="email" required value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="you@example.com" />
@@ -212,9 +222,9 @@ export default function AuthPage() {
             <button type="submit" className="arv__btn" disabled={loginLoading}>{loginLoading ? 'Signing in…' : 'Sign in'}</button>
           </form>
           <p className="arv__switch">Don’t know your password? <button type="button" className="arv__link" onClick={() => toMagic(loginEmail)}>Email me a sign-in link</button></p>
-          <p className="arv__switch">New here? {JOIN_AT_ONCE
+          {!(forChat && JOIN_AT_ONCE) && <p className="arv__switch">New here? {JOIN_AT_ONCE
             ? <a className="arv__link" href="/join?step=signup">Sign up</a>
-            : <button type="button" className="arv__link" onClick={() => setMode('register')}>Create account</button>}</p>
+            : <button type="button" className="arv__link" onClick={() => setMode('register')}>Create account</button>}</p>}
         </>
       )}
 

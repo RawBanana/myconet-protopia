@@ -98,7 +98,8 @@ html[data-review] .jn-chosen b { display: block; font-size: 15px; font-weight: 6
 html[data-review] .jn-chosen small { display: block; font-size: 13px; color: var(--ink-3, #6b7180); margin-top: 2px; }
 html[data-review] .jn-next { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 html[data-review] .jn-next a { display: grid; gap: 8px; justify-items: start; align-content: start; padding: 14px 16px; border-radius: 20px; text-align: left; text-decoration: none; color: var(--ink, #111317); background: #eee3bd; }
-html[data-review] .jn-next a:first-child { background: #e6def1; }
+html[data-review] .jn-next a:nth-last-child(2) { background: #e6def1; }
+html[data-review] .jn-next a.jn-next__wide { grid-column: 1 / -1; display: flex; align-items: center; background: #d5e6da; }
 html[data-review] .jn-next b { font-size: 15px; font-weight: 600; line-height: 1.25; }
 
 /* Short phones (an iPhone SE is 667 tall): tighter gaps, so nothing scrolls */

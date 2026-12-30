@@ -20,7 +20,7 @@ export default async function Chat({ searchParams }: { searchParams: Promise<{ t
   const { data, error } = await db.rpc('chat_home')
   if (error) return <div className="v4-page"><p role="alert">{chatError(error)}</p></div>
   const home = data as ChatHome
-  if (!home.access.length) {
+  if (!home.access.length && !home.topics.length) {
     return <div className="v4-page"><EmptyState icon="chat" title="The chat opens when you join" text="Everyone who has joined, or has a stay coming, talks here." action={{ label: 'Start joining', href: '/join' }} /></div>
   }
   const topic = ask === undefined ? home.topics.find(x => x.slug === t) : undefined
