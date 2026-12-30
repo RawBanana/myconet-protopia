@@ -1,7 +1,10 @@
 /** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql,
- *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql, 20270423900000_protopia_chat_inbox.sql) */
+ *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql, 20270423900000_protopia_chat_inbox.sql,
+ *  20270504900000_protopia_chat_group_kinds.sql) */
 
 export type Audience = 'community' | 'arriving' | 'here' | 'team' | 'group'
+/** Who gets into a group: who someone adds, everyone in the community, also people from outside by a link, or just two people */
+export type GroupKind = 'private' | 'open' | 'outside' | 'direct'
 export type NotifyLevel = 'all' | 'mentions' | 'off'
 
 export interface Topic {
@@ -10,10 +13,16 @@ export interface Topic {
   portalReads: boolean
   /** A group: how many people are in it, and whether you look after it */
   people?: number | null; owner?: boolean
+  kind?: GroupKind | null
+  /** Only who looks after it writes; the rest read */
+  leadsWrite?: boolean
+  /** A chat between two: the other one's photo */
+  face?: { id: string; avatar: string | null } | null
   sort: number; notify: NotifyLevel; seen: number; unread: number; mentions: number
   last: { id: number; name: string; mine: boolean; body: string; at: string } | null
 }
-export interface ChatHome { me: string; admin: boolean; access: Audience[]; topics: Topic[] }
+/** `access` is empty for someone from outside: they only have the groups they were let into. `openGroups`: how many they could join */
+export interface ChatHome { me: string; admin: boolean; access: Audience[]; topics: Topic[]; openGroups?: number; blocked?: string[] }
 
 /** A GIF in a message: where its library keeps it, never a copy */
 export interface Gif { url: string; w: number; h: number; alt: string }
@@ -24,6 +33,8 @@ export interface Message {
   reply: { id: number; name: string; body: string; removed: boolean } | null
   mentions: { id: string; name: string }[]
   gif?: Gif | null
+  /** By someone you blocked: the database leaves the words out */
+  blocked?: boolean
   reactions: { emoji: string; n: number; mine: boolean; names: string[] }[]
   reports: number
   /** Only on reported messages: a group's name, for an admin who isn't in it */
@@ -32,7 +43,8 @@ export interface Message {
   state?: 'sending' | 'failed'
 }
 export interface Person { id: string; name: string; avatar: string | null }
-export interface Member extends Person { owner: boolean }
+export interface Member extends Person { owner: boolean; outside?: boolean }
+export interface OpenGroup { id: string; name: string; about: string; people: number }
 
 export const AUDIENCES: { key: Audience; label: string; line: string }[] = [
   { key: 'community', label: 'Everyone', line: 'Everyone who joined the portal or has a stay' },
@@ -44,7 +56,17 @@ export const AUDIENCES: { key: Audience; label: string; line: string }[] = [
 const GROUP = { key: 'group' as Audience, label: 'Group', line: 'Only the people in the group' }
 export const audienceOf = (a: Audience) => (a === 'group' ? GROUP : AUDIENCES.find(x => x.key === a) ?? AUDIENCES[0])
 /** Who is in a topic, in a word or two */
-export const whoIn = (t: Topic) => (t.audience === 'group' ? `${t.people ?? 1} ${t.people === 1 ? 'person' : 'people'}` : audienceOf(t.audience).label)
+export const whoIn = (t: Topic) => (t.kind === 'direct' ? 'Only the two of you' : t.audience === 'group' ? `${t.people ?? 1} ${t.people === 1 ? 'person' : 'people'}` : audienceOf(t.audience).label)
+/** May this person write here? The database decides; this only hides the box */
+export const mayWrite = (t: Topic) => !t.leadsWrite || !!t.owner
+/** The groups someone can start, in the order they're offered */
+export const KINDS: { key: Exclude<GroupKind, 'direct'>; label: string; line: string }[] = [
+  { key: 'private', label: 'A private group', line: 'Only the people you add' },
+  { key: 'open', label: 'An open group', line: 'Everyone in the community can find it and join' },
+  { key: 'outside', label: 'A group with people from outside', line: 'Guests, partners, friends. They come in by a link and see only this group' },
+]
+/** The code in a group's link (/chat/invite/<code>), or null when it can't be one */
+export const inviteCode = (x: unknown): string | null => (typeof x === 'string' && /^[0-9a-f]{64}$/.test(x) ? x : null)
 /** Your groups, the one written in last first */
 export const groupsOf = (all: Topic[]) => all.filter(t => t.audience === 'group').sort((a, b) => (b.last?.id ?? Infinity) - (a.last?.id ?? Infinity) || a.name.localeCompare(b.name))
 

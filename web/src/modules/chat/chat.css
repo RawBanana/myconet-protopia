@@ -206,6 +206,22 @@ body:has(.chat) .assistant-dot { display: none !important; }
 .chat-form fieldset b { font-weight: 500; }
 .chat-form small { font-size: 13px; color: var(--ink-3); }
 .chat-form fieldset > .v4-btn { justify-self: start; }
+/* Someone's face where a topic has its tile: the same size */
+.chat-topic > .chat-av, .chat-head > .chat-av { width: 40px; height: 40px; font-size: 16px; }
+.chat-kinds { display: grid; gap: 4px; }
+.chat-kinds > button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; }
+.chat-kinds > button:hover { background: var(--bg-2); }
+.chat-kinds > button > span:last-child { display: grid; }
+.chat-kinds b { font-weight: 600; }
+.chat-kinds--people { max-height: 320px; overflow-y: auto; }
+.chat-kinds--people > button { min-height: 48px; }
+.chat-pick li > span:not(.chat-av) { min-width: 0; }
+.chat-pick li small { display: block; }
+.chat-pick--open b { display: block; font-weight: 600; }
+.chat-pick__do { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.chat-link { display: grid; gap: 8px; justify-items: start; }
+.chat-link input { width: 100%; font-size: 16px; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg-2); color: var(--ink); }
+.chat-readonly { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px; font-size: 13px; color: var(--ink-3); }
 .chat-form__foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chat-form__err { color: var(--red-ink, #ae3a35); margin: 0; }
 .chat-flagged { border-top: 1px solid var(--rule); padding: 12px 0; }

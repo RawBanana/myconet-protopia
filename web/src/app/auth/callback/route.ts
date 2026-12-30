@@ -2,6 +2,7 @@ import { createClient } from '@/core/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { JOIN_AT_ONCE } from '@/core/lib/instance'
+import { inviteCode } from '@/modules/chat/lib'
 import { safePath } from '@/core/lib/secret'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { justConfirmed, noticeNewAccount } from '@/modules/m20-stays/lib/signup-notice'
@@ -24,7 +25,9 @@ export async function GET(request: NextRequest) {
       // New signups set up their profile in the real editor; with the design review they land on
       // My dashboard, whose next step is Start joining (design/decisions.md #25, #68)
       // Joining at once: back to the onboarding, at the photo screen (decision #107)
-      const dest = onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : redirectTo
+      // Signed up from a chat group's link: back to that group, not into the onboarding (modules/chat/InvitePage.tsx)
+      const group = onboarding ? inviteCode(data.user?.user_metadata?.chat_invite) : null
+      const dest = group ? `/chat/invite/${group}` : onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : redirectTo
       return NextResponse.redirect(`${origin}${dest}`)
     }
     return NextResponse.redirect(`${origin}/auth/login?error=auth_failed`)

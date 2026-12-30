@@ -4,7 +4,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { makeKeys, push, type Device, type PushKeys } from './webpush'
 import { foundIn, readyToRead, type ReadRow } from './lib'
 
-export const MIGRATION = 'instance/migrations/20270423900000_protopia_chat_inbox.sql'
+export const MIGRATION = 'instance/migrations/20270504900000_protopia_chat_group_kinds.sql'
 
 /** A database error in words */
 export function chatError(e: { code?: string; message: string }): string {
@@ -25,7 +25,7 @@ export async function pushKeys(db: SupabaseClient): Promise<PushKeys> {
   return saved.data as PushKeys
 }
 
-type For = { topic: string; slug: string; name: string; body: string; devices: (Device & { mentioned: boolean })[] } | null
+type For = { topic: string; direct?: boolean; slug: string; name: string; body: string; devices: (Device & { mentioned: boolean })[] } | null
 
 /** A notification to everyone in the topic who asked for them, except the sender. A Worker makes about 50 calls a request */
 export async function tellDevices(messageId: number): Promise<void> {
@@ -37,7 +37,7 @@ export async function tellDevices(messageId: number): Promise<void> {
   const from = process.env.NEXT_PUBLIC_APP_URL || 'https://example.org'
   const devices = m.devices.sort((a, b) => Number(b.mentioned) - Number(a.mentioned)).slice(0, 40)
   const results = await Promise.all(devices.map(d => push(d, {
-    title: d.mentioned ? `${m.name} mentioned you in ${m.topic}` : `${m.name} in ${m.topic}`,
+    title: m.direct ? m.name : d.mentioned ? `${m.name} mentioned you in ${m.topic}` : `${m.name} in ${m.topic}`,
     body: m.body, url: `/chat?t=${m.slug}`, tag: `chat-${m.slug}`,
   }, keys, from, m.slug)))
   const gone = devices.filter((_, i) => results[i] === 'gone').map(d => d.endpoint)
