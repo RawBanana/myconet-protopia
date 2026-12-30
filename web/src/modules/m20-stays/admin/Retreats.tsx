@@ -97,7 +97,7 @@ export function RetreatDialog({ r, admin, onClose, onAdd, onSaved, onEdit }: { r
         <dl className="rt-facts">
           <div><dt>People</dt><dd>{r.people ? <>{coming} of {r.people} are on the calendar</> : <>{coming} on the calendar, and nobody said how many come</>}</dd></div>
           {r.lead && <div><dt>Who leads it</dt><dd translate="no">{r.lead}</dd></div>}
-          {r.itemId && <div><dt>Agreed price</dt><dd translate="no">{r.price ?? 'Not agreed yet'}</dd></div>}
+          {r.itemId && <div><dt>Agreed price</dt>{r.price ? <dd translate="no">{r.price}</dd> : <dd>Not agreed yet</dd>}</div>}
           {r.notes && <div><dt>Notes</dt><dd translate="no">{r.notes}</dd></div>}
         </dl>
         {r.whole && <People title="Other guests on these nights" list={r.others} hint="They were booked anyway. Agree it with them and the retreat, or move their dates."
@@ -174,7 +174,7 @@ export function RetreatForm({ r, all, onClose, onSaved }: { r: RetreatView | nul
   }
 
   return (
-    <ModalShell title={r ? `Change ${r.title}` : 'Add a retreat'} onClose={onClose} maxWidth={520}>
+    <ModalShell title={r ? <>Change {r.title}</> : 'Add a retreat'} onClose={onClose} maxWidth={520}>
       <div className="rp">
         {!onlyEvent && <>
           <label className="rp-l">Name<input className="v4-input" value={f.title} maxLength={120} autoFocus={!r} onChange={put('title')} placeholder="The group or the retreat" /></label>
