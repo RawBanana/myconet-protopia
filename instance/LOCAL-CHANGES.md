@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-30 — The board's filter takes several choices (Claude, for Roux)
+- What: one Filter window with tick boxes, search and counts for people, dates, projects, circles, subcircles and tags.
+- Files: `web/src/modules/m07-ops/` (`FilterPanel.tsx`, `lib/board-filter.ts`, `OpsClient.tsx`, `OpsMenu.tsx`, `ops-menu.css`), `web/src/core/i18n/dict/`.
+
 ## 2026-12-29 — Rooms matched to people, by itself or after approval (Claude, for Roux)
 - What: "Room suggestions" on Bookings, "Find the best room" on a stay, one press to make or undo all moves, a switch for each kind of change. How: `web/src/modules/m20-stays/README.md`.
 - Files: `web/src/modules/m20-stays/` (`lib/match-rooms.ts`, `lib/match-server.ts`, `lib/room-kinds.ts`, `admin/RoomMatching.tsx`, `matching.css`), `web/src/app/api/stays/rooms/`, `instance/migrations/20270429900000_protopia_room_matching.sql`, `supabase/tests/room-matching-boundary.sql`.

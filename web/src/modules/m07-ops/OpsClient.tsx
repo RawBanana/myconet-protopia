@@ -21,11 +21,12 @@ import { canStartInitiative, type Initiative } from './lib/initiatives'
 import { setTaskInitiative } from './lib/initiatives-data'
 import { Button, InlineIcon, Icon, type IconName } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
-import { fmtDate, plural } from '@/core/lib/format'
-import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
+import { fmtDate, initials, plural } from '@/core/lib/format'
 import { rememberSectionUrl } from '@/core/lib/section-return'
 import './ops-v4.css'
-import { FilterChips, OpsField, OpsMenu, OpsMenuItem } from './OpsMenu'
+import { FilterChips, OpsMenu, OpsMenuItem } from './OpsMenu'
+import { FilterPanel, type FilterField, type FilterOption } from './FilterPanel'
+import { DUE_DAYS, has, LATE, NO_FILTER, NONE, passes, readFilter, toggled, writeFilter, type BoardFilter, type CardFacts, type Field } from './lib/board-filter'
 import { CardControls, type CardChange } from './CardControls'
 import { OrderQuestions, PlaceDialog, PlaceTag, type Target } from './OrderPlace'
 import { headParts, itemOfCard, itemOfTask, placer, questions, sorted, type BoardOrder, type OrderItem } from './lib/order'
@@ -104,8 +105,12 @@ const MORE_VIEWS: { key: OpsTab; label: string; icon: IconName; hint: string }[]
   { key: 'circles', label: 'Circles', icon: 'circles', hint: 'Each circle’s tasks and people' },
 ]
 const ROLE_LABEL = { all: 'Everything', lead: 'I lead', member: 'I’m in', subscriber: 'I watch' } as const
-const DUE_DAYS = [0, 3, 7, 14, 30, 90]
-const dueLabel = (n: number) => (n === 0 ? 'Due today' : `Due within ${n} days`)
+const dueLabel = (v: string) => (v === LATE ? 'Late' : v === NONE ? 'No date' : v === '0' ? 'Due today' : `Due within ${Number(v)} days`)
+
+/** Only drawn while the window is open, so the board doesn't count for a filter nobody looks at */
+function OpenFilter({ fields, ...rest }: { fields: () => FilterField[] } & Omit<Parameters<typeof FilterPanel>[0], 'fields'>) {
+  return <FilterPanel fields={fields()} {...rest} />
+}
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -123,9 +128,8 @@ export default function OpsClient({
   // page it rendered before the filters were picked, but the address (kept current below) says what was on.
   const sp = useSearchParams()
   const at = {
-    tab: sp.get('tab'), circle: sp.get('circle'), view: sp.get('view'), team: sp.get('team'), due: sp.get('due'),
-    who: sp.get('who'), role: sp.get('role'), late: sp.get('late') === '1', drafts: sp.get('drafts') === '1',
-    focus: sp.get('focus') === '1', tag: sp.get('tag'), project: sp.get('project'), hideDone: sp.get('done') === '0', q: sp.get('q'), byDate: sp.get('sort') === 'date',
+    tab: sp.get('tab'), view: sp.get('view'), role: sp.get('role'), drafts: sp.get('drafts') === '1',
+    focus: sp.get('focus') === '1', hideDone: sp.get('done') === '0', q: sp.get('q'), byDate: sp.get('sort') === 'date',
   }
   const [activeTab, setActiveTab] = useState<OpsTab>(() => {
     const tab = (['board', 'projects', 'tasks', 'updates', 'circles'] as const).find(t => t === at.tab) ?? initialTab
@@ -136,16 +140,19 @@ export default function OpsClient({
   const [boardProjects, setBoardProjects] = useState<Project[]>(projects)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  // The circle filter: several circles at once ([] = all), kept in the address as ?circle=a,b (v4.68.0)
-  const [selectedCircles, setSelectedCircles] = useState<string[]>(() => parseCircleParam(at.circle ?? initialCircle, s => circles.has(s)))
-  // The subcircle filter (v4.127.0: Oscar, "to operations page plz add a subcircle filter"): '' is every subcircle.
-  // Changing circles drops a subcircle that isn't in them.
-  const [selectedTeam, setSelectedTeam] = useState(() => (at.team && teams.some(x => x.id === at.team) ? at.team : ''))
-  function pickCircles(next: string[]) {
-    setSelectedCircles(next); setCircleParam(next); rememberSectionUrl()
-    if (selectedTeam && next.length && !next.includes(teams.find(x => x.id === selectedTeam)?.circle ?? '')) setSelectedTeam('')
-  }
-  const teamChoices = teams.filter(x => !selectedCircles.length || selectedCircles.includes(x.circle))
+  // Person, due, project, circle, subcircle and tag, each with as many choices as you like (lib/board-filter.ts)
+  const [filter, setFilter] = useState<BoardFilter>(() => {
+    const read = readFilter(sp, {
+      circle: v => circles.has(v), team: v => teams.some(x => x.id === v), project: v => v === NONE || !!initiatives?.some(i => i.id === v),
+    })
+    return sp.has('circle') || !initialCircle ? read : { ...read, circle: initialCircle.split(',').filter(c => circles.has(c)) }
+  })
+  const selectedCircles = filter.circle
+  // Changing circles drops the subcircles that aren't in them
+  const teamsIn = (list: string[]) => teams.filter(x => !list.length || list.includes(x.circle))
+  const changeFilter = (next: BoardFilter) => setFilter({ ...next, team: next.team.filter(id => teamsIn(next.circle).some(x => x.id === id)) })
+  const toggleFilter = (field: Field, value: string) => changeFilter(toggled(filter, field, value))
+  const lateOn = filter.due.includes(LATE)
   // One circle chosen: new tasks start in it, and the project manager panel shows it (as with the old single filter)
   const selectedCircle = selectedCircles.length === 1 ? selectedCircles[0] : null
   // Who decides the project manager's suggestions for a circle: admins and that circle's leads
@@ -153,13 +160,6 @@ export default function OpsClient({
   const pmCounts: Record<string, number> = {}
   for (const sg of pmSuggestions) if (canDecide(sg.circle)) pmCounts[sg.circle] = (pmCounts[sg.circle] ?? 0) + 1
   const [myRole, setMyRole] = useState<'all' | 'lead' | 'member' | 'subscriber'>(() => (['lead', 'member', 'subscriber'] as const).find(r => r === at.role) ?? 'all')
-  const [overdueOnly, setOverdueOnly] = useState(at.late)
-  // Due within (Oscar: "a button on the operations filters that says due within (drop down) days"): null is any time;
-  // 0 is today; N is today up to N days from now
-  const [dueWithin, setDueWithin] = useState<number | null>(() => { const n = Number(at.due); return at.due !== null && DUE_DAYS.includes(n) ? n : null })
-  // Whose tasks (Oscar: "only see tasks they are tagged with. They can also select another user to see the tasks that
-  // user is responsible for"): '' is everyone, otherwise a person's id; their own id reads "Me"
-  const [person, setPerson] = useState(at.who ?? '')
   // The board shows projects (with the tasks that have no project), or every task on its own (v4.38.0, ?view=tasks)
   const [view, setView] = useState<'projects' | 'tasks'>(at.view === 'tasks' ? 'tasks' : at.view === null ? initialView : 'projects')
   function pickView(v: 'projects' | 'tasks') {
@@ -180,10 +180,6 @@ export default function OpsClient({
   const onPill = (id: string, d: unknown) => setPilled(prev => { const n = new Set(prev); if (d) n.add(id); else n.delete(id); return n })
   // Focus mode: only To do · In progress · Review · Done (?focus=1)
   const [focus, setFocus] = useState(at.focus)
-  // One tag at a time ('' is every task), ?tag=
-  const [tagFilter, setTagFilter] = useState(at.tag ?? '')
-  // One project at a time, ?project=: '' is every task, 'none' the tasks in no project
-  const [projectFilter, setProjectFilter] = useState(() => (at.project === 'none' || initiatives?.some(i => i.id === at.project) ? at.project ?? '' : ''))
   const [draftsOnly, setDraftsOnly] = useState(at.drafts)
   // Protopia's board review, 15 Dec: "we should have a hide done tab" and "you can't search on this". Hide done drops the
   // Done column (?done=0); the search box matches a card's name, description or notes, and a task's subtasks (?q=)
@@ -207,22 +203,17 @@ export default function OpsClient({
     const url = new URL(window.location.href)
     const put = (k: string, v: string | null) => { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k) }
     put('tab', activeTab === 'board' ? null : activeTab)
-    put('team', selectedTeam || null)
-    put('due', dueWithin === null ? null : String(dueWithin))
-    put('who', person || null)
+    writeFilter(url, filter)
     put('role', myRole === 'all' ? null : myRole)
-    put('late', overdueOnly ? '1' : null)
     put('drafts', draftsOnly ? '1' : null)
     put('focus', focus ? '1' : null)
-    put('tag', tagFilter || null)
-    put('project', projectFilter || null)
     put('done', hideDone ? '0' : null)
     put('q', search.trim() || null)
     put('sort', byDate ? 'date' : null)
     if (url.toString() !== window.location.href) window.history.replaceState(window.history.state, '', url.toString())
     // … and the way back to the board from a task's page keeps them (the top bar's arrow, "← Operations")
     rememberSectionUrl()
-  }, [activeTab, selectedTeam, dueWithin, person, myRole, overdueOnly, draftsOnly, selectedCircles, view, focus, tagFilter, projectFilter, hideDone, search, byDate])
+  }, [activeTab, filter, myRole, draftsOnly, view, focus, hideDone, search, byDate])
   const [boardTasks, setBoardTasks] = useState<Deliverable[]>(initialDeliverables)
   // Fresh rows from the server (router.refresh() after a save anywhere on the page) replace the board's copy, so a card
   // moves even when the change was made outside the board: the Drafts panel's task window, the List, another tab
@@ -406,24 +397,36 @@ export default function OpsClient({
     ...(userId ? boardProjects.filter(p => p.lead_user_id === userId || p.created_by === userId).map(p => p.id) : []),
   ])
 
-  // Due within: from today to the end of the last day in the range
-  const dueEnd = dueWithin === null ? null : (() => { const d = new Date(overdueToday); d.setDate(d.getDate() + dueWithin); d.setHours(23, 59, 59, 999); return d })()
-  const dueInRange = (due: string | null | undefined, time?: string | null) => {
-    if (!dueEnd || !due) return false
-    const d = taskDate(due, time)
-    return d >= overdueToday && d <= dueEnd
+  // A task card counts for a person when they lead it or are on it, or one of its subtasks is theirs; and for a date when its
+  // own or one of its open subtasks' is in the range
+  const subtasksOf = new Map<string, Deliverable[]>()
+  for (const d of boardTasks) if (d.project_id) subtasksOf.set(d.project_id, [...(subtasksOf.get(d.project_id) ?? []), d])
+  const idsOf = (...ids: (string | null | undefined)[]) => ids.filter((x): x is string => !!x)
+  const projectFacts = (p: Project): CardFacts => {
+    const subs = subtasksOf.get(p.id) ?? []
+    return {
+      who: idsOf(p.lead_user_id, ...(p.people ?? []), ...subs.flatMap(d => [d.assignee_id, ...(d.people ?? [])])),
+      named: subs.some(d => !!d.assignee_name),
+      late: overdueProjectIds.has(p.id),
+      days: idsOf(p.deadline, ...subs.filter(d => d.status !== 'done').map(d => d.due_date)),
+      project: p.initiative_id ?? null, circle: p.circle ?? null, team: p.team_id ?? null, tags: p.tags ?? [],
+    }
   }
-  // A task card (project) counts when its own deadline or one of its open subtasks is due in the range
-  const dueProjectIds = new Set(dueEnd ? boardTasks.filter(d => d.project_id && d.status !== 'done' && dueInRange(d.due_date, d.due_time)).map(d => d.project_id as string) : [])
-
-  // A task card (project) counts for a person when they lead it or one of its subtasks is theirs
-  const personProjectIds = new Set(person ? boardTasks.filter(d => d.project_id && (d.assignee_id === person || d.people?.includes(person))).map(d => d.project_id as string) : [])
+  const taskFacts = (t: Deliverable): CardFacts => {
+    const p = t.project_id ? projectsById.get(t.project_id) : null
+    return {
+      who: idsOf(t.assignee_id, ...(t.people ?? [])), named: !!t.assignee_name,
+      late: isTaskOverdue(t.due_date, t.due_time, t.status), days: idsOf(t.due_date),
+      project: (p ? p.initiative_id : t.initiative_id) ?? null, circle: t.circle ?? p?.circle ?? null,
+      // A subtask counts for the subcircle it's given to, or its task's
+      team: t.team_id ?? p?.team_id ?? null, tags: t.tags ?? [],
+    }
+  }
+  const today = `${overdueToday.getFullYear()}-${String(overdueToday.getMonth() + 1).padStart(2, '0')}-${String(overdueToday.getDate()).padStart(2, '0')}`
 
   // Tags in use on the board, to filter by and to pick from in the task window
   const tagOptions = tagSuggestions([...boardProjects, ...boardTasks])
   const usedTags = tagOptions.filter(t => [...boardProjects, ...boardTasks].some(r => r.tags?.some(x => x.toLowerCase() === t.toLowerCase())))
-  const hasTag = (tags: string[] | null | undefined) => !tagFilter || !!tags?.some(x => x.toLowerCase() === tagFilter.toLowerCase())
-  const inProject = (id: string | null | undefined) => !projectFilter || (projectFilter === 'none' ? !id : id === projectFilter)
   const initiativeTitle = (id: string | null | undefined) => (id ? initiatives?.find(i => i.id === id)?.title ?? null : null)
   // Every word typed must appear somewhere in the card (any order, any case)
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -435,15 +438,10 @@ export default function OpsClient({
   const subtaskText = new Map<string, string>()
   if (words.length) for (const d of boardTasks) if (d.project_id) subtaskText.set(d.project_id, `${subtaskText.get(d.project_id) ?? ''} ${d.title} ${d.notes ?? ''}`)
 
-  const filteredProjects = boardProjects.filter(p => {
+  // First whose they are and what's searched for, then the filter: the filter's counts need the cards in between
+  const projectCards = boardProjects.filter(p => {
     if (view === 'tasks' || p.is_chores) return false
-    if (!hasTag(p.tags) || !inProject(p.initiative_id)) return false
     if (!matches(p.title, p.description, initiativeTitle(p.initiative_id), subtaskText.get(p.id))) return false
-    if (person && p.lead_user_id !== person && !p.people?.includes(person) && !personProjectIds.has(p.id)) return false
-    if (overdueOnly && !overdueProjectIds.has(p.id)) return false
-    if (dueEnd && !dueProjectIds.has(p.id) && !dueInRange(p.deadline)) return false
-    if (selectedCircles.length && !(p.circle && selectedCircles.includes(p.circle))) return false
-    if (selectedTeam && p.team_id !== selectedTeam) return false
     // I lead means the same in both views (Oscar asked what it showed: in Tasks it skipped the circles you lead): everything
     // in a circle you lead, and any task you lead or created. Being an admin doesn't count as leading every circle here
     // (a bug report, 15 Dec: "I LEAD" showed an admin everyone's tasks); admins still edit everything
@@ -453,34 +451,25 @@ export default function OpsClient({
     return true
   })
 
-  // The circle filter's list: how many cards each circle has in this view, and the viewer's own circles first
-  const circleCount = (c: string) => view === 'tasks'
-    ? boardTasks.filter(t => (t.circle ?? (t.project_id ? projectsById.get(t.project_id)?.circle : null)) === c).length
-    : boardProjects.filter(p => !p.is_chores && p.circle === c).length + boardTasks.filter(t => !t.project_id && t.circle === c).length
   const myUnitIds = new Set(circleMembers.filter(m => m.user_id === userId).map(m => m.unit_id))
   const myCircles = [...new Set([...leadCircles, ...circleUnits.filter(u => myUnitIds.has(u.id) && u.circle).map(u => u.circle as string)])]
 
   // Projects view: tasks with no project are cards of their own, a project's tasks are inside its card.
   // Tasks view: every task is a card, tagged with its project
-  const filteredTasks = boardTasks.filter(t => {
+  const taskCards = boardTasks.filter(t => {
     if (t.project_id && view === 'projects') return false
-    if (!hasTag(t.tags)) return false
     const p = t.project_id ? projectsById.get(t.project_id) : null
-    const initiativeId = p ? p.initiative_id : t.initiative_id
-    if (!inProject(initiativeId)) return false
-    if (!matches(t.title, t.notes, p?.title, initiativeTitle(initiativeId))) return false
+    if (!matches(t.title, t.notes, p?.title, initiativeTitle(p ? p.initiative_id : t.initiative_id))) return false
     const circle = t.circle ?? p?.circle ?? null
-    if (overdueOnly && !isTaskOverdue(t.due_date, t.due_time, t.status)) return false
-    if (dueEnd && !dueInRange(t.due_date, t.due_time)) return false
-    if (person && t.assignee_id !== person && !t.people?.includes(person)) return false
-    if (selectedCircles.length && !(circle && selectedCircles.includes(circle))) return false
-    // A subtask counts for the subcircle it's given to, or its task's
-    if (selectedTeam && (t.team_id ?? p?.team_id ?? null) !== selectedTeam) return false
     if (myRole === 'lead') return (!!circle && leadCircles.includes(circle)) || (!!p && (p.lead_user_id === userId || p.created_by === userId)) || (!p && t.created_by === userId)
     if (myRole === 'member') return t.assignee_id === userId || (!!userId && !!t.people?.includes(userId))
     if (myRole === 'subscriber') return !!p && mySubscribedProjectIds.has(p.id)
     return true
   })
+  const projectRows = projectCards.map(card => ({ card, facts: projectFacts(card) }))
+  const taskRows = taskCards.map(card => ({ card, facts: taskFacts(card) }))
+  const filteredProjects = projectRows.filter(r => passes(r.facts, filter, today)).map(r => r.card)
+  const filteredTasks = taskRows.filter(r => passes(r.facts, filter, today)).map(r => r.card)
   // Tasks have no Ideas or Paused column
   const columns = (view === 'tasks' ? BOARD_COLUMNS.filter(c => c.key !== 'paused') : BOARD_COLUMNS)
     .filter(c => !focus || FOCUS_COLUMNS.includes(c.key))
@@ -503,7 +492,6 @@ export default function OpsClient({
     return inOrder && spotOf && key !== 'done' ? sorted(rows, spotOf) : rows.map(row => ({ ...row, heading: null }))
   }
   // The questions are about the whole board, whatever is filtered
-  const today = `${overdueToday.getFullYear()}-${String(overdueToday.getMonth() + 1).padStart(2, '0')}-${String(overdueToday.getDate()).padStart(2, '0')}`
   const orderQuestions = boardOrder?.team && spotOf ? questions(boardOrder,
     [...boardProjects.filter(p => !p.is_chores).map(itemOfCard), ...boardTasks.filter(t => !t.needs_review).map(itemOfTask)], initiatives ?? [], spotOf, today, d => fmtDate(`${d}T00:00:00`, 'weekday')) : []
   /** A card with its place: the tag when someone moved it, and for the team the way to move it */
@@ -518,23 +506,52 @@ export default function OpsClient({
     )
   }
 
-  // What's on in Filter, each as a chip under the toolbar that takes it off. Late has its own switch beside the numbers
-  const teamName = teams.find(x => x.id === selectedTeam)?.name
-  const personName = person === userId ? 'Me' : people.find(x => x.id === person)?.name ?? 'Someone'
-  const projectName = projectFilter === 'none' ? 'In no project' : initiativeTitle(projectFilter)
-  const chip = (key: string, name: string, off: () => void, seal?: ReactNode) => ({ key, name, off, label: <>{seal}<span>{name}</span></> })
+  // What's on in Filter, each as a chip under the toolbar that takes it off
+  const seal = (c: string, size: 16 | 18 = 16) => <CircleSeal slug={c} size={size} />
+  const nameOf: Record<Field, (v: string) => string> = {
+    who: v => (v === NONE ? 'With nobody yet' : v === userId ? 'Me' : people.find(x => x.id === v)?.name ?? 'Someone'),
+    due: dueLabel,
+    project: v => (v === NONE ? 'In no project' : initiativeTitle(v) ?? 'Project'),
+    circle: v => circles.meta(v).label,
+    team: v => teams.find(x => x.id === v)?.name ?? 'Subcircle',
+    tag: v => v,
+  }
+  const chip = (key: string, name: string, off: () => void, mark?: ReactNode) => ({ key, name, off, label: <>{mark}<span>{name}</span></> })
   const chips = [
     ...(myRole !== 'all' ? [chip('role', ROLE_LABEL[myRole], () => setMyRole('all'))] : []),
-    ...(person ? [chip('who', personName, () => setPerson(''))] : []),
-    ...(dueWithin !== null ? [chip('due', dueLabel(dueWithin), () => setDueWithin(null))] : []),
-    ...(projectFilter ? [chip('project', projectName ?? 'Project', () => setProjectFilter(''))] : []),
-    ...selectedCircles.map(c => chip(`circle:${c}`, circles.meta(c).label, () => pickCircles(selectedCircles.filter(x => x !== c)), <CircleSeal slug={c} size={16} />)),
-    ...(selectedTeam ? [chip('team', teamName ?? 'Subcircle', () => setSelectedTeam(''))] : []),
-    ...(tagFilter ? [chip('tag', tagFilter, () => setTagFilter(''))] : []),
+    ...(Object.keys(filter) as Field[]).flatMap(f => filter[f].map(v => chip(`${f}:${v}`, nameOf[f](v), () => toggleFilter(f, v), f === 'circle' ? seal(v) : undefined))),
   ]
-  function clearFilters() {
-    setMyRole('all'); setPerson(''); setDueWithin(null); setProjectFilter(''); setSelectedTeam(''); setTagFilter('')
-    if (selectedCircles.length) pickCircles([])
+  function clearFilters() { setMyRole('all'); setFilter(NO_FILTER) }
+
+  // The Filter window's fields, read only while it's open. Each choice says how many cards it would show
+  function filterFields(): FilterField[] {
+    const rows = [...projectRows, ...taskRows].map(r => r.facts)
+    const option = (field: Field, value: string, more: Partial<FilterOption> = {}): FilterOption =>
+      ({ value, label: nameOf[field](value), count: rows.filter(c => passes(c, filter, today, field) && has(c, field, value, today)).length, ...more })
+    // Whoever has a card comes first; the rest of the accounts are a tap or a search away. Two accounts with one name show their username
+    const busy = new Set([...boardProjects.map(projectFacts), ...boardTasks.map(taskFacts)].flatMap(c => c.who))
+    const others = people.filter(x => x.id !== userId).sort((a, b) => Number(busy.has(b.id)) - Number(busy.has(a.id)) || a.name.localeCompare(b.name))
+    const twice = (x: TaskPerson) => people.some(o => o.id !== x.id && o.name.toLowerCase() === x.name.toLowerCase())
+    const mark = (name: string) => <span className="ops4-av" aria-hidden="true">{initials(name)}</span>
+    const mine = circles.slugs.filter(c => myCircles.includes(c))
+    const inCirclesNow = teamsIn(filter.circle)
+    const fields: FilterField[] = [
+      // Signed in only: visitors don't see who a task is assigned to (decision #73)
+      { key: 'who', label: 'Person', find: 'Find a person', options: !userId ? [] : [
+        option('who', userId), option('who', NONE),
+        ...others.map(x => option('who', x.id, { own: true, mark: mark(x.name), hint: twice(x) && x.username ? `@${x.username}` : undefined, rare: !busy.has(x.id), group: busy.has(x.id) ? 'With tasks' : 'Everyone else' })),
+      ] },
+      { key: 'due', label: 'Due', options: [LATE, ...DUE_DAYS.map(String), NONE].map(v => option('due', v)) },
+      { key: 'project', label: 'Project', find: 'Find a project', options: !initiatives?.length ? [] : [
+        ...initiatives.filter(i => i.status !== 'done' || filter.project.includes(i.id)).map(i => option('project', i.id, { own: true })), option('project', NONE),
+      ] },
+      { key: 'circle', label: 'Circle', find: 'Find a circle', options: [...mine, ...circles.slugs.filter(c => !mine.includes(c))]
+        .map(c => option('circle', c, { mark: seal(c, 18), group: !mine.length ? undefined : mine.includes(c) ? 'My circles' : 'Other circles' })) },
+      { key: 'team', label: 'Subcircle', find: 'Find a subcircle', options: circles.slugs
+        .flatMap(c => inCirclesNow.filter(x => x.circle === c).map(x => option('team', x.id, { own: true, group: circles.meta(c).label }))) },
+      { key: 'tag', label: 'Tag', find: 'Find a tag', options: [...usedTags, ...filter.tag.filter(t => !usedTags.some(u => u.toLowerCase() === t.toLowerCase()))].map(t => option('tag', t, { own: true })) },
+    ]
+    return fields.filter(f => f.options.length)
   }
 
   // The drafts' line: what waits for this person, in the circles shown; admins and leads can always open it to review again
@@ -608,7 +625,7 @@ export default function OpsClient({
               <Icon name="search" size={16} />
               <input type="search" className="v4-input no-min-height" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tasks" aria-label="Search tasks" />
             </label>
-            <OpsMenu icon="filter" label="Filter" title="Filter the board" count={chips.length}
+            <OpsMenu icon="filter" label="Filter" title="Filter the board" kind="filter" count={chips.length}
               foot={<button type="button" className="opm-clear no-min-height" disabled={!chips.length} onClick={clearFilters}>Clear all</button>}>
               {/* Everything · I lead · I'm in · I watch: from joining member (decision #73) */}
               {userId && canPropose && (
@@ -618,63 +635,7 @@ export default function OpsClient({
                   ))}
                 </span>
               )}
-              {/* Signed in only: visitors don't see who a task is assigned to (decision #73) */}
-              {userId && (
-                <OpsField label="Person">
-                  <select className="v4-select" value={person} onChange={e => setPerson(e.target.value)} aria-label="Whose tasks">
-                    <option value="">Everyone</option>
-                    <option value={userId}>Me</option>
-                    {people.length > 0 && (
-                      <optgroup label="Someone else">
-                        {people.filter(x => x.id !== userId).sort((a, b) => a.name.localeCompare(b.name)).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-                      </optgroup>
-                    )}
-                  </select>
-                </OpsField>
-              )}
-              <OpsField label="Due">
-                <select className="v4-select" value={dueWithin ?? ''} onChange={e => setDueWithin(e.target.value === '' ? null : Number(e.target.value))} aria-label="Due within">
-                  <option value="">Any time</option>
-                  {DUE_DAYS.map(n => <option key={n} value={n}>{dueLabel(n)}</option>)}
-                </select>
-              </OpsField>
-              {initiatives && initiatives.length > 0 && (
-                <OpsField label="Project">
-                  <select className="v4-select" value={projectFilter} onChange={e => setProjectFilter(e.target.value)} aria-label="Project">
-                    <option value="">All projects</option>
-                    {initiatives.filter(i => i.status !== 'done' || i.id === projectFilter).map(i => <option key={i.id} value={i.id}>{i.title}</option>)}
-                    <option value="none">In no project</option>
-                  </select>
-                </OpsField>
-              )}
-              <OpsField label="Circle">
-                <CircleFilter compact
-                  options={circles.slugs.map(c => ({ slug: c, label: circles.meta(c).label, color: circles.meta(c).color, count: circleCount(c) }))}
-                  value={selectedCircles} onChange={pickCircles} mine={myCircles}
-                />
-              </OpsField>
-              {teamChoices.length > 0 && (
-                <OpsField label="Subcircle">
-                  <select className="v4-select" value={selectedTeam} onChange={e => setSelectedTeam(e.target.value)} aria-label="Subcircle">
-                    <option value="">All subcircles</option>
-                    {selectedCircles.length === 1
-                      ? teamChoices.map(x => <option key={x.id} value={x.id}>{x.name}</option>)
-                      : circles.slugs.filter(c => teamChoices.some(x => x.circle === c)).map(c => (
-                        <optgroup key={c} label={circles.meta(c).label}>
-                          {teamChoices.filter(x => x.circle === c).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-                        </optgroup>
-                      ))}
-                  </select>
-                </OpsField>
-              )}
-              {(usedTags.length > 0 || tagFilter) && (
-                <OpsField label="Tag">
-                  <select className="v4-select" value={tagFilter} onChange={e => setTagFilter(e.target.value)} aria-label="Tag">
-                    <option value="">All tags</option>
-                    {[...new Set([...usedTags, ...(tagFilter ? [tagFilter] : [])])].map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </OpsField>
-              )}
+              <OpenFilter fields={filterFields} value={filter} onToggle={toggleFilter} onClear={f => changeFilter({ ...filter, [f]: [] })} />
             </OpsMenu>
             <OpsMenu icon="settings" iconOnly label="Display" title="Display" kind="list" dot={view === 'tasks' || hideDone || focus || (!!boardOrder && byDate)}>
               <div className="opm-label">Cards</div>
@@ -710,9 +671,9 @@ export default function OpsClient({
           <span><b>{activeCount}</b> on the go</span>
           <span className="ops6-extra"><b>{deliverableCount - doneCount}</b> open subtask{deliverableCount - doneCount !== 1 ? 's' : ''}</span>
           <span className="ops6-extra"><b>{doneCount}</b> done</span>
-          {(atRiskCount > 0 || overdueOnly) && (
-            <button type="button" className={`ops6-note no-min-height ops6-note--late${overdueOnly ? ' on' : ''}`} aria-pressed={overdueOnly} title={overdueOnly ? 'Show every task' : 'Show only what’s late'} onClick={() => setOverdueOnly(v => !v)}>
-              <Icon name="alert" size={16} />{atRiskCount} late{overdueOnly && <InlineIcon name="x" label="Clear" />}
+          {(atRiskCount > 0 || lateOn) && (
+            <button type="button" className={`ops6-note no-min-height ops6-note--late${lateOn ? ' on' : ''}`} aria-pressed={lateOn} title={lateOn ? 'Show every task' : 'Show only what’s late'} onClick={() => toggleFilter('due', LATE)}>
+              <Icon name="alert" size={16} />{atRiskCount} late{lateOn && <InlineIcon name="x" label="Clear" />}
             </button>
           )}
           {draftsLabel && (
@@ -902,9 +863,9 @@ export default function OpsClient({
           task={{
             id: '', title: '', status: 'backlog', project_id: null, assignee_id: null, due_date: null, progress: 0,
             circle: (selectedCircle && circles.has(selectedCircle) ? selectedCircle : leadCircles[0]) ?? null,
-            team_id: selectedTeam || null, priority: 'none', notes: null,
+            team_id: filter.team.length === 1 ? filter.team[0] : null, priority: 'none', notes: null,
             // On a board filtered to a project, a new task starts in it
-            initiative_id: projectFilter && projectFilter !== 'none' ? projectFilter : null,
+            initiative_id: filter.project.length === 1 && filter.project[0] !== NONE ? filter.project[0] : null,
           }}
           canManage
           userId={userId}

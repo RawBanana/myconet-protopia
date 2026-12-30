@@ -31,7 +31,8 @@ Ideas  →  Backlog  →  In progress  →  Review  →  Done
 | `ProjectModal.tsx` | A task with subtasks, in a window over the board (clicking its card): its fields, tags, "Added by", its subtasks at the bottom (open, tick done, add), and **Open full page**. ⌘/Ctrl-click on the card still opens the page. |
 | `PersonPicker.tsx` | **Assigned to**: a list with round avatars (photo or initials), full names and a search box. |
 | `CirclePicker.tsx` | Re-exports the shared v4 `CirclePicker` (`@/core/components/v4/CirclePicker`): every circle field shows the seals. |
-| `TagPicker.tsx` | Tags (`tags text[]` on `projects` and `deliverables`, migration `20270115000000_task_tags.sql`): pick or type, pills in a delicate tint per tag (decision #133) on cards, the board's **All tags** filter. |
+| `TagPicker.tsx` | Tags (`tags text[]` on `projects` and `deliverables`, migration `20270115000000_task_tags.sql`): pick or type, pills in a delicate tint per tag (decision #133) on cards, the board's **Tag** filter. |
+| `FilterPanel.tsx` | The Filter window: Person, Due, Project, Circle, Subcircle and Tag on the left, the open one's choices with tick boxes, search and counts on the right (decision #176). The rules and the address are in `lib/board-filter.ts` (tested). |
 | `types.ts` | Shared types — `Project`, `ProjectSummary`, `Deliverable`, `ProjectUpdate`, `CollaborationAgreement`, `MyProposal`. |
 
 ## Projects: the layer above tasks (Roux, 21 Dec 2026)
@@ -48,7 +49,7 @@ table, so a task on screen.
 - Progress (`lib/initiatives.ts`, tested) counts a bigger task's subtasks, or the task itself when it has none.
 - `lib/initiatives-data.ts` reads them; which one a task is in comes with the board's own rows. Null when they can't be read (a visitor, or
   migration `20270214900000` not applied), and then Operations shows no projects and works as before.
-- On the board: the project on each card, the **All projects** filter (`?project=`), **Put in project…** in Select, and
+- On the board: the project on each card, the **Project** filter (`?project=`), **Put in project…** in Select, and
   **Project** in both task windows.
 - Not yet: projects in the second brain (`board.md`), and the assistant filing tasks into them.
 
@@ -98,7 +99,8 @@ width. Off by default; without it the board shows every column, five at a time w
 
 **Filters survive a task's page.** The board keeps its tab and filters in the address (v4.147.0) and remembers that
 address for the browser tab (`core/lib/section-return.ts`), so the top bar's back arrow and "← Operations" come back
-to the same board even when the arrow can't step back through the browser's history.
+to the same board even when the arrow can't step back through the browser's history. A field with several choices is a list
+there (`?who=a,b`, `none` for nobody, no date or no project); tags repeat (`?tag=a&tag=b`).
 
 A sixth state `paused` exists in the schema but does not appear on the board.
 
