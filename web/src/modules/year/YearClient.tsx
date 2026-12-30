@@ -2,16 +2,18 @@
 
 import { useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Button, PageHeader, Result } from '@/core/components/v4'
+import { Button, Icon, PageHeader, Result } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtDate, fmtDateRange, plural } from '@/core/lib/format'
 import { addDays, freeByMonth, isLate, LAYERS, place, stack, stillNeeded, YEAR_COLUMNS, YEAR_STATUS_LABEL, type BedWeek, type Layer, type YearItem, type YearPerson } from './lib'
+import { KIND, type Kind } from '@/modules/m20-stays/lib/retreats'
+import { tr } from '@/core/i18n/current'
 import { ItemModal } from './ItemModal'
 import './year.css'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-export default function YearClient({ year, today, admin, userId, initial, interest, beds, rhythm, people }: {
+export default function YearClient({ year, today, admin, userId, initial, interest, beds, rhythm, people, kinds }: {
   year: number; today: string; admin: boolean; userId: string
   initial: YearItem[]
   /** Item id → how many said they're interested */
@@ -20,11 +22,15 @@ export default function YearClient({ year, today, admin, userId, initial, intere
   /** What the calendar repeats now: the open-space layer */
   rhythm: string[]
   people: YearPerson[]
+  /** Item id → who has the place on its nights: held and confirmed dates of groups from outside (set on Bookings) */
+  kinds: Record<string, Kind>
 }) {
   const [items, setItems] = useState(initial)
   const [open, setOpen] = useState<YearItem | { layer: Layer } | null>(null)
   const db = useMemo(() => createClient() as unknown as SupabaseClient, [])
   const nameOf = (i: YearItem) => people.find(p => p.id === i.lead_id)?.name ?? i.lead_name
+
+  const kindOf = (i: YearItem) => (i.status === 'held' || i.status === 'confirmed' ? KIND[kinds[i.id]] : undefined)
 
   const first = `${year}-01-01`, last = `${year}-12-31`
   const live = items.filter(i => i.status !== 'dropped')
@@ -83,7 +89,7 @@ export default function YearClient({ year, today, admin, userId, initial, intere
           </div>
 
           {LAYERS.map(l => {
-            const rows = stack(dated.filter(i => i.layer === l.id), year)
+            const rows = stack(dated.filter(i => i.layer === l.id), year, i => kindOf(i)?.label ?? '')
             return (
               <div className="yr-row" key={l.id}>
                 <div className="yr-name"><b>{l.label}</b><small>{l.hint}</small></div>
@@ -102,9 +108,9 @@ export default function YearClient({ year, today, admin, userId, initial, intere
                         return (
                           <button key={i.id} type="button" className={`yr-item${late ? ' yr-item--late' : ''}`} onClick={() => setOpen(i)}
                             style={late ? { right: `${Math.max(0, 100 - at.left - at.width)}%` } : { left: `${at.left}%` }}
-                            title={`${i.title} · ${YEAR_STATUS_LABEL[i.status]} · ${sub(i)}${need.length ? ` · Still needs ${need.join(', ')}` : ''}`}>
+                            title={`${i.title} · ${YEAR_STATUS_LABEL[i.status]} · ${sub(i)}${need.length ? ` · Still needs ${need.join(', ')}` : ''}${kindOf(i) ? ` · ${tr(kindOf(i)!.label)}` : ''}`}>
                             <span className={`yr-bar yr-bar--${i.status}`} style={{ width: `calc(var(--yr-w) * ${at.width / 100})` }} />
-                            <span className="yr-words"><b>{i.title}</b><small>{fmtDateRange(i.starts_on!, i.ends_on!, { year: false })}</small></span>
+                            <span className="yr-words"><b>{i.title}</b><small>{fmtDateRange(i.starts_on!, i.ends_on!, { year: false })}</small>{kindOf(i) && <small className="yr-kind"><Icon name={kindOf(i)!.icon} size={11} />{kindOf(i)!.label}</small>}</span>
                           </button>
                         )
                       })}
@@ -134,6 +140,7 @@ export default function YearClient({ year, today, admin, userId, initial, intere
               <button key={i.id} type="button" className="yr-li" onClick={() => setOpen(i)}>
                 <b>{i.title}</b><small>{sub(i)}</small>
                 <span className="yr-li__tags">
+                  {kindOf(i) && <Result tone="neutral" icon={kindOf(i)!.icon}>{kindOf(i)!.label}</Result>}
                   {i.decide_by && <Result tone={i.decide_by < today ? 'bad' : 'neutral'} icon={null}>{i.decide_by < today ? 'Decision was due' : 'Decide by'} {fmtDate(i.decide_by)}</Result>}
                   {need.length > 0 && <Result tone="attention">Still needs {need.join(', ')}</Result>}
                 </span>

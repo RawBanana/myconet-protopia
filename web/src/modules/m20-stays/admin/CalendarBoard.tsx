@@ -16,13 +16,15 @@
  * day; the two parts then move on their own, and nothing is saved until one is dropped and confirmed. While a bar is up,
  * every room shows its nights: free, shared or taken, with who is there and the gaps in words (RoomFit.tsx). Dragging is never the only way: the side panel has the same window.
  *
- * A retreat stands in its own row on top; when it has the whole place its nights are shaded in every room (Retreats.tsx).
+ * A retreat stands in its own row on top, with who has the place in words; when it's only them, its nights are shaded in
+ * every room (Retreats.tsx).
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { addDays, dates, day } from '../lib/show'
+import { KIND } from '../lib/retreats'
 import { ahead, fitIn, planEdge, planShift, samePlan, worst, type InRoom, type Leg, type Stretch } from '../lib/rooms'
 import { EARLY, STATUS_LABEL, STATUSES, type Stage, type Status } from '../lib/stages'
 import { AddPerson } from './AddPerson'
@@ -33,7 +35,7 @@ import { Fold } from './Fold'
 import { PersonPanel } from './PersonPanel'
 import { MoveDialog, type MoveStart, type Mover } from './RoomPlan'
 import { FitTag, FitWords, gaps, GapWords } from './RoomFit'
-import { RetreatChips, RetreatDialog, RetreatForm, type RetreatView } from './Retreats'
+import { KindTag, RetreatChips, RetreatDialog, RetreatForm, type RetreatView } from './Retreats'
 import { setRooms, undoAdd } from './rooms-client'
 import { stc } from './status-ui'
 import { useKept } from './use-kept'
@@ -489,11 +491,11 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           </div>
           {retreatsHere.length > 0 && (
             <div className="mg-row mg-row--rt">
-              <span className="mg-room"><span>Retreats</span></span>
+              <span className="mg-room" style={{ gridRow: `1 / span ${Math.max(...retreatsHere.map(r => retreatLanes.get(r.key) ?? 0)) + 1}` }}><span>Retreats</span></span>
               {retreatsHere.map(r => (
-                <button key={r.key} type="button" className={`rt-bar rt-bar--${r.status}${r.from < first ? ' cut-l' : ''}`} style={{ gridColumn: `${col(r.from) + 2} / ${Math.max(col(r.from) + 1, col(r.to)) + 2}`, gridRow: (retreatLanes.get(r.key) ?? 0) + 1 }}
-                  title={`${r.title} · ${dates(r.from, r.last)}`} onClick={() => setRetreat({ key: r.key })}>
-                  <span>{r.whole && <Icon name="lock" size={12} />}<span translate="no">{r.title}</span></span>
+                <button key={r.key} type="button" className={`rt-bar rt-bar--${r.status} rt-k--${r.kind}${r.from < first ? ' cut-l' : ''}`} style={{ gridColumn: `${col(r.from) + 2} / ${Math.max(col(r.from) + 1, col(r.to)) + 2}`, gridRow: (retreatLanes.get(r.key) ?? 0) + 1 }}
+                  title={`${r.title} · ${dates(r.from, r.last)} · ${tr(KIND[r.kind].label)}`} onClick={() => setRetreat({ key: r.key })}>
+                  <span><span translate="no">{r.title}</span><KindTag kind={r.kind} /></span>
                 </button>
               ))}
             </div>

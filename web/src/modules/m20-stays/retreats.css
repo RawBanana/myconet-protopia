@@ -1,20 +1,31 @@
 /* Retreats on Bookings: chips, their row on the calendar, and the shade over their nights (admin/Retreats.tsx) */
 .rt-chips { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; font-size: 13px; }
 .rt-chips > b { flex: none; font-weight: 600; color: var(--ink-2); }
-.rt-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1.5px solid #8c2f68; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
-.rt-chip small { font-size: 12px; font-weight: 500; }
-.rt-chip em { padding: 1px 7px; border-radius: 999px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); font-style: normal; font-size: 11.5px; }
-.rt-chip--confirmed { background: #8c2f68; color: #fff; }
-.rt-chip--held { border-style: dashed; background: var(--surface, #fff); color: #8c2f68; }
-@media (max-width: 640px) { .rt-chip { min-height: 44px; } }
+.rt-k--whole { --rt: #8c2f68; --rt-l: #fbe3f1; --rt-d: #6e2251; }
+.rt-k--beside { --rt: #0b6470; --rt-l: #dcf1f3; --rt-d: #084b54; }
+.rt-k--open { --rt: #5b6070; --rt-l: #eceef4; --rt-d: #3c404c; }
+.rt-kind { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rt-kind svg { flex: none; }
+.rt-chip { flex: none; display: grid; gap: 1px; justify-items: start; min-height: 44px; padding: 4px 14px; border: 1.5px solid var(--rt); border-radius: 14px; font: inherit; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer; }
+.rt-chip > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.rt-chip small, .rt-chip .rt-kind { font-size: 12px; font-weight: 500; }
+.rt-chip .rt-kind { align-self: center; }
+.rt-chip em { padding: 0 7px; border-radius: 999px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); font-style: normal; font-size: 11.5px; }
+.rt-chip--confirmed { background: var(--rt); color: #fff; }
+.rt-chip--held { border-style: dashed; background: var(--surface, #fff); color: var(--rt); }
 
 .mg-grid { --night-w: 34px; position: relative; }
 @media (max-width: 560px) { .mg-grid { --night-w: 30px; } }
 .mg-row--rt .mg-room { color: #8c2f68; }
-.mg .rt-bar { height: 22px; min-height: 0; max-height: 22px; margin: 0 1px; padding: 0 6px; display: flex; align-items: center; gap: 5px; border: 1.5px solid #8c2f68; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; overflow: hidden; overflow: clip; text-align: left; }
-.mg .rt-bar--confirmed { background: #8c2f68; color: #fff; }
-.mg .rt-bar--held { border-style: dashed; background: #fbe3f1; color: #8c2f68; }
-.rt-bar > span { position: sticky; left: calc(var(--room-w) + 6px); display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.mg .mg-row--rt { grid-auto-rows: 38px; }
+/* The names of the rooms cover their whole row, its line too: scrolled sideways, no shade or bar shows between them */
+.mg .mg-row > .mg-room { margin-block: -2px -3px; border-bottom: 1px solid var(--rule-soft, rgba(17, 19, 23, .06)); }
+.mg .mg-row--lines > .mg-room { padding-top: 7px; }
+.mg .rt-bar { height: 36px; min-height: 0; max-height: 36px; margin: 0 1px; padding: 0 6px; display: flex; align-items: center; border: 1.5px solid var(--rt); border-radius: 7px; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; cursor: pointer; overflow: hidden; overflow: clip; text-align: left; }
+.mg .rt-bar--confirmed { background: var(--rt); color: #fff; }
+.mg .rt-bar--held { border-style: dashed; background: var(--rt-l); color: var(--rt); }
+.rt-bar > span { position: sticky; left: calc(var(--room-w) + 6px); display: grid; min-width: 0; white-space: nowrap; }
+.rt-bar .rt-kind { font-size: 11px; font-weight: 500; }
 /* Over every room on nights when the whole place is theirs; under the names of the rooms, and never in the way of a press */
 .rt-shade { position: absolute; top: 0; bottom: 0; left: calc(var(--room-w) + var(--from) * var(--night-w)); width: calc(var(--nights) * var(--night-w)); pointer-events: none; background: rgba(140, 47, 104, .09); box-shadow: inset 2px 0 0 #8c2f68, inset -2px 0 0 #8c2f68; }
 .rt-shade--held { background: repeating-linear-gradient(135deg, rgba(140, 47, 104, .1) 0 6px, transparent 6px 12px); box-shadow: none; border: 0 dashed #8c2f68; border-width: 0 2px; }
@@ -22,10 +33,13 @@
 
 .rt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rt-top a { color: inherit; font-size: 14px; text-decoration: underline; }
-.rt-tag { padding: 3px 10px; border: 1.5px solid #8c2f68; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.rt-tag--confirmed { background: #8c2f68; color: #fff; }
-.rt-tag--held { border-style: dashed; color: #8c2f68; }
-.rt-whole { display: flex; gap: 8px; padding: 10px 14px; border-radius: 12px; background: #fbe3f1; color: #6e2251; }
+.rt-tag { padding: 3px 10px; border: 1.5px solid var(--rt); border-radius: 999px; font-size: 12px; font-weight: 600; }
+.rt-tag--confirmed { background: var(--rt); color: #fff; }
+.rt-tag--held { border-style: dashed; color: var(--rt); }
+.rt-whole { display: flex; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--rt-l); color: var(--rt-d); }
+.rt-whole p { margin: 0; }
+.rt-whole .rp-pick { margin-top: 10px; }
+.rt-whole .rp-pick button { background: var(--surface, #fff); color: var(--ink); }
 .rt-whole svg { flex: none; margin-top: 3px; }
 .rt-facts { display: grid; gap: 6px; margin: 0; }
 .rt-facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }

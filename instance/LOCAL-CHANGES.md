@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-30 — Whole place, or alongside co-living (Claude, for Roux)
+- What: each retreat says who has the place, on Bookings and The year; "not decided yet" is its own state. How: `web/src/modules/m20-stays/README.md`, "Retreats".
+- Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `retreats.css`), `web/src/modules/year/` (`YearClient.tsx`, `lib.ts`, `year.css`), `web/src/app/calendar/year/page.tsx`, `instance/migrations/20270503900000_protopia_whole_place_undecided.sql`, `web/src/core/i18n/dict/es.json`.
+
 ## 2026-12-30 — Retreats on Bookings (Claude, for Roux)
 - What: a row, a shade and a window for each retreat on the bookings calendar, and "They have the whole place", which closes its nights to new requests. How: `web/src/modules/m20-stays/README.md`, "Retreats".
 - Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `lib/closed-days-server.ts`, `lib/match-server.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `admin/SheetViews.tsx`, `admin/AddPerson.tsx`, `admin/RoomPlan.tsx`, `retreats.css`), `instance/migrations/20270502900000_protopia_whole_place.sql`, `web/src/core/i18n/dict/es.json`.
