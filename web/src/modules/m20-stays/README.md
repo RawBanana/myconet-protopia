@@ -444,8 +444,13 @@ place** (`year_items.whole_place`, `20270502900000_protopia_whole_place.sql`) cl
 event: `closedDays` reads both. Holding dates doesn't close anything by itself; someone ticks it. Before the column exists,
 the events' closed days and the page still work.
 
+Who has the place shows in words, an icon and a colour, on the chips, the row, the window and The year
+(`KIND` in `lib/retreats.ts`, `20270503900000_protopia_whole_place_undecided.sql`): **Whole place** (true, the only one that
+closes nights), **Alongside co-living** (false: a small event, other guests stay) and **Not decided yet** (empty, and where
+every new one starts). An undecided one is settled in its window with one press.
+
 - The calendar has a chip for each one ahead, a row on top and, with the whole place, a shade over every room; free beds
-  read "–" on those nights. Held is dashed, confirmed is solid, the padlock is the whole place.
+  read "–" on those nights. Held is dashed, confirmed is solid.
 - Its window lists who comes for it (stays of the type **Event** on those nights), other guests, requests and the team.
   "Comes for it" sets that type; "Add someone to it" opens Add someone filled in. Every change has Undo.
 - Adding someone else, or moving a stay, onto those nights says so and still works. Room matching never gives a free bed

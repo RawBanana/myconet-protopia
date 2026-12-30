@@ -3,8 +3,8 @@
 /**
  * Retreats on Bookings, so the team sees them where rooms are given out: a chip for each one ahead, so one in another month
  * isn't missed; its own row on top of the calendar; and a window with who comes for it, who else is there on those nights,
- * and its dates, people, price and notes. They are kept in The year (lib/retreats.ts). Held is dashed, confirmed is solid;
- * a padlock means the whole place is theirs.
+ * and its dates, people, price and notes. They are kept in The year (lib/retreats.ts). Held is dashed, confirmed is solid.
+ * Its colour, icon and words say who has the place: only them, alongside co-living, or not decided yet.
  */
 import Link from 'next/link'
 import { useState } from 'react'
@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { ModalShell } from '@/core/components/ModalShell'
 import { Button, Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
-import { heads, type Retreat, type RetreatPeople, type Staying } from '../lib/retreats'
+import { heads, KIND, wholePlace, type Kind, type Retreat, type RetreatPeople, type Staying } from '../lib/retreats'
 import { dates, day } from '../lib/show'
 import '../rooms.css'
 import '../retreats.css'
@@ -32,14 +32,20 @@ function Attention({ r }: { r: RetreatView }) {
   return roomless ? <em>{roomless} without a room</em> : null
 }
 
+/** Who has the place, in words */
+export function KindTag({ kind, size = 12 }: { kind: Kind; size?: number }) {
+  return <span className="rt-kind"><Icon name={KIND[kind].icon} size={size} />{KIND[kind].label}</span>
+}
+
 export function RetreatChips({ list, onOpen }: { list: RetreatView[]; onOpen: (r: RetreatView) => void }) {
   if (!list.length) return null
   return (
     <div className="rt-chips" aria-label="Retreats ahead">
       <b>Retreats</b>
       {list.map(r => (
-        <button key={r.key} type="button" className={`rt-chip rt-chip--${r.status}`} onClick={() => onOpen(r)}>
-          {r.whole && <Icon name="lock" size={13} />}<span translate="no">{r.title}</span><small>{span(r)}</small><Attention r={r} />
+        <button key={r.key} type="button" className={`rt-chip rt-chip--${r.status} rt-k--${r.kind}`} onClick={() => onOpen(r)}>
+          <span><span translate="no">{r.title}</span><small>{span(r)}</small></span>
+          <span><KindTag kind={r.kind} size={13} /><Attention r={r} /></span>
         </button>
       ))}
     </div>
@@ -71,6 +77,19 @@ export function RetreatDialog({ r, admin, onClose, onAdd, onSaved, onEdit }: { r
   const [error, setError] = useState('')
   const coming = heads(r.guests.filter(g => !g.request))
 
+  /** Not decided yet: said right here, without the form */
+  async function decide(kind: Kind) {
+    setBusy(true); setError('')
+    const set = async (k: Kind) => {
+      const { data, error: e } = await db().from('year_items').update({ whole_place: wholePlace(k) }).eq('id', r.itemId!).select('id')
+      return e || !data?.length ? { ok: false as const, error: e?.message ?? 'Only an admin can change it.' } : { ok: true as const }
+    }
+    const x = await set(kind)
+    setBusy(false)
+    if (!x.ok) return setError(x.error)
+    onSaved(kind === 'whole' ? `${r.title} has the whole place` : `${r.title} runs alongside co-living`, () => set('open'))
+  }
+
   async function comesFor(s: Staying, yes: boolean) {
     setBusy(true); setError('')
     const set = async (type: string | null) => {
@@ -87,13 +106,18 @@ export function RetreatDialog({ r, admin, onClose, onAdd, onSaved, onEdit }: { r
     <ModalShell title={<span translate="no">{r.title}</span>} onClose={onClose} maxWidth={520}>
       <div className="rp" aria-busy={busy}>
         <div className="rt-top">
-          <span className={`rt-tag rt-tag--${r.status}`}>{STATUS[r.status]}</span>
+          <span className={`rt-tag rt-tag--${r.status} rt-k--${r.kind}`}>{STATUS[r.status]}</span>
           <b>{span(r)}</b>
           <Link prefetch={false} href={`/admin/bookings?month=${r.from.slice(0, 7)}`} onClick={onClose}>Show on the calendar</Link>
         </div>
-        <p className={r.whole ? 'rt-whole' : 'rp-quiet'}>{r.whole
-          ? <><Icon name="lock" size={14} /> <span>They have the whole place. Nobody new can ask for the nights of {span(r)}.</span></>
-          : 'The rest of the place is open: other guests can still ask for these nights.'}</p>
+        <div className={`rt-whole rt-k--${r.kind}`}><Icon name={KIND[r.kind].icon} size={14} />
+          {r.kind === 'whole' ? <p>They have the whole place. Nobody new can ask for the nights of {span(r)}.</p>
+            : r.kind === 'beside' ? <p>It runs alongside co-living. Other guests stay, and new ones can still ask for these nights.</p>
+            : <div><p>Nobody has said yet if they have the whole place. Until then, other guests can still ask for these nights.</p>
+              {admin && r.itemId && <div className="rp-pick">
+                {(['whole', 'beside'] as const).map(k => <button key={k} type="button" disabled={busy} onClick={() => void decide(k)}><KindTag kind={k} size={14} /></button>)}
+              </div>}</div>}
+        </div>
         <dl className="rt-facts">
           <div><dt>People</dt><dd>{r.people ? <>{coming} of {r.people} are on the calendar</> : <>{coming} on the calendar, and nobody said how many come</>}</dd></div>
           {r.lead && <div><dt>Who leads it</dt><dd translate="no">{r.lead}</dd></div>}
@@ -119,7 +143,9 @@ export function RetreatDialog({ r, admin, onClose, onAdd, onSaved, onEdit }: { r
 /** A new one, or a change to one. Admins only: the database refuses anyone else on held and confirmed dates */
 export function RetreatForm({ r, all, onClose, onSaved }: { r: RetreatView | null; all: RetreatView[]; onClose: () => void; onSaved: Saved }) {
   const [f, setF] = useState({ title: r?.title ?? '', from: r?.from ?? '', last: r?.last ?? '', people: r?.people ? String(r.people) : '', lead: r?.lead ?? '', price: r?.price ?? '', notes: r?.notes ?? '' })
-  const [whole, setWhole] = useState(r?.whole ?? true)
+  // A new one closes nothing until someone says so
+  const [kind, setKind] = useState<Kind>(r?.kind ?? 'open')
+  const whole = kind === 'whole'
   const [status, setStatus] = useState<Retreat['status']>(r?.status ?? 'held')
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -144,7 +170,7 @@ export function RetreatForm({ r, all, onClose, onSaved }: { r: RetreatView | nul
     }
     return { ok: true }
   }
-  const was: Patch | null = r?.itemId ? { title: r.title, people: r.people, lead_name: r.lead, price: r.price, notes: r.notes, status: r.status, whole_place: r.whole, ...(onEvent ? {} : { starts_on: r.from, ends_on: r.last }) } : null
+  const was: Patch | null = r?.itemId ? { title: r.title, people: r.people, lead_name: r.lead, price: r.price, notes: r.notes, status: r.status, whole_place: wholePlace(r.kind), ...(onEvent ? {} : { starts_on: r.from, ends_on: r.last }) } : null
 
   async function save() {
     const n = Number(f.people), title = f.title.trim()
@@ -152,7 +178,7 @@ export function RetreatForm({ r, all, onClose, onSaved }: { r: RetreatView | nul
     if (!ok) return setError('Pick the first and the last day.')
     if (f.people && !(Number.isInteger(n) && n >= 1 && n <= 500)) return setError('People is a number from 1 to 500.')
     setBusy(true); setError('')
-    const row: Patch = { title, people: f.people ? n : null, lead_name: f.lead.trim() || null, price: f.price.trim() || null, notes: f.notes.trim() || null, status, whole_place: whole, ...(onEvent ? {} : { starts_on: f.from, ends_on: f.last }) }
+    const row: Patch = { title, people: f.people ? n : null, lead_name: f.lead.trim() || null, price: f.price.trim() || null, notes: f.notes.trim() || null, status, whole_place: wholePlace(kind), ...(onEvent ? {} : { starts_on: f.from, ends_on: f.last }) }
     if (r) {
       const x = await write(row, onEvent && whole !== r.whole ? whole : null)
       if (!x.ok) { setBusy(false); return setError(x.error) }
@@ -184,8 +210,10 @@ export function RetreatForm({ r, all, onClose, onSaved }: { r: RetreatView | nul
           </div>
         </>}
         {onEvent && <p className="rp-quiet">Its days come from the calendar. <Link prefetch={false} href={`/calendar?event=${r!.eventId}`}>Change them on the event</Link></p>}
-        <label className="rp-check"><input type="checkbox" checked={whole} onChange={e => setWhole(e.target.checked)} />They have the whole place</label>
-        <p className="rp-quiet">{!whole ? 'Other guests can still ask for these nights.' : ok ? <>Nobody new can ask for the nights of {span(f)}. Stays that are booked keep their place.</> : 'Nobody new can ask for its nights. Stays that are booked keep their place.'}</p>
+        <div className="rp-pick" role="radiogroup" aria-label="Who has the place">
+          {(['whole', 'beside', 'open'] as const).filter(k => k !== 'open' || !onlyEvent).map(k => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}><KindTag kind={k} size={14} /></button>)}
+        </div>
+        <p className="rp-quiet">{kind === 'open' ? 'Other guests can still ask for these nights until someone decides.' : !whole ? 'Other guests stay, and new ones can still ask for these nights.' : ok ? <>Nobody new can ask for the nights of {span(f)}. Stays that are booked keep their place.</> : 'Nobody new can ask for its nights. Stays that are booked keep their place.'}</p>
         {!onlyEvent && <>
           <div className="rp-pick" role="radiogroup" aria-label="How sure it is">
             {(['held', 'confirmed'] as const).map(s => <button key={s} type="button" role="radio" aria-checked={status === s} onClick={() => setStatus(s)}>{STATUS[s]}</button>)}
