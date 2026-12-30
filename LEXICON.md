@@ -101,7 +101,7 @@ profiles). My tasks isn't a menu item: your open tasks are counted beside Today.
 | **sprint** | Only where a task has a sprint name set | |
 | **draft** | A task the assistant suggested from a meeting, waiting for a circle lead or admin to confirm or decline it. The list is **Drafts to confirm** | to decide, pending task |
 | **watch** | Follow a task or subtask: its changes reach you. Button **Watch** / **Watching**; "3 watching" | subscribe, subscriber, follow |
-| **tag** | A short word on a task or subtask to group work across circles, e.g. *Shopping list*, *Research*. Pills in a delicate tint of their own; filter **All tags** | label, category |
+| **tag** | A short word on a task or subtask to group work across circles, e.g. *Shopping list*, *Research*. Pills in a delicate tint of their own; filter **Tag** | label, category |
 | **focus mode** | The board showing only **To do · In progress · Review · Done**. Button **Focus** | compact view |
 | **added by** | Who put a task on the board: a member's name, or *the assistant* (from a meeting) | created by, author, owner |
 | **Open full page** | From a task's window to its own page (offers, updates, events) | expand, details |

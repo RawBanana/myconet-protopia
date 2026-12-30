@@ -22,8 +22,8 @@ export function OpsMenu({ icon, label, title, count = 0, dot = false, on = false
   /** Only the icon shows; the label stays for screen readers and on hover */
   iconOnly?: boolean
   align?: 'left' | 'right'
-  /** `list`: a short list of choices, narrower */
-  kind?: 'form' | 'list'
+  /** `list`: a short list of choices, narrower; `filter`: two columns, wider */
+  kind?: 'form' | 'list' | 'filter'
   foot?: ReactNode
   children: ReactNode
 }) {
@@ -35,12 +35,9 @@ export function OpsMenu({ icon, label, title, count = 0, dot = false, on = false
 
   useEffect(() => {
     if (!open) return
-    // The circle list inside Filter closes first: on a phone it sits on <body>, outside this box
-    const listOpen = () => !!document.querySelector('.v4-cf__panel')
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !listOpen()) { setOpen(false); btn.current?.focus() } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
     const onDown = (e: MouseEvent) => {
-      const t = e.target as Element
-      if (!box.current?.contains(t) && !t.closest?.('.v4-cf__panel, .v4-cf__scrim')) setOpen(false)
+      if (!box.current?.contains(e.target as Element)) setOpen(false)
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('mousedown', onDown)
@@ -84,11 +81,6 @@ export function OpsMenuItem({ icon, label, hint, on, closes = false, onClick }: 
       {on && <Icon name="check" size={16} className="opm-tick" />}
     </button>
   )
-}
-
-/** A named row in the Filter panel */
-export function OpsField({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="opm-field"><span aria-hidden="true">{label}</span>{children}</div>
 }
 
 /** What the board is filtered by, one chip each: click one to take it off */
