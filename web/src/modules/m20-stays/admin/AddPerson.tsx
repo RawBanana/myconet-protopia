@@ -10,6 +10,8 @@ import { ModalShell } from '@/core/components/ModalShell'
 import { Button } from '@/core/components/v4'
 import { GUEST_TYPE_LABEL, type GuestType } from '../lib/guest-type'
 import { othersIn } from '../lib/rooms'
+import { wholeHit, type Retreat } from '../lib/retreats'
+import { RetreatNote } from './Retreats'
 import { ROOM_GROUPS } from '../lib/room-group'
 import { addDays, dates } from '../lib/show'
 import { addStay, loadPortalPeople, loadRooms, type RoomsNow } from './rooms-client'
@@ -19,9 +21,11 @@ const TYPES: GuestType[] = ['guest', 'volunteer', 'digital_nomad', 'apprentice',
 /** Without a leaving day the bed is held this long, and the stay is open-ended (public.stay_add) */
 const OPEN_NIGHTS = 30
 
-export function AddPerson({ start, today, onClose, onDone }: {
+export function AddPerson({ start, today, retreats, onClose, onDone }: {
   /** What was clicked: a free night in a room, or a person */
-  start: { item?: string | null; day?: string; person?: { profileId: string | null; name: string } }
+  start: { item?: string | null; day?: string; out?: string; type?: GuestType; person?: { profileId: string | null; name: string } }
+  /** The retreats ahead: on the nights of one with the whole place it asks if they come for it */
+  retreats?: Retreat[]
   today: string; onClose: () => void; onDone: (d: { text: string; stayId: string; name: string }) => void
 }) {
   const [now, setNow] = useState<RoomsNow | null>(null)
@@ -29,9 +33,9 @@ export function AddPerson({ start, today, onClose, onDone }: {
   const [q, setQ] = useState('')
   const [who, setWho] = useState<{ profileId: string | null; name: string } | null>(start.person ?? null)
   const [inD, setIn] = useState(start.day ?? today)
-  const [outD, setOut] = useState('')
+  const [outD, setOut] = useState(start.out ?? '')
   const [item, setItem] = useState(start.item ?? '')
-  const [type, setType] = useState<GuestType>('guest')
+  const [type, setType] = useState<GuestType>(start.type ?? 'guest')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [share, setShare] = useState(false)
@@ -58,6 +62,7 @@ export function AddPerson({ start, today, onClose, onDone }: {
   const datesOk = !!inD && inD < out && out > today
   const others = item && now && datesOk ? othersIn([{ item, from: inD, to: out }], null, now.beds)[0]?.people ?? [] : []
   const room = now?.rooms.find(r => r.id === item)
+  const theirs = datesOk && type !== 'event' && type !== 'team' && type !== 'staff' ? wholeHit(retreats ?? [], inD, out) : null
   const canShare = (room?.capacity ?? 1) > 1 && others.every(p => p.stayId)
 
   async function save(isNew = false) {
@@ -104,6 +109,7 @@ export function AddPerson({ start, today, onClose, onDone }: {
           </label>
           <label className="rp-l">Comes as<select className="v4-select" value={type} onChange={e => setType(e.target.value as GuestType)}>{TYPES.map(t => <option key={t} value={t}>{GUEST_TYPE_LABEL[t] ?? t}</option>)}</select></label>
         </div>
+        {theirs && <RetreatNote r={theirs}><Button size="sm" variant="secondary" onClick={() => setType('event')}>They come for it</Button></RetreatNote>}
         {others.length > 0 && (
           <div className="rp-note" role="status">
             <p><b>{room?.short}</b> has {others.map(p => `${p.name} (${dates(p.from, p.to)})`).join(', ')}.</p>

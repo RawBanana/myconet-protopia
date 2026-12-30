@@ -12,7 +12,8 @@ import { BOOKED, EARLY, STATUS_LABEL, statusOf, type Status } from '../lib/stage
 import type { ContactRow } from './contacts-server'
 import type { Ctx } from './ContactsTable'
 import { CalendarBoard } from './CalendarBoard'
-import { addDays, dates, fullName, money } from '../lib/show'
+import { whoIsThere, type Retreat, type Staying } from '../lib/retreats'
+import { addDays, dates, fullName, money, partyName } from '../lib/show'
 import { legsOf, type Leg } from '../lib/rooms'
 import type { StayPersonRow, StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
@@ -65,13 +66,24 @@ const NO_ROOM = ''
 const holds = (k: Kind) => k !== 'request'
 const on = (s: Seg, night: string) => s.from <= night && night < s.to
 
+/** Every stay with its dates, as a retreat's window lists them */
+function staying(data: StaysData, peopleOf: Map<string, StayPersonRow[]>): Staying[] {
+  const roomName = new Map(data.rooms.map(r => [r.id, r.name])), type = new Map(data.staff.map(s => [s.stay_id, s.guest_type ?? null]))
+  return data.stays.flatMap(s => {
+    const k = kindOf(s), legs = legsOf(s, data.plans)
+    if (!k || s.stage === 'left' || !s.check_in || !s.check_out) return []
+    return [{ stayId: s.id, name: partyName(peopleOf.get(s.id) ?? []), people: Math.max(1, peopleOf.get(s.id)?.length ?? 0), from: s.check_in, to: s.check_out, type: type.get(s.id) ?? null, request: k === 'request',
+      room: [...new Set(legs.map(l => (l.item ? roomName.get(l.item) : null)).filter(Boolean))].join(', ') || null, roomed: legs.length > 0 && legs.every(l => !!l.item) }]
+  })
+}
+
 /**
  * The Calendar (Bookings' page): the team sheet's Availability and Occupancy tabs, a month with one row per bed, grouped by kind of
  * room with free beds per group, requests as "?Name" (can be hidden), bars in their status's colour that open the
  * person's side panel. The data is worked out here; CalendarBoard draws it and filters it.
  */
-export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx }: {
-  data: StaysData; peopleOf: Map<string, StayPersonRow[]>; loose: LooseBooking[]; month: string; today: string; rows: ContactRow[]; ctx: Ctx
+export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx, retreats }: {
+  data: StaysData; peopleOf: Map<string, StayPersonRow[]>; loose: LooseBooking[]; month: string; today: string; rows: ContactRow[]; ctx: Ctx; retreats: Retreat[]
 }) {
   // Three months from the chosen one, so the Calendar scrolls sideways to later dates (Sonia, 29 Nov: "cannot scroll
   // to the side to reveal more dates"); the arrows still move it a month at a time.
@@ -86,12 +98,13 @@ export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx }: {
   const losing = all.filter(x => x.kind === 'request' && x.itemId && all.some(o => o !== x && o.itemId === x.itemId && holds(o.kind) && o.from < x.to && x.from < o.to))
   const roomName = new Map(rooms.map(r => [r.id, r.name]))
   const keys = new Set(all.map(x => x.rowKey).filter(Boolean))
+  const stays = retreats.length ? staying(data, peopleOf) : []
   return (
     <CalendarBoard month={month} monthLabel={monthName(month)} rangeLabel={`${monthName(month).split(' ')[0]} to ${monthName(third)}`} prev={prevMonth(month)} next={nextMonth(month)} prevLabel={monthName(prevMonth(month)).split(' ')[0]} nextLabel={monthName(nextMonth(month)).split(' ')[0]}
       days={days} today={today} rooms={rooms} groups={ROOM_GROUPS}
       segs={all.map(x => ({ key: x.key, itemId: x.itemId, from: x.from, to: x.to, request: x.kind === 'request', name: x.name, title: x.title, status: x.status, stayId: x.stayId, rowKey: x.rowKey, stage: x.stage, legs: x.legs, leg: x.leg }))}
       losing={losing.map(x => ({ key: x.key, name: x.name, dates: dates(x.from, x.to), room: roomName.get(x.itemId) ?? '', stayId: x.stayId }))}
-      rows={rows.filter(r => keys.has(r.key))} ctx={ctx} />
+      rows={rows.filter(r => keys.has(r.key))} ctx={ctx} retreats={retreats.map(r => ({ ...r, ...whoIsThere(r, stays) }))} />
   )
 }
 
