@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button, EmptyState, Result } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import { readAmount, type Board, type Currency } from './ops'
-import { findPrices, KINDS, PER, perLabel, priceWords, type DriverPrice, type Kind, type Per } from './driver'
+import { findPrices, KINDS, PER, perLabel, priceWords, type DriverPrice, type Kind, type Per } from './driver.ts'
 import { MoneyInput, useAct } from './ShoppingPage'
 
 /** What the driver charges: look it up, ask for one that's missing; the team fills in and changes prices */

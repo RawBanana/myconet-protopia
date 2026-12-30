@@ -8,8 +8,8 @@ import { byTrip, CATEGORIES, catLabel, readAmount, whenWords, type Board, type C
 import Bulk from './BulkList'
 import { byStore, type Staple } from './bulk'
 import Deliveries from './Deliveries'
-import Driver from './Driver'
-import type { DriverPrice } from './driver'
+import Driver from './Driver.tsx'
+import type { DriverPrice } from './driver.ts'
 import { Costs, Stock } from './Costs'
 import './shopping.css'
 

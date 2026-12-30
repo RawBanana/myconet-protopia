@@ -5,7 +5,7 @@ import { moduleOn } from '@/core/lib/modules'
 import { EmptyState, PageHeader } from '@/core/components/v4'
 import ShoppingPage from '@/modules/shopping/ShoppingPage'
 import type { Staple } from '@/modules/shopping/bulk'
-import type { DriverPrice } from '@/modules/shopping/driver'
+import type { DriverPrice } from '@/modules/shopping/driver.ts'
 import type { Board } from '@/modules/shopping/ops'
 
 export const dynamic = 'force-dynamic'

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fmtDate } from '@/core/lib/format'
 import { moduleOn } from '@/core/lib/modules'
-import { priceLines, type DriverPrice } from '@/modules/shopping/driver'
+import { priceLines, type DriverPrice } from '@/modules/shopping/driver.ts'
 import { addDays, isoDow, mondayOf, readDuties, readWeek, todayIn } from '@/modules/schedule/store'
 
 const DAYS = 8
