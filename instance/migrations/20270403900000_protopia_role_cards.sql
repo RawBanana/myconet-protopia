@@ -7,7 +7,7 @@
 -- Safe to run again: a page that someone has edited in the portal is left alone.
 
 insert into public.playbook_pages (slug, section, title, summary, audience, sort, body) values
-  ('role-kitchen-cleaning-crew', 'Role cards', 'Kitchen cleaning crew', '3 people a day, every day, about 1.5 to 2.5 hours a day.', 'everyone', 91, $pb$## When
+  ('role-kitchen-cleaning-crew', 'Role cards', 'Kitchen cleaning crew', '2 people a day (3 when more than 20 people are here), every day, about 1.5 to 2.5 hours a day.', 'everyone', 91, $pb$## When
 
 - **Monday to Friday:** after lunch (2:00 to 2:45 PM) and after dinner (7:00 to 7:45 PM)
 - **Saturday and Sunday:** after brunch (11:30 AM to 12:15 PM) and after dinner (7:00 to 7:45 PM)
@@ -68,7 +68,7 @@ insert into public.playbook_pages (slug, section, title, summary, audience, sort
 6. Throw out the trash when it’s half full, otherwise it starts smelling.
 7. **Once a week:** wipe down the shower.
 8. **Twice a week:** sweep the pathway to the bathrooms.$pb$),
-  ('role-yoga-shala', 'Role cards', 'Yoga shala', '1 person, 4 days a week, about half an hour a day.', 'everyone', 97, $pb$> Use the right towels and cleaning spray on all surfaces.
+  ('role-yoga-shala', 'Role cards', 'Yoga shala', '1 person, Monday, Wednesday and Friday, about half an hour a day.', 'everyone', 97, $pb$> Use the right towels and cleaning spray on all surfaces.
 
 ## What to do
 
@@ -83,7 +83,7 @@ insert into public.playbook_pages (slug, section, title, summary, audience, sort
 
 1. Sweep all walkways around the dorms, the path to the main bathrooms and the path to the Honey House.
 2. **Once a week:** sweep the male and female dorms, and mop the dorm floors.$pb$),
-  ('role-dorm-bathrooms', 'Role cards', 'Dorm bathroom lead', '2 people, every day, about half an hour a day.', 'everyone', 99, $pb$> You must be trained before taking this role.
+  ('role-dorm-bathrooms', 'Role cards', 'Dorm bathroom lead', '1 person, Monday to Saturday, about half an hour a day.', 'everyone', 99, $pb$> You must be trained before taking this role.
 
 ## What to do
 
@@ -95,7 +95,7 @@ insert into public.playbook_pages (slug, section, title, summary, audience, sort
 6. Sweep the bathroom floors.
 7. Remove the bugs from the walls.
 8. Throw out the trash when it’s half full, otherwise it starts smelling.
-9. **Mopping:** volunteer 1 mops on Wednesday, volunteer 2 mops on Saturday.
+9. **Wednesday and Saturday:** mop the floors.
 10. Wash your hands after cleaning the bathroom, every time! :)$pb$),
   ('role-garden-gnome', 'Role cards', 'Garden gnome, chickens and compost', '2 people, Monday, Wednesday, Friday and Sunday, about half an hour a day.', 'everyone', 100, $pb$## What to do
 
