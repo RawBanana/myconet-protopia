@@ -14,6 +14,8 @@ import { addDays, dates, day, daysBetween } from '../lib/show'
 import { GapWords, hasGap, NightStrip } from './RoomFit'
 import { fitIn, othersIn, planEnds, planMove, samePlan, worst, type Leg } from '../lib/rooms'
 import { BOOKED, type Stage } from '../lib/stages'
+import { wholeHit, type Retreat } from '../lib/retreats'
+import { RetreatNote } from './Retreats'
 import { ROOM_GROUPS } from '../lib/room-group'
 import { loadRooms, setRooms, type RoomsNow } from './rooms-client'
 import '../rooms.css'
@@ -31,7 +33,7 @@ const splittable = (who: Mover, today: string) => {
 }
 export interface Done { text: string; stayId: string; name: string; was: Leg[] }
 
-export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover; start: MoveStart; today: string; onClose: () => void; onDone: (d: Done) => void }) {
+export function MoveDialog({ who, start, today, retreats, onClose, onDone }: { who: Mover; start: MoveStart; today: string; retreats?: Retreat[]; onClose: () => void; onDone: (d: Done) => void }) {
   const { legs } = who
   const checkIn = legs[0].from, checkOut = legs[legs.length - 1].to
   const booked = BOOKED.includes(who.stage), here = who.stage === 'on_site' && checkIn < today && today < checkOut
@@ -86,6 +88,8 @@ export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover;
   const onlyDates = start.kind === 'plan'
   const late = who.stage === 'on_site' && next && next[0].from > today
   const same = next && samePlan(next, legs)
+  // New nights of theirs that a retreat has: said, and the team decides
+  const theirs = next && !same ? wholeHit(retreats ?? [], next[0].from, next[next.length - 1].to, { from: checkIn, to: checkOut }) : null
   const ready = !!next && !same && !late && !!now && full.length === 0 && (!canShare || share)
 
   // The drawing: the rooms they have and get, and the days the change can fall on, counted from their arrival
@@ -170,6 +174,7 @@ export function MoveDialog({ who, start, today, onClose, onDone }: { who: Mover;
         {onlyDates && next && !same && <p className="rp-quiet">It was {dates(checkIn, checkOut)}. The agreed price doesn’t change: if it should, change it on the stay.</p>}
         {late && <p className="rp-bad" role="alert">{who.name} is here already, so they can’t arrive after today.</p>}
         {who.stage === 'on_site' && next && next[next.length - 1].to < today && <p className="rp-note">They left already: this marks them as Departed.</p>}
+        {theirs && <RetreatNote r={theirs} />}
         {others.fresh.length > 0 && (
           <div className="rp-note" role="status">
             {others.fresh.map(x => <p key={x.item}><b>{room(x.item)?.short}</b> has {x.people.map(p => `${p.name} (${dates(p.from, p.to)})`).join(', ')}.</p>)}

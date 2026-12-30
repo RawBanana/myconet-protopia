@@ -436,6 +436,22 @@ requests, on the calendars, in the form and on the server (request, change a req
 people on closed days (Approve warns), which is how the event's own guests get in. Only admins set the tick or move the
 event's dates (`private.events_guard_closes_stays`).
 
+## Retreats
+
+A retreat on Bookings (`lib/retreats.ts`, `admin/Retreats.tsx`) is an outside organiser's held or confirmed dates in The
+year (`year_items`), or a calendar event that closes its days; the same one in both places shows once. **They have the whole
+place** (`year_items.whole_place`, `20270502900000_protopia_whole_place.sql`) closes its nights just like the tick on an
+event: `closedDays` reads both. Holding dates doesn't close anything by itself; someone ticks it. Before the column exists,
+the events' closed days and the page still work.
+
+- The calendar has a chip for each one ahead, a row on top and, with the whole place, a shade over every room; free beds
+  read "–" on those nights. Held is dashed, confirmed is solid, the padlock is the whole place.
+- Its window lists who comes for it (stays of the type **Event** on those nights), other guests, requests and the team.
+  "Comes for it" sets that type; "Add someone to it" opens Add someone filled in. Every change has Undo.
+- Adding someone else, or moving a stay, onto those nights says so and still works. Room matching never gives a free bed
+  there by itself, except to the retreat's own people (`match-server.ts`).
+- With a calendar event that closes the days, the days are changed on the event, so the two never differ.
+
 ## Keeping personal data
 
 The database keeps `purge_after` up to date: phone, arrival details and the emergency contact 12 months after the

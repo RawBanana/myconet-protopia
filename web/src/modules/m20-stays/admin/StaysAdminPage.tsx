@@ -16,6 +16,7 @@ import { requestClashes } from '../lib/overlaps'
 import { StaysLocked } from './StaysLocked'
 import { renderCamping } from './camping-server'
 import { loadMatching } from '../lib/match-server'
+import { loadRetreats } from '../lib/closed-days-server'
 import { RoomMatching } from './RoomMatching'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PeopleTabs } from '@/modules/people/PeopleTabs'
@@ -185,15 +186,15 @@ export async function renderBookingsAdmin(view: BookingsView, opts: { month?: st
   }
   const daily = view === 'calendar' || view === 'arrivals'
   // The room bookings with no stay and the people for the side panel don't depend on each other: read them together
-  const [loose, people, matching] = daily ? await Promise.all([looseBookings(gate.supabase, all, tests), loadContacts(gate.supabase, data, false),
-    view === 'calendar' ? loadMatching(gate.supabase as unknown as SupabaseClient) : null]) : [[], [], null]
+  const [loose, people, matching, retreats] = daily ? await Promise.all([looseBookings(gate.supabase, all, tests), loadContacts(gate.supabase, data, false),
+    view === 'calendar' ? loadMatching(gate.supabase as unknown as SupabaseClient) : null, view === 'calendar' ? loadRetreats(gate.supabase) : []]) : [[], [], null, []]
   const shownMonth = opts.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(opts.month) ? opts.month : monthKey(today)
   const ctx = { access: gate.access, today, meetLink: STAY_SETTINGS?.meetLink ?? '', holdDays: STAY_SETTINGS?.holdDays ?? 3 }
   return (
     <div className={`v4-page sty${MANAGE_TABS.some(t => t.key === view) ? '' : ' bk-page'}`}>
       <BookingsHead on={view} counts={counts} />
       {view === 'calendar' && matching && <RoomMatching first={matching} admin={gate.access.admin} />}
-      {view === 'calendar' && <MonthGrid data={data} peopleOf={peopleOf} loose={loose} month={shownMonth} today={today} rows={people} ctx={ctx} />}
+      {view === 'calendar' && <MonthGrid data={data} peopleOf={peopleOf} loose={loose} month={shownMonth} today={today} rows={people} ctx={ctx} retreats={retreats} />}
       {view === 'arrivals' && await (async () => {
         const [{ ready, food }, contacts] = await Promise.all([
           loadFood(gate.supabase, data.people.map(p => p.profile_id).filter(Boolean) as string[]),

@@ -15,6 +15,8 @@
  * Splitting a stay and seeing what fits (Roux, 29 Dec 2026): "Split a stay" turns a press on a bar into a cut on that
  * day; the two parts then move on their own, and nothing is saved until one is dropped and confirmed. While a bar is up,
  * every room shows its nights: free, shared or taken, with who is there and the gaps in words (RoomFit.tsx). Dragging is never the only way: the side panel has the same window.
+ *
+ * A retreat stands in its own row on top; when it has the whole place its nights are shaded in every room (Retreats.tsx).
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -25,11 +27,13 @@ import { ahead, fitIn, planEdge, planShift, samePlan, worst, type InRoom, type L
 import { EARLY, STATUS_LABEL, STATUSES, type Stage, type Status } from '../lib/stages'
 import { AddPerson } from './AddPerson'
 import type { ContactRow } from './contacts-server'
+import type { GuestType } from '../lib/guest-type'
 import type { Ctx } from './ContactsTable'
 import { Fold } from './Fold'
 import { PersonPanel } from './PersonPanel'
 import { MoveDialog, type MoveStart, type Mover } from './RoomPlan'
 import { FitTag, FitWords, gaps, GapWords } from './RoomFit'
+import { RetreatChips, RetreatDialog, RetreatForm, type RetreatView } from './Retreats'
 import { setRooms, undoAdd } from './rooms-client'
 import { stc } from './status-ui'
 import { useKept } from './use-kept'
@@ -85,11 +89,11 @@ function place(g: HTMLElement | null, p: { px: number; py: number; touch: boolea
 /** A bar in two: the icon of "Split a stay" */
 const CutMark = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 8H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4M15 8h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4M12 4v3M12 10.5v3M12 17v3" /></svg>
 
-export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, nextLabel, days, today, rooms, groups, segs, losing, rows, ctx }: {
+export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, nextLabel, days, today, rooms, groups, segs, losing, rows, ctx, retreats }: {
   month?: string; monthLabel: string; rangeLabel: string; prev: string; next: string; prevLabel: string; nextLabel: string
   days: string[]; today: string; rooms: { id: string; name: string; group: string; capacity: number }[]; groups: string[]
   segs: CalSeg[]; losing: { key: string; name: string; dates: string; room: string; stayId: string | null }[]
-  rows: ContactRow[]; ctx: Ctx
+  rows: ContactRow[]; ctx: Ctx; retreats: RetreatView[]
 }) {
   const [group, setGroup] = useState('')
   const [requests, setRequests] = useState(true)
@@ -124,7 +128,19 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const [drag, setDrag] = useState<Drag | null>(null)
   const [lift, setLift] = useState<Lift | null>(null)
   const [ask, setAsk] = useState<{ who: Mover; start: MoveStart } | null>(null)
-  const [adding, setAdding] = useState<{ item?: string; day?: string } | null>(null)
+  const [adding, setAdding] = useState<{ item?: string; day?: string; out?: string; type?: GuestType } | null>(null)
+  // The retreat whose window is open (its key: the lists follow the page when it's read again), or being changed ('' = a new one)
+  const [retreat, setRetreat] = useState<{ key: string; edit?: boolean } | null>(null)
+  const shownRetreat = retreat?.key ? retreats.find(r => r.key === retreat.key) : undefined
+  const retreatsHere = retreats.filter(r => r.from <= days[days.length - 1] && r.to > first)
+  /** The retreat that has every room on this night */
+  const wholeOn = (n: string) => retreatsHere.find(r => r.whole && r.from <= n && n < r.to)
+  // Two on the same days: a line each
+  const retreatLanes = useMemo(() => {
+    const ends: string[] = []
+    return new Map(retreats.map(r => { let i = ends.findIndex(e => e <= r.from); if (i < 0) i = ends.length; ends[i] = r.to; return [r.key, i] }))
+  }, [retreats])
+  const isGuest = (stayId: string) => retreats.some(r => r.guests.some(g => g.stayId === stayId))
   const [said, setSaid] = useState<Said | null>(null)
   const [saving, setSaving] = useState(false)
   const ghost = useRef<HTMLDivElement>(null)
@@ -182,7 +198,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   // The new dates run into someone, in whichever of their rooms
   const datesClash = (dragPlan ?? liftPlan)?.map(l => l.item).filter((x, i, a): x is string => !!x && a.indexOf(x) === i).flatMap(trial) ?? []
   const done = (text: string, undo?: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
-    setAsk(null); setAdding(null); setCut(null); setCutting(false)
+    setAsk(null); setAdding(null); setRetreat(null); setCut(null); setCutting(false)
     setSaid({ tone: 'good', text, undo: undo && (() => {
       setSaving(true); setSaid(null)
       void undo().then(r => { setSaving(false); setSaid(r.ok ? { tone: 'good', text: 'Put back as it was' } : { tone: 'bad', text: `Not undone: ${r.error}` }); router.refresh() })
@@ -336,6 +352,12 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
     return out
   }, [rooms, drawn])
 
+  /** Free beds on a night. None for anyone else while a retreat has the whole place */
+  const count = (d: string, i: number, n: number, cls = '') => {
+    const whose = wholeOn(d)
+    return <span key={d} className={`mg-n${whose ? ' rt-n' : cls}`} title={whose?.title} style={{ gridColumn: i + 2 }}>{whose ? '–' : n}</span>
+  }
+
   /** One bed's nights: its bars, and free nights an admin clicks to add someone */
   function bedRow(id: string, name: string) {
     const { segs: placed, lines, shared } = lanesOf.get(id) ?? { segs: [], lines: 1, shared: false }
@@ -410,6 +432,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
         <button type="button" className="ct-chip" onClick={() => fold(allFolded ? [...folded].filter(g => !groupsHere.includes(g)) : [...folded, ...groupsHere.filter(g => !folded.has(g))])}>{allFolded ? 'Open all' : 'Fold all'}</button>
         {ctx.access.admin && <button type="button" className="ct-chip ct-chip--go mg-add" onClick={() => setAdding({})}><Icon name="plus" size={14} /> Add someone</button>}
         {ctx.access.admin && <button type="button" className={`ct-chip mg-add${cutting ? ' on' : ''}`} aria-pressed={cutting} onClick={() => { setCut(null); setAim(null); setSaid(null); setCutting(!cutting) }}><CutMark /> Split a stay</button>}
+        {ctx.access.admin && <button type="button" className="ct-chip mg-add" onClick={() => setRetreat({ key: '', edit: true })}><Icon name="lock" size={14} /> Add a retreat</button>}
         <details className="mg-keybox">
           <summary className="ct-chip"><Icon name="info" size={14} /> Colours and tips</summary>
           <div className="mg-keybox__in">
@@ -421,6 +444,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           </div>
         </details>
       </div>
+      <RetreatChips list={retreats} onOpen={r => setRetreat({ key: r.key })} />
       {/* Only while something is happening: it floats, so the calendar doesn't jump */}
       <div className="mg-says" role="status" aria-live="polite">
         {(dragPlan || lift || saving || said || cutting || cutSeg) && (
@@ -463,6 +487,18 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
               </span>
             })}
           </div>
+          {retreatsHere.length > 0 && (
+            <div className="mg-row mg-row--rt">
+              <span className="mg-room"><span>Retreats</span></span>
+              {retreatsHere.map(r => (
+                <button key={r.key} type="button" className={`rt-bar rt-bar--${r.status}${r.from < first ? ' cut-l' : ''}`} style={{ gridColumn: `${col(r.from) + 2} / ${Math.max(col(r.from) + 1, col(r.to)) + 2}`, gridRow: (retreatLanes.get(r.key) ?? 0) + 1 }}
+                  title={`${r.title} · ${dates(r.from, r.last)}`} onClick={() => setRetreat({ key: r.key })}>
+                  <span>{r.whole && <Icon name="lock" size={12} />}<span translate="no">{r.title}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+          {retreatsHere.filter(r => r.whole).map(r => <span key={r.key} className={`rt-shade rt-shade--${r.status}`} aria-hidden="true" style={{ ['--from' as string]: col(r.from), ['--nights' as string]: col(r.to) - col(r.from) }} />)}
           {/* People booked or here with no room: on top until they're dragged onto one */}
           {!group && (lanesOf.get(NO_ROOM)?.segs.length || lift) ? (
             <div className="mg-block">
@@ -480,7 +516,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
                       <Icon name="down" size={14} /><span>{g} <small>{list.length} {list.length === 1 ? 'bed' : 'beds'} · available</small></span>
                     </button>
                   </span>
-                  {days.map((d, i) => { const n = free(list, d, false); return <span key={d} className={`mg-n${n === 0 ? ' full' : ''}`} style={{ gridColumn: i + 2 }}>{n}</span> })}
+                  {days.map((d, i) => { const n = free(list, d, false); return count(d, i, n, n === 0 ? ' full' : '') })}
                 </div>
                 {!folded.has(g) && list.map(r => bedRow(r.id, r.name))}
               </div>
@@ -488,12 +524,12 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           })}
           <div className="mg-row mg-row--sum">
             <span className="mg-room">Available beds{group ? `: ${group}` : ''}</span>
-            {days.map((d, i) => <span key={d} className="mg-n" style={{ gridColumn: i + 2 }}>{free(rooms.filter(r => !group || r.group === group), d, false)}</span>)}
+            {days.map((d, i) => count(d, i, free(rooms.filter(r => !group || r.group === group), d, false)))}
           </div>
           {requests && (
             <div className="mg-row mg-row--sum">
               <span className="mg-room">Available if requests book</span>
-              {days.map((d, i) => <span key={d} className="mg-n" style={{ gridColumn: i + 2 }}>{free(rooms.filter(r => !group || r.group === group), d, true)}</span>)}
+              {days.map((d, i) => count(d, i, free(rooms.filter(r => !group || r.group === group), d, true)))}
             </div>
           )}
         </div>
@@ -511,8 +547,11 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
       {row && <PersonPanel key={open?.stayId ?? open?.key} docked r={row} ctx={ctx} stayId={open?.stayId ?? undefined} onClose={() => setOpen(null)} />}
       {lift && liftSeg && <div ref={ghost} className={`mg-ghost ${stc(liftSeg.status)}`} aria-hidden="true">{liftSeg.name}<small>{liftPlan ? dates(liftPlan[0].from, liftPlan[liftPlan.length - 1].to) : away ? roomShort(lift.over) : liftSeg.piece ? dates(liftSeg.from, liftSeg.to) : null}</small>
         {away && lift.over && liftSpan && <FitWords list={trial(lift.over)} />}{liftPlan && datesClash.length > 0 && <FitWords list={datesClash} />}</div>}
-      {ask && <MoveDialog who={ask.who} start={ask.start} today={today} onClose={() => setAsk(null)} onDone={d => done(d.text, () => setRooms(d.stayId, d.was, true))} />}
-      {adding && <AddPerson start={adding} today={today} onClose={() => setAdding(null)} onDone={d => done(d.text, () => undoAdd(d.stayId))} />}
+      {ask && <MoveDialog who={ask.who} start={ask.start} today={today} retreats={isGuest(ask.who.stayId) ? undefined : retreats} onClose={() => setAsk(null)} onDone={d => done(d.text, () => setRooms(d.stayId, d.was, true))} />}
+      {adding && <AddPerson start={adding} today={today} retreats={retreats} onClose={() => setAdding(null)} onDone={d => done(d.text, () => undoAdd(d.stayId))} />}
+      {shownRetreat && !retreat?.edit && <RetreatDialog r={shownRetreat} admin={ctx.access.admin} onClose={() => setRetreat(null)} onEdit={() => setRetreat({ key: shownRetreat.key, edit: true })} onSaved={done}
+        onAdd={() => { setRetreat(null); setAdding({ day: shownRetreat.from, out: shownRetreat.last > shownRetreat.from ? shownRetreat.last : shownRetreat.to, type: 'event' }) }} />}
+      {retreat?.edit && (shownRetreat || !retreat.key) && <RetreatForm r={shownRetreat ?? null} all={retreats} onClose={() => setRetreat(null)} onSaved={done} />}
     </div>
   )
 }

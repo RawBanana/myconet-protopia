@@ -10,6 +10,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { aiReady, askJson } from '@/modules/brain/ai'
 import { kindOfChange, matchRooms, movesKey, planKey, type Answer, type Kind, type MatchRoom, type MatchStay, type Mode, type Option, type World } from './match-rooms'
+import { closedHit } from './closed-days'
+import { closedDays } from './closed-days-server'
 import { isCampsite } from './room-group'
 import { kindLabel, roomKind } from './room-kinds'
 import { legsOf, type StayRoomRow } from './rooms'
@@ -30,7 +32,7 @@ const OWN_PLACE = ['team', 'staff']
 
 async function read(db: SupabaseClient) {
   const today = todayKey()
-  const [items, stays, plans, held, people, staff, keeps, settings, open, past, asks, print] = await Promise.all([
+  const [items, stays, plans, held, people, staff, keeps, settings, open, past, asks, print, closed] = await Promise.all([
     db.from('booking_items').select('id, name, code, tags, capacity, is_active').eq('category', 'accommodation'),
     db.from('stays').select('id, item_id, check_in, check_out, stage, hold_until, wish').in('stage', BOOKED).gt('check_out', today).limit(1000),
     db.from('stay_rooms').select('stay_id, starts_on, ends_on, item_id, booking_id').limit(3000),
@@ -43,6 +45,7 @@ async function read(db: SupabaseClient) {
     db.from('room_suggestions').select('for_stay, was_key, want, changes, moves_key').in('status', ['no', 'undone']).limit(1000),
     db.from('room_asks').select('stay_id, want, by'),
     db.rpc('room_match_print'),
+    closedDays(db as never),
   ])
   const bad = [items, stays, plans, held, people, staff, keeps, settings, open, past, asks, print].find(r => r.error)
   if (bad?.error) throw new Error(bad.error.message)
@@ -73,7 +76,7 @@ async function read(db: SupabaseClient) {
     .map(b => ({ item: b.item_id, from: b.starts_at.slice(0, 10), to: b.ends_at.slice(0, 10) }))
   const tests = testStayIds(list, (people.data ?? []) as never[], await testProfiles(db as never, today))
   return {
-    world, label, tests, print: print.data as string, settings: settings.data as MatchSettings, open: (open.data ?? []) as Open[], past: (past.data ?? []) as Past[], asks: (asks.data ?? []) as Ask[],
+    world, label, tests, closed, print: print.data as string, settings: settings.data as MatchSettings, open: (open.data ?? []) as Open[], past: (past.data ?? []) as Past[], asks: (asks.data ?? []) as Ask[],
     type: new Map((staff.data ?? []).map(x => [x.stay_id as string, x.guest_type as string | null])), wish: new Map(list.map(s => [s.id, s.wish])),
     name: (id: string) => { const p = party.get(id) ?? []; return (p.find(x => x.is_booker) ?? p[0])?.first_name ?? 'A guest' },
   }
@@ -187,6 +190,8 @@ export async function runMatching(db: SupabaseClient, only?: string): Promise<Ma
       // Someone who has a room asked about by a person waits for that person's yes; a free bed of the kind that was said doesn't
       const auto = !!o && (!ask || (kind === 'give' && !!ask.want)) && r.settings[kind] === 'auto' && !r.tests.has(s.id)
         && (kind !== 'give' || (o.changes === 0 && !OWN_PLACE.includes(r.type.get(s.id) ?? '')))
+        // Nights when a retreat has the whole place: a free bed is the retreat's, so the team says who gets it
+        && (r.type.get(s.id) === 'event' || !o.moves.some(m => m.now.some(l => closedHit(r.closed, { checkIn: l.from, checkOut: l.to }))))
       // The same answer as last time keeps its words, and its place in the list
       const keys = new Set(a.options.map(x => movesKey(x.moves)))
       const same = !!before && before.was_key === was && (o ? keys.has(before.moves_key) : before.moves_key === mk)
