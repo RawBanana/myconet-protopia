@@ -45,8 +45,17 @@ export const PLACEHOLDER: Record<GapKind, string> = {
 /** The words data_gap_answer understands for a diet (private.gap_read_diet) */
 export const DIETS = [
   { value: 'everything', label: 'Everything' }, { value: 'vegetarian', label: 'Vegetarian' }, { value: 'vegan', label: 'Vegan' },
-  { value: 'gluten free', label: 'Gluten free' }, { value: 'vegetarian and gluten free', label: 'Vegetarian, gluten free' }, { value: 'vegan and gluten free', label: 'Vegan, gluten free' },
+  { value: 'gluten free', label: 'Gluten free' }, { value: 'dairy free', label: 'Dairy free' },
 ]
+/** Several diets at once ("vegan and gluten free"); Everything stands alone, and vegan replaces vegetarian */
+export function toggleDietWord(value: string, word: string): string {
+  const now = value ? value.split(' and ') : []
+  if (word === 'everything') return now.includes('everything') ? '' : 'everything'
+  let next = now.includes(word) ? now.filter(w => w !== word) : [...now.filter(w => w !== 'everything'), word]
+  if (word === 'vegan' && next.includes('vegan')) next = next.filter(w => w !== 'vegetarian')
+  if (word === 'vegetarian' && next.includes('vegetarian')) next = next.filter(w => w !== 'vegan')
+  return DIETS.map(d => d.value).filter(w => next.includes(w)).join(' and ')
+}
 
 const GROUPS = [
   { key: -1, title: 'Prices and payments' },

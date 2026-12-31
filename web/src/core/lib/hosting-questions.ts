@@ -22,12 +22,13 @@ export const DAILY_WORK: { id: DailyWork; label: string }[] = [
   { id: 'full_time', label: 'Yes, full-time' },
 ]
 
-export type Diet = 'none' | 'vegetarian' | 'vegan' | 'gluten_free' | 'other'
+export type Diet = 'none' | 'vegetarian' | 'vegan' | 'gluten_free' | 'dairy_free' | 'other'
 export const DIETS: { id: Diet; label: string }[] = [
   { id: 'none', label: 'No restrictions' },
   { id: 'vegetarian', label: 'Vegetarian' },
   { id: 'vegan', label: 'Vegan' },
   { id: 'gluten_free', label: 'Gluten-free' },
+  { id: 'dairy_free', label: 'Dairy-free' },
   { id: 'other', label: 'Other' },
 ]
 

@@ -107,6 +107,7 @@ export const LENSES: Lens[] = [
     { key: 'vegetarian', label: 'Vegetarian', who: diet('vegetarian') },
     { key: 'vegan', label: 'Vegan', who: diet('vegan') },
     { key: 'gluten', label: 'Gluten-free', who: diet('gluten_free') },
+    { key: 'dairy', label: 'Dairy-free', who: diet('dairy_free') },
     { key: 'allergy', label: 'Allergies', who: (p, t) => eats(p, t) && hasAllergy(p), alert: true },
     { key: 'noanswer', label: 'Haven’t told us', who: (p, t) => eats(p, t) && !p.food?.answered, alert: true },
   ] },

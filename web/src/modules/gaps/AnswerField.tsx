@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/core/components/v4'
 import { ComboBox } from '@/core/components/v4/ComboBox'
-import { DIETS, KIND_LABEL, LEADS, PLACEHOLDER, type GapKind, type Person } from './store'
+import { DIETS, toggleDietWord, KIND_LABEL, LEADS, PLACEHOLDER, type GapKind, type Person } from './store'
 
 export async function gapCall(body: Record<string, unknown>): Promise<{ error?: string; status?: string; made?: string; label?: string }> {
   const res = await fetch('/api/data-gaps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -23,12 +23,15 @@ const QUICK: Partial<Record<GapKind, { text: string; label: string }[]>> = {
 
 /** The field for one kind of fact: a list, a day, a person or a box to type in */
 export function ValueInput({ kind, value, onChange, label, people, disabled }: { kind: GapKind; value: string; onChange: (v: string) => void; label: string; people?: Person[]; disabled?: boolean }) {
-  if (kind === 'diet') return (
-    <select aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>
-      <option value="">Choose…</option>
-      {DIETS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-    </select>
-  )
+  if (kind === 'diet') {
+    const on = value ? value.split(' and ') : []
+    return (
+      <div className="gap-diets" role="group" aria-label={label}>
+        {DIETS.map(d => <button key={d.value} type="button" aria-pressed={on.includes(d.value)} disabled={disabled}
+          onClick={() => onChange(toggleDietWord(value, d.value))}>{d.label}</button>)}
+      </div>
+    )
+  }
   if (LEADS.includes(kind) && people?.length) return (
     <ComboBox className="gap-who" options={people.map(p => ({ value: p.id, label: p.name }))} value={value} onChange={onChange} label="Choose a person" searchLabel="Search people" disabled={disabled} />
   )
