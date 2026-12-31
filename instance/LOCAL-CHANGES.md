@@ -17,7 +17,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 
 ## 2026-12-31 — Leads with a timeline (Claude, for Roux)
 - What: everyone new becomes a lead by themselves, and someone's page has one timeline of everything with them. How: `web/src/modules/people/README.md`.
-- Files: `web/src/modules/people/`, `web/src/app/people/`, `web/src/modules/inbox/` (`Inbox.tsx`, `PersonPanel.tsx`), `web/src/app/admin/inbox/page.tsx`, `web/src/modules/m20-stays/admin/AddPerson.tsx`, `web/src/core/components/LiveRefresh.tsx`, `web/src/core/lib/places.ts`, `instance/config.jsonc`, `instance/migrations/20270507900000_protopia_leads.sql`, `supabase/tests/leads-boundary.sql`.
+- Files: `web/src/modules/people/`, `web/src/app/people/`, `web/src/modules/inbox/` (`Inbox.tsx`, `PersonPanel.tsx`), `web/src/app/admin/inbox/page.tsx`, `web/src/modules/m20-stays/admin/AddPerson.tsx`, `web/src/core/components/LiveRefresh.tsx`, `web/src/core/lib/places.ts`, `instance/config.jsonc`, `instance/migrations/20270507900000_protopia_leads.sql`, `instance/migrations/20270511900000_protopia_leads_list_faster.sql`, `supabase/tests/leads-boundary.sql`.
 
 ## 2026-12-30 — Whole place, or alongside co-living (Claude, for Roux)
 - What: each retreat says who has the place, on Bookings and The year; "not decided yet" is its own state. How: `web/src/modules/m20-stays/README.md`, "Retreats".

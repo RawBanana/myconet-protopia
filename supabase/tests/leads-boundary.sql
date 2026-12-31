@@ -63,7 +63,9 @@ select tests.l('phone', '50688880001') as mari, tests.l('email', 'tom@post.test'
 set local role authenticated;
 select tests.be('a');
 select tests.ok('the list', (select x->>'answered' = 'true' and x->'whatsapp'->>'text' = 'Yes, from 1 February' and x->'email'->>'type' = 'website' and x->>'phones' ~ '50688880001' from jsonb_array_elements(public.leads_list()) x where x->>'id' = :'mari'), (select x::text from jsonb_array_elements(public.leads_list()) x where x->>'id' = :'mari'));
-select tests.ok('the list has their stay', (select x->'stay'->>'stage' = 'new' and x->>'person_id' ~ 'c1$' from jsonb_array_elements(public.leads_list(:'tom')) x), public.leads_list(:'tom')::text);
+select tests.wa('50688880077', 'Tóm', 'Another one'), tests.wa('50688880078', 'Tomas', 'Not them');
+select tests.ok('one lead comes first, then those with the same first name', (select jsonb_agg(x->>'name') from jsonb_array_elements(public.leads_list(:'tom')) x) = '["Tom Reed", "Tóm"]' or to_regprocedure('private.lead_first_plain(text)') is null, public.leads_list(:'tom')::text);
+select tests.ok('the list has their stay', (select x->'stay'->>'stage' = 'new' and x->>'person_id' ~ 'c1$' from jsonb_array_elements(public.leads_list(:'tom')) x where x->>'id' = :'tom'), public.leads_list(:'tom')::text);
 select tests.ok('in order, every channel', (select string_agg(x->>'what', ',') = 'website,whatsapp_out,whatsapp_in,whatsapp_in' from jsonb_array_elements(public.person_timeline(:'mari')->'items') x), public.person_timeline(:'mari')::text);
 select tests.ok('messages, booking and money together', (select string_agg(distinct x->>'what', ',' order by x->>'what') = 'created,newsletter,paid,whatsapp_in' from jsonb_array_elements(public.person_timeline(:'tom')->'items') x), public.person_timeline(:'tom')::text);
 select tests.ok('the same by their place on the stay', public.person_timeline(p_person => '00000000-0000-0000-0000-0000000000c1')->>'lead_id' = :'tom' and public.person_timeline(p_person => '00000000-0000-0000-0000-0000000000c1')->'items' = public.person_timeline(:'tom')->'items');

@@ -7,6 +7,7 @@
 - **Where someone stands isn't stored.** `leadState` works it out from their stay, their account and who has written. Only "not a lead" and "not interested" are kept,
   and someone who wasn't interested opens again by themselves when they write.
 - **Two leads become one** when a booking, a form or someone on the team gives a number or email the other has. Two portal accounts never do, nor a couple with one phone.
+- **One person's page never reads the whole list.** `leads_list(id)` gives that lead and the few with the same first name. A new column there: read its table once for the list, never per lead.
 - **The same person twice?** `alike` guesses by name and `SamePerson` (`LeadActs.tsx`) shows them side by side on a person's page. Someone presses the button; names alone
   never join anyone. It can't be undone.
 - **The timeline** (`public.person_timeline`, `Timeline.tsx`) is read when a page opens, the newest 60 first, and never for the list. Admins get everything; the

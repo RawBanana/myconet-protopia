@@ -4,7 +4,7 @@ import { alike, findLeads, joining, leadHref, leadName, leadState, messageLine, 
 import { byDay, join, tell, type TimelineItem } from './timeline-words.ts'
 
 const lead = (o: Partial<Lead> = {}): Lead => ({
-  id: 'l1', name: 'Mara Vela', source: 'whatsapp', first_seen_at: '2026-12-01T10:00:00Z', last_seen_at: '2026-12-01T10:00:00Z', closed_as: null, closed_at: null, phones: ['50600000001'], emails: ['mara@example.org'],
+  id: 'l1', name: 'Nilda Vela', source: 'whatsapp', first_seen_at: '2026-12-01T10:00:00Z', last_seen_at: '2026-12-01T10:00:00Z', closed_as: null, closed_at: null, phones: ['50600000001'], emails: ['nilda@example.org'],
   instagram: null, profile_id: null, role: null, avatar_url: null, presence: null, person_id: null, stay: null, labels: [], whatsapp: null, email: null, answered: false, ...o,
 })
 const msg = (at: string, inbound: boolean, type = 'text') => ({ at, in: inbound, type, text: 'Hola' })
@@ -47,17 +47,17 @@ test('opens the one page of that person', () => {
 })
 test('has something to call them by', () => {
   assert.equal(leadName(lead({ name: null })), '+50600000001')
-  assert.equal(leadName(lead({ name: null, phones: [] })), 'mara@example.org')
+  assert.equal(leadName(lead({ name: null, phones: [] })), 'nilda@example.org')
   assert.equal(leadName(lead({ name: null, phones: [], emails: [] })), 'No name yet')
 })
 test('is found by name, email, or part of a number written with spaces', () => {
   const list = [lead(), lead({ id: 'l2', name: 'Otto', phones: ['4900000002'], emails: [] })]
-  assert.deepEqual(findLeads(list, 'vela mar').map(l => l.id), ['l1'])
+  assert.deepEqual(findLeads(list, 'vela nil').map(l => l.id), ['l1'])
   assert.deepEqual(findLeads(list, '+49 0000').map(l => l.id), ['l2'])
 })
 test('offers who could be the same person, and never two accounts', () => {
-  const me = lead({ name: 'Mara Véla', profile_id: 'u1' })
-  const list = [me, lead({ id: 'full', name: 'mara vela' }), lead({ id: 'first', name: 'Mara' }), lead({ id: 'other', name: 'Mara Stone' }), lead({ id: 'account', profile_id: 'u2' }), lead({ id: 'nameless', name: null })]
+  const me = lead({ name: 'Nilda Véla', profile_id: 'u1' })
+  const list = [me, lead({ id: 'full', name: 'nilda vela' }), lead({ id: 'first', name: 'Nilda' }), lead({ id: 'other', name: 'Nilda Stone' }), lead({ id: 'account', profile_id: 'u2' }), lead({ id: 'nameless', name: null })]
   assert.deepEqual(alike(list, me).map(l => l.id), ['full', 'first'])
   assert.deepEqual(alike(list, lead({ id: 'x', name: null })), [])
 })
