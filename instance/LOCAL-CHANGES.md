@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-30 — Whole place, or alongside co-living (Claude, for Roux)
+- What: each retreat says who has the place, on Bookings and The year; "not decided yet" is its own state. How: `web/src/modules/m20-stays/README.md`, "Retreats".
+- Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `retreats.css`), `web/src/modules/year/` (`YearClient.tsx`, `lib.ts`, `year.css`), `web/src/app/calendar/year/page.tsx`, `instance/migrations/20270503900000_protopia_whole_place_undecided.sql`, `web/src/core/i18n/dict/es.json`.
+
 ## 2026-12-30 — Retreats on Bookings (Claude, for Roux)
 - What: a row, a shade and a window for each retreat on the bookings calendar, and "They have the whole place", which closes its nights to new requests. How: `web/src/modules/m20-stays/README.md`, "Retreats".
 - Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `lib/closed-days-server.ts`, `lib/match-server.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `admin/SheetViews.tsx`, `admin/AddPerson.tsx`, `admin/RoomPlan.tsx`, `retreats.css`), `instance/migrations/20270502900000_protopia_whole_place.sql`, `web/src/core/i18n/dict/es.json`.
@@ -47,6 +51,11 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - What: cards sorted by their step, overrides with who and why, questions about what has no place. How: `web/src/modules/m07-ops/README.md`.
 - Files: `web/src/modules/m07-ops/`, `web/src/modules/gaps/`, `web/src/app/operations/page.tsx`,
   `instance/migrations/20270419900000_protopia_board_order.sql` (run it first).
+
+## 2026-12-30 — Chat: every kind of group, chats between two, blocking (Claude, for Roux)
+- What: private, open, outside and announcement groups, a group's link, a chat with one person, blocking. How: `web/src/modules/chat/README.md`.
+- Files: `web/src/modules/chat/`, `web/src/app/chat/`, `web/src/app/auth/login/page.tsx`, `web/src/app/auth/callback/route.ts`,
+  `web/src/core/components/shell/AppShell.tsx`, `web/src/modules/m05-join/JoinNow.tsx`, `instance/migrations/20270504900000_protopia_chat_group_kinds.sql` (run it first).
 
 ## 2026-12-29 — Chat: what needs someone shows in the inbox (Claude, for Roux)
 - What: unanswered questions, problems and requests from the topics the portal may read, in Admin › Inbox. How: `web/src/modules/chat/README.md`.
@@ -504,3 +513,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: part of Protopia's living brain.
 - Files: `web/src/modules/brain/`, `web/src/app/api/brain/{read,vault,tell}/`, `web/next.config.ts`, `web/public/_headers`.
 - Core later? With the living brain.
+
+## 2026-12-30: What the driver charges (Roux)
+- What: Shopping › Driver, a price list people look up or ask in, also read by the AI chat and WhatsApp.
+- Why only here: part of Protopia's shopping and central tools.
+- Files: `web/src/modules/shopping/`, `web/src/app/shopping/page.tsx`, `web/src/app/api/shopping/route.ts`, `web/src/modules/assistant/lib/live.ts`, `web/src/core/lib/places.ts`, `instance/migrations/20270506900000_protopia_driver_prices.sql`, `supabase/tests/driver-prices.sql`.
+- Core later? With shopping.

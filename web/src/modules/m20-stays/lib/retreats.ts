@@ -1,8 +1,8 @@
 /**
  * Groups who come for days of their own, such as a retreat, on Bookings: seen, named and managed where
  * rooms are given out. Nothing is kept twice: a retreat is an outside organiser's dates in The
- * year (public.year_items, held or confirmed), and `whole_place` closes the place to new requests on its nights
- * (closed-days.ts). A calendar event with "No other guests on these days" counts as one too. Who comes for it is any stay
+ * year (public.year_items, held or confirmed). `whole_place` true closes the place to new requests on its nights
+ * (closed-days.ts), false says it runs alongside co-living, and empty that nobody has decided. A calendar event with "No other guests on these days" counts as one too. Who comes for it is any stay
  * of the type Event on those nights.
  */
 import { closedByEvent } from './closed-days.ts'
@@ -10,10 +10,19 @@ import { closedByEvent } from './closed-days.ts'
 export interface YearRow {
   id: string; title: string; layer: string; status: string; starts_on: string | null; ends_on: string | null
   people: number | null; lead_name: string | null; price: string | null; notes: string | null; event_id: string | null
-  /** Missing until 20270502900000_protopia_whole_place.sql has run */
-  whole_place?: boolean
+  /** Empty = not decided (20270503900000_protopia_whole_place_undecided.sql) */
+  whole_place?: boolean | null
 }
 export interface EventRow { id: string; title: string; starts_at: string; ends_at: string | null }
+
+/** Who has the place on its nights: only them, them and the people who live here or stay anyway, or not decided */
+export type Kind = 'whole' | 'beside' | 'open'
+export const KIND = {
+  whole: { label: 'Whole place', icon: 'lock' },
+  beside: { label: 'Alongside co-living', icon: 'users' },
+  open: { label: 'Not decided yet', icon: 'help' },
+} as const
+export const wholePlace = (k: Kind) => (k === 'open' ? null : k === 'whole')
 
 export interface Retreat {
   key: string
@@ -22,6 +31,8 @@ export interface Retreat {
   from: string; to: string
   /** The last day as people say it */
   last: string
+  kind: Kind
+  /** kind is 'whole': its nights are closed to everyone else */
   whole: boolean
   status: 'held' | 'confirmed'
   /** Its row in The year; null for a calendar event only */
@@ -46,10 +57,11 @@ export function retreatsFrom(items: YearRow[], events: EventRow[], timeZone: str
     if (i.layer !== 'outside' && !i.whole_place && !ev) continue
     if (ev) used.add(ev.e.id)
     const days = ev?.days ?? own
-    out.push({ key: i.id, title: i.title, ...days, last: plus(days.to, -1), whole: !!i.whole_place || !!ev, status: i.status, itemId: i.id, eventId: ev?.e.id ?? null, people: i.people, lead: i.lead_name, price: i.price, notes: i.notes })
+    const kind: Kind = i.whole_place || ev ? 'whole' : i.whole_place === false ? 'beside' : 'open'
+    out.push({ key: i.id, title: i.title, ...days, last: plus(days.to, -1), kind, whole: kind === 'whole', status: i.status, itemId: i.id, eventId: ev?.e.id ?? null, people: i.people, lead: i.lead_name, price: i.price, notes: i.notes })
   }
   for (const { e, days } of closing) {
-    if (!used.has(e.id)) out.push({ key: e.id, title: e.title, ...days, last: plus(days.to, -1), whole: true, status: 'confirmed', itemId: null, eventId: e.id, people: null, lead: null, price: null, notes: null })
+    if (!used.has(e.id)) out.push({ key: e.id, title: e.title, ...days, last: plus(days.to, -1), kind: 'whole', whole: true, status: 'confirmed', itemId: null, eventId: e.id, people: null, lead: null, price: null, notes: null })
   }
   return out.filter(r => r.to > today).sort((a, b) => a.from.localeCompare(b.from) || a.title.localeCompare(b.title))
 }

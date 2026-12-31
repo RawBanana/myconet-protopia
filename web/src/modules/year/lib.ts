@@ -67,12 +67,12 @@ export function place(from: string, to: string, year: number): { left: number; w
 export const isLate = (left: number) => left > 80
 
 /** Rows so that no bar, nor the name and dates under it, runs into the next one */
-export function stack<T extends { title: string; starts_on: string | null; ends_on: string | null }>(items: T[], year: number): T[][] {
+export function stack<T extends { title: string; starts_on: string | null; ends_on: string | null }>(items: T[], year: number, after: (i: T) => string = () => ''): T[][] {
   const rows: { end: number; items: T[] }[] = []
   const room = items.flatMap(i => {
     const at = i.starts_on && i.ends_on ? place(i.starts_on, i.ends_on, year) : null
     if (!at) return []
-    const width = Math.max(at.width, 14 + i.title.length * 0.95), right = at.left + at.width
+    const width = Math.max(at.width, 14 + (i.title.length + after(i).length) * 0.95), right = at.left + at.width
     return [isLate(at.left) ? { i, start: right - width, end: right } : { i, start: at.left, end: at.left + width }]
   })
   for (const r of room.sort((a, b) => a.start - b.start)) {

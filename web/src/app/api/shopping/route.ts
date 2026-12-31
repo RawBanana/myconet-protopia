@@ -13,6 +13,7 @@ const WORDS = new Set(['P0001', '42501'])
  * { action: 'send', id } sends a date's list to its buyer on WhatsApp now, once sending is on.
  * { action: 'sending', buyer_id? } what would go out next, { action: 'switch', on, buyer_id? } turns it on or off (admins).
  * { action: 'bulk_names' | 'bulk_save' | 'bulk_rename' | 'bulk_stop', … } the dry goods: public.supply_bulk_act().
+ * { action: 'driver_ask' | 'driver_save' | 'driver_remove', … } what the driver charges: public.driver_prices_act().
  */
 export async function POST(req: NextRequest) {
   if (!moduleOn('shopping')) return fail('Not found', 404)
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     : body.action === 'sending' ? await db.rpc('supply_sending', { p_buyer: body.buyer_id || null })
     : body.action === 'switch' ? await db.rpc('supply_switch', { p_on: body.on === true, p_buyer: body.buyer_id || null })
     : body.action.startsWith('bulk_') ? await db.rpc('supply_bulk_act', { b: { ...body, action: body.action.slice(5) } })
+    : body.action.startsWith('driver_') ? await db.rpc('driver_prices_act', { b: { ...body, action: body.action.slice(7) } })
     : await db.rpc('supply_act', { b: body })
   if (error) {
     if (!WORDS.has(error.code)) console.error('shopping', body.action, error.code, error.message)

@@ -48,6 +48,7 @@ export const PLACES: Place[] = [
   { name: 'Coming up', href: '/coming-up', under: 'Calendar', words: 'events next', who: 'all' },
   { name: 'Ask the assistant', href: '/chat?ask', under: 'Chat', words: 'ai question answers help private chat', who: 'all', module: 'chat', act: true },
   { name: 'Bulk list', href: '/shopping?view=bulk', under: 'Shopping', words: 'dry goods stock count pantry storage', who: 'all', module: 'shopping' },
+  { name: 'Driver prices', href: '/shopping?view=driver', under: 'Shopping', words: 'taxi trips rides airport bus pick up errands fetch cost how much transport car', who: 'all', module: 'shopping' },
   { name: 'Projects', href: '/operations?tab=projects', under: 'Operations', words: 'initiatives', who: 'all' },
   { name: 'Updates', href: '/operations?tab=updates', under: 'Operations', words: 'news activity', who: 'all' },
   { name: 'AI assistant', href: '/admin/whatsapp/ai', under: 'Inbox', words: 'whatsapp questions answers automatic replies bot', who: 'admin', module: 'whatsapp' },

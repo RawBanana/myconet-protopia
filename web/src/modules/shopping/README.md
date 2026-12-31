@@ -12,4 +12,7 @@
   bought since - left now; what to buy lasts 35 days. `supply_bulk()` reads, `supply_bulk_act(jsonb)` changes. What's to buy is an
   ordinary list item with `bulk` set: it waits for a trip of kind `bulk`, never the next food run. Four weeks after a count the
   kitchen circle gets one task, which closes itself.
+- Driver (`Driver.tsx`, `driver.ts`): what trips, shop runs and fetching things cost (`driver_prices`). Everyone here reads it and asks for a
+  missing price, the team fills it in. `driver_prices_list()` reads, `driver_prices_act(jsonb)` changes; the AI chat (`assistant/lib/live.ts`)
+  and WhatsApp (`private.hub_actions`: driver_prices, driver_price_ask, driver_price_set) answer from the same rows, and never guess one.
 - `ops.ts` holds the sums, with tests.
