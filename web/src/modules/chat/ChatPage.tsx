@@ -1,4 +1,5 @@
 'use client'
+import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Icon, type IconName } from '@/core/components/v4'
 import { ModalShell } from '@/core/components/ModalShell'
@@ -30,6 +31,13 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
   const [slug, setSlug] = useState(opened)
   // The assistant's conversation that's open: '' a new one, null when a topic or the list is on screen
   const [ask, setAsk] = useState(firstAsk)
+  // The portal's own ‹ goes to /chat when a chat was the first page opened (a notification): then the list shows
+  const at = useSearchParams().toString()
+  const [was, setWas] = useState(at)
+  if (at !== was) {
+    setWas(at)
+    if (!at && !window.matchMedia('(min-width: 961px)').matches) { setSlug(null); setAsk(null) }
+  }
   const topic = ask === null ? home.topics.find(t => t.slug === slug) ?? null : null
   const [byTopic, setByTopic] = useState<Record<string, Message[]>>(() => {
     const t = first.topics.find(x => x.slug === opened)
