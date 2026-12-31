@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { makeKeys, push, type Device, type PushKeys } from './webpush'
+import { accessFor, APP, readAccount, sendToApp } from './fcm'
 import { foundIn, readyToRead, type ReadRow } from './lib'
 
 export const MIGRATION = 'instance/migrations/20270504900000_protopia_chat_group_kinds.sql'
@@ -25,7 +26,7 @@ export async function pushKeys(db: SupabaseClient): Promise<PushKeys> {
   return saved.data as PushKeys
 }
 
-type For = { topic: string; direct?: boolean; slug: string; name: string; body: string; devices: (Device & { mentioned: boolean })[] } | null
+type For = { topic: string; direct?: boolean; slug: string; name: string; body: string; devices: (Device & { mentioned: boolean; unread?: number })[] } | null
 
 /** A notification to everyone in the topic who asked for them, except the sender. A Worker makes about 50 calls a request */
 export async function tellDevices(messageId: number): Promise<void> {
@@ -36,10 +37,16 @@ export async function tellDevices(messageId: number): Promise<void> {
   const keys = await pushKeys(db)
   const from = process.env.NEXT_PUBLIC_APP_URL || 'https://example.org'
   const devices = m.devices.sort((a, b) => Number(b.mentioned) - Number(a.mentioned)).slice(0, 40)
-  const results = await Promise.all(devices.map(d => push(d, {
-    title: m.direct ? m.name : d.mentioned ? `${m.name} mentioned you in ${m.topic}` : `${m.name} in ${m.topic}`,
-    body: m.body, url: `/chat?t=${m.slug}`, tag: `chat-${m.slug}`,
-  }, keys, from, m.slug)))
+  // Phones with the app go through Google (fcm.ts), browsers straight to their own push service
+  const app = readAccount(process.env.FIREBASE_SERVICE_ACCOUNT)
+  if (app && devices.some(d => d.endpoint.startsWith(APP))) await accessFor(app).catch(() => {})
+  const results = await Promise.all(devices.map(d => {
+    const note = {
+      title: m.direct ? m.name : d.mentioned ? `${m.name} mentioned you in ${m.topic}` : `${m.name} in ${m.topic}`,
+      body: m.body, url: `/chat?t=${m.slug}`, tag: `chat-${m.slug}`, badge: d.unread,
+    }
+    return d.endpoint.startsWith(APP) ? sendToApp(d.endpoint, note, app) : push(d, note, keys, from, m.slug)
+  }))
   const gone = devices.filter((_, i) => results[i] === 'gone').map(d => d.endpoint)
   if (gone.length) await db.rpc('chat_push_gone', { p_endpoints: gone })
 }

@@ -576,6 +576,16 @@ export const toTeamNotice = {
     next: 'Say hello, or check who they are, from their row in Admin › People.',
     reach: `Sent by the ${PORTAL}.`, why: TEAM_WHY,
   }),
+  /** Someone asked for their account to be deleted (/account/delete) */
+  deleteAccount: (o: { email: string; url: string }): StayMessage => ({
+    subject: `Delete an account on the ${PORTAL}: ${o.email}`,
+    headline: 'Someone asked for their account to be deleted',
+    lines: [`${o.email} asked for their account, profile and chat messages to be deleted. They were told it's done within 30 days, and that records of stays and payments are kept for as long as the law asks.`],
+    card: { rows: [{ label: 'Email', value: o.email, strong: true }] },
+    button: { label: 'Open People', url: o.url },
+    next: 'Check first that they have no stay coming up. They can still take the request back until the account is gone.',
+    reach: `Sent by the ${PORTAL}.`, why: TEAM_WHY,
+  }),
   /** Finish booking can't read an agreements note from the second brain (lib/agreement-copies.ts): at most once a day */
   agreementsUnread: (o: { title: string; path: string; why: string; savedOn: string | null; noteUrl: string }): StayMessage => ({
     subject: `Booking can't read the ${o.title} from the second brain`,

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Protopia</string>
+    <string name="title_activity_main">Protopia</string>
+    <string name="package_name">community.protopia.portal</string>
+    <string name="custom_url_scheme">community.protopia.portal</string>
+    <string name="channel_messages">Messages</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="download_failed">This file couldn’t be downloaded.</string>
+</resources>
+

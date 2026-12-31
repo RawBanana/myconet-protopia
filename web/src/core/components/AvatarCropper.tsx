@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, ZoomIn, ZoomOut } from '@/core/components/v4/lucide-compat'
 
@@ -143,6 +144,7 @@ export function AvatarCropper({
       }}
       onClick={() => { if (!busy) onCancel() }}
     >
+      <BackLayer onBack={() => { if (!busy) onCancel() }} />
       <div
         onClick={e => e.stopPropagation()}
         style={{

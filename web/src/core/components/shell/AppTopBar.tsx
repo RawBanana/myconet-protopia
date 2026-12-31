@@ -16,6 +16,7 @@ import TopBarSearch from '@/core/components/shell/TopBarSearch'
 import BellPanel from '@/core/components/shell/BellPanel'
 import { profileDetailsOf } from '@/core/lib/public-profile'
 import { initials } from '@/core/lib/format'
+import { pausePush } from '@/modules/chat/push-client'
 
 // Protopia's business WhatsApp (+506 8484 0605)
 const FEEDBACK_WHATSAPP = '50684840605'
@@ -178,6 +179,8 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
 
   async function signOut() {
     const supabase = createClient()
+    // Never holds up signing out
+    await Promise.race([pausePush().catch(() => {}), new Promise(r => setTimeout(r, 2000))])
     // This device only: signing out on a laptop shouldn't sign out the phone
     await supabase.auth.signOut({ scope: 'local' })
     // A full load, so no page kept ready in this browser outlives the session
@@ -211,7 +214,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const menuItems = [
     username ? { label: 'View my profile', href: `/u/${username}`, icon: '' } : null,
     { label: 'Edit profile', href: '/profile/edit', icon: '' },
-    { label: 'Change password', href: '/account/password', icon: '' },
+    { label: 'Password and account', href: '/account/password', icon: '' },
     { label: 'Achievements', href: '/achievements', icon: '' },
     { label: 'Feedback on WhatsApp', action: sendFeedback, icon: '' },
     'divider',

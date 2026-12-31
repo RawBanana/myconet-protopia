@@ -1,4 +1,5 @@
 'use client'
+import BackLayer from '@/core/components/BackLayer'
 import { CircleSeal } from './CircleSeal'
 
 /**
@@ -129,7 +130,7 @@ export function CircleFilter({ options, value, onChange, mine = [], label = 'Cir
       })}
       {!compact && chosen.length > 0 && <button type="button" className="v4-cf__clear no-min-height" onClick={() => onChange([])}>{mineOn ? 'All circles' : 'Clear'}</button>}
 
-      {open && (sheet ? createPortal(<><div className="v4-cf__scrim" onClick={() => setOpen(false)} aria-hidden />{list}</>, document.body) : list)}
+      {open && (sheet ? createPortal(<><div className="v4-cf__scrim" onClick={() => setOpen(false)} aria-hidden /><BackLayer onBack={() => setOpen(false)} />{list}</>, document.body) : list)}
     </div>
   )
 }

@@ -14,6 +14,11 @@
   // Where the portal will live (no trailing slash)
   "appUrl": "https://portal.protopia.community",
 
+  // The iPhone and Android app (mobile/README.md). These let it open the portal's links, such as a sign-in link in an
+  // email. All public: "appleTeam" is the Apple developer team, "androidCerts" the SHA-256 fingerprints of the keys the
+  // Android app is signed with (Play Console > App signing, and the upload key)
+  "app": { "id": "community.protopia.portal", "appleTeam": "JDKUPBAAJT", "androidCerts": [] },
+
   "cloudflare": {
     // Worker name: lowercase letters, numbers, dashes. Becomes <workerName>.<subdomain>.workers.dev
     "workerName": "myconet-protopia",

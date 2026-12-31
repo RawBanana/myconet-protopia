@@ -22,6 +22,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 ## 2026-12-30 — Retreats on Bookings (Claude, for Roux)
 - What: a row, a shade and a window for each retreat on the bookings calendar, and "They have the whole place", which closes its nights to new requests. How: `web/src/modules/m20-stays/README.md`, "Retreats".
 - Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `lib/closed-days-server.ts`, `lib/match-server.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `admin/SheetViews.tsx`, `admin/AddPerson.tsx`, `admin/RoomPlan.tsx`, `retreats.css`), `instance/migrations/20270502900000_protopia_whole_place.sql`, `web/src/core/i18n/dict/es.json`.
+## 2026-12-30 — The portal as an iPhone and Android app (Claude, for Roux)
+- What: a Capacitor app that shows the portal, with notifications for the chat, links that open in the app and the unread number on its icon; people can ask for their account to be deleted, which both stores require. How: `mobile/README.md`.
+- Files: `mobile/`, `web/src/core/lib/native.ts`, `web/src/core/lib/native-touch.ts`, `web/src/core/components/NativeApp.tsx`, `web/src/core/components/BackLayer.tsx` (in every dialog, menu and filter sheet), `web/src/modules/chat/` (`fcm.ts`, `push-client.ts`, `server.ts`), `web/src/app/.well-known/`, `web/src/app/account/delete/`, `web/src/app/api/account/delete/`, `web/scripts/instance.mjs`, `instance/config.jsonc` ("app"), `instance/migrations/20270505900000_protopia_mobile_app.sql`, `supabase/tests/mobile-app-boundary.sql`.
 
 ## 2026-12-30 — The board's filter takes several choices (Claude, for Roux)
 - What: one Filter window with tick boxes, search and counts for people, dates, projects, circles, subcircles and tags.

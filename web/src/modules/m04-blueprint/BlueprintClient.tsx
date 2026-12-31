@@ -200,6 +200,8 @@ export default function BlueprintClient({ blueprintId, initialAnswers, readOnly 
       swipeRef.current.active = false; return
     }
     const t = e.touches[0]
+    // From the very edge it's the phone's own way back
+    if (t.clientX < 24 || t.clientX > window.innerWidth - 24) { swipeRef.current.active = false; return }
     swipeRef.current = { x: t.clientX, y: t.clientY, t: Date.now(), active: true }
   }
   const onTouchEnd = (e: React.TouchEvent) => {

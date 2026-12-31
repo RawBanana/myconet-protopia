@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Count, Icon, type IconName } from '@/core/components/v4'
 import './ops-menu.css'
@@ -55,7 +56,7 @@ export function OpsMenu({ icon, label, title, count = 0, dot = false, on = false
         {!icon && <Icon name="down" size={16} />}
       </button>
       {open && <>
-        <div className="opm-scrim" onClick={close} aria-hidden="true" />
+        <div className="opm-scrim" onClick={close} aria-hidden="true" /><BackLayer onBack={close} />
         <div id={id} className={`opm-panel opm-panel--${align} opm-panel--${kind}`} role="dialog" aria-label={title}
           onClick={e => { if ((e.target as Element).closest('[data-closes]')) close() }}>
           <div className="opm-head"><b>{title}</b><button type="button" className="no-min-height" onClick={close} aria-label="Close"><Icon name="x" size={16} /></button></div>

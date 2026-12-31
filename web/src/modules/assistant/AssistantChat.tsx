@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { Icon, InlineIcon } from '@/core/components/v4'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -239,11 +240,12 @@ export default function AssistantChat({ isLoggedIn }: { isLoggedIn: boolean }) {
   }
 
   return (
-    <div role="dialog" aria-label={`Ask ${COMMUNITY_NAME}`} style={{
+    <div className="assistant-box" role="dialog" aria-label={`Ask ${COMMUNITY_NAME}`} style={{
       position: 'fixed', right: 16, bottom: 16, zIndex: 150, width: 'min(400px, calc(100vw - 32px))', height: 'min(600px, calc(100vh - 100px))',
       display: 'flex', flexDirection: 'column', background: 'var(--surface)', border: '1px solid var(--rule)',
       borderRadius: 16, boxShadow: '0 12px 40px rgba(0,0,0,.22)', overflow: 'hidden',
     }}>
+      <BackLayer onBack={() => setOpen(false)} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--rule)' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>{mode === 'do' ? 'Tell the assistant' : `Ask ${COMMUNITY_NAME}`}</div>

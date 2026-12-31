@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Protopia</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f4fc; color: #111317; font: 17px/1.5 system-ui, sans-serif; text-align: center }
+  main { padding: 24px; max-width: 320px }
+  h1 { font-size: 22px; margin: 0 0 8px }
+  p { margin: 0 0 24px; color: #555b66 }
+  a { display: block; padding: 14px; border-radius: 14px; background: #111317; color: #fff; text-decoration: none; font-weight: 600 }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">This page didn’t open</h1>
+  <p id="p">You may be offline. It opens again by itself when there’s a connection.</p>
+  <a id="a" href="https://portal.protopia.community/">Try again</a>
+</main>
+<script>
+  if (/^es/i.test(navigator.language)) {
+    document.documentElement.lang = 'es'
+    document.getElementById('h').textContent = 'Esta página no se abrió'
+    document.getElementById('p').textContent = 'Puede que no tengas conexión. Se abre sola cuando vuelva.'
+    document.getElementById('a').textContent = 'Intentar de nuevo'
+  }
+  // The page that didn't open comes after the #
+  var a = document.getElementById('a'), to = decodeURIComponent(location.hash.slice(1)), portal = a.href
+  if (/^\/(?![/\\])/.test(to)) a.href = portal.replace(/\/$/, '') + to
+  function again() {
+    fetch(portal + 'api/version', { mode: 'no-cors', cache: 'no-store' }).then(function () { location.replace(a.href) }, function () {})
+  }
+  addEventListener('online', again)
+  setInterval(again, 6000)
+  try { window.Capacitor.Plugins.SplashScreen.hide() } catch (e) { /* it goes by itself */ }
+</script>
+</body>
+</html>

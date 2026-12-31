@@ -34,6 +34,9 @@ A live chat for the community, in topics. On with `"chat"` in `modules` (instanc
   in Admin › Questions, as from the pop-up; the page says so.
 - **Notifications** (`webpush.ts`, `push-client.ts`, `public/sw.js`): Web Push with the platform's crypto. The keys are made on
   first use (`private.chat_keys`). Each person chooses per topic: every message, mentions, nothing. At most 40 devices a message.
+  In the iPhone and Android app the phone shows them itself: its address is kept in `chat_push` as `fcm:<token>` and `fcm.ts`
+  sends through Google, which hands iPhones' on to Apple. It needs the secret `FIREBASE_SERVICE_ACCOUNT`; without it the app's
+  phones get nothing and browsers go on as before. Signing out stops them on that device (`pausePush`).
 - **The portal reads** (`server.ts › readChat`): topics with `portal_reads`, never the team's or a group, with numbers instead
   of names, once for two things. Ideas become feature requests in Admin › Reports. A question nobody answered, a problem or a
   request is marked in `chat_important` (the mark only, never the words) and shows in Admin › Inbox with who wrote it, until

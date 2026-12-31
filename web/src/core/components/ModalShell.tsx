@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from './BackLayer'
 import { Icon } from './v4'
 
 /** Centered dialog with a title bar and close button; click outside to dismiss. */
@@ -15,6 +16,7 @@ export function ModalShell({ title, onClose, children, maxWidth = 520 }: {
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
       }}
     >
+      <BackLayer onBack={onClose} />
       <div
         className="modal-shell__dialog"
         role="dialog"

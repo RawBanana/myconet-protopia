@@ -150,6 +150,8 @@ function publicEnv(cfg) {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: cfg.supabase.anonKey,
     NEXT_PUBLIC_APP_URL: cfg.appUrl,
     NEXT_PUBLIC_COMMUNITY_NAME: cfg.displayName,
+    // The iPhone and Android app (mobile/) that may open the portal's links: app/.well-known. Public by design
+    ...(cfg.app?.id ? { APP_ID: cfg.app.id, APP_APPLE_TEAM: cfg.app.appleTeam ?? '', APP_ANDROID_CERTS: (cfg.app.androidCerts ?? []).join(',') } : {}),
     // One sentence that describes the community (core/lib/instance.ts › COMMUNITY_DESCRIPTION)
     NEXT_PUBLIC_COMMUNITY_DESCRIPTION: cfg.description ?? '',
     // Optional modules that are on, e.g. "meetings" (core/lib/modules.ts)

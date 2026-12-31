@@ -1,4 +1,4 @@
--- What the driver charges (instance/migrations/20270506900000_protopia_driver_prices.sql): everyone here reads and asks, the team
+-- What the driver charges (instance/migrations/20270506900000_protopia_driver_prices.sql and 20270508900000_protopia_driver_options.sql): everyone here reads and asks, the team
 -- sets prices, a stranger sees nothing. Needs the community's migrations too, so it isn't part of run.sh's core set.
 \set ON_ERROR_STOP 1
 begin;
@@ -22,17 +22,28 @@ select tests.ok('a member can''t set a price', x like 'ERR Only the team%', x) f
 select tests.ok('nor on WhatsApp', x like 'ERR Only the team%', x) from tests.try($q$select private.hub_driver_set('bus station', 1, 'USD')$q$) x;
 select tests.ok('asking on WhatsApp', x like 'on the list%', x) from tests.try($q$select private.hub_driver_ask('Fetch a parcel', 'fetch')$q$) x;
 select tests.as_('a');
-select tests.ok('the team sets it from WhatsApp, on the same row', x = 'saved' , x) from tests.try($q$select private.hub_driver_set('bus station', 20, 'USD', 'one_way', null, null, 'Sam')$q$) x;
+select tests.ok('the team sets it from WhatsApp, on the same row', x = 'saved' , x) from tests.try($q$select private.hub_driver_set('bus station', 20, 'USD', 'one_way', p_driver => 'Sam')$q$) x;
 select tests.ok('one row, with who asked', jsonb_array_length(l) = 2 and l->0->>'amount' = '20.00' and l->0->>'driver' = 'Sam' and l->0->>'asked_name' = 'Dot' and l->0->>'priced_on' is not null, l::text) from public.driver_prices_list() l;
 select tests.ok('a later change keeps the rest', x = 'saved', x) from tests.try($q$select private.hub_driver_set('Bus station', 25, 'USD')$q$) x;
 select tests.ok('kept', l->0->>'per' = 'one_way' and l->0->>'driver' = 'Sam' and l->0->>'amount' = '25.00', l::text) from public.driver_prices_list() l;
 select tests.ok('no currency', x like 'ERR Colones or dollars?%', x) from tests.try($q$select public.driver_prices_act('{"action":"save","what":"Beach","amount":5}')$q$) x;
 select tests.ok('no minus', x like 'ERR That price%', x) from tests.try($q$select public.driver_prices_act('{"action":"save","what":"Beach","amount":-5,"currency":"USD"}')$q$) x;
-select tests.ok('no doubles', x like 'ERR %already on the list%', x) from tests.try($q$select public.driver_prices_act('{"action":"save","what":"bus station","driver":"sam","amount":5,"currency":"USD"}')$q$) x;
-select tests.as_('d');
+select tests.ok('no doubles', x like 'ERR %already has that price%', x) from tests.try($q$select public.driver_prices_act('{"action":"save","what":"bus station","driver":"sam","per":"one_way","amount":5,"currency":"USD"}')$q$) x;
+select tests.ok('a return is an option of the same trip', x = 'saved', x) from tests.try($q$select private.hub_driver_set('Bus station', 40, 'USD', 'return')$q$) x;
+select tests.ok('and says what it saves', r->>'saves' = '10.00' and r->>'driver' = 'Sam', r::text) from (select e as r from jsonb_array_elements(public.driver_prices_list()) e where e->>'per' = 'return') x;
+select tests.ok('at night is another', x = 'saved', x) from tests.try($q$select private.hub_driver_set('Bus station', 35, 'USD', 'one_way', 'at  night')$q$) x;
+select tests.ok('three prices, the first ones kept', string_agg(e->>'amount', ' ' order by (e->>'amount')::numeric) = '25.00 35.00 40.00') from jsonb_array_elements(public.driver_prices_list()) e where e->>'what' = 'Bus station';
+select tests.ok('which one, when it isn''t said', x like 'ERR There are several prices%one way, at night%', x) from tests.try($q$select private.hub_driver_set('Bus station', 30, 'USD')$q$) x;
+select tests.ok('changing the one that is meant', x = 'saved', x) from tests.try($q$select private.hub_driver_set('Bus station', 52, 'USD', 'return')$q$) x;
+select tests.ok('dearer than two singles saves nothing', e->>'amount' = '52.00' and e->>'saves' is null, e::text) from jsonb_array_elements(public.driver_prices_list()) e where e->>'per' = 'return';
+select tests.ok('an open one is filled in, not doubled', x = 'saved', x) from tests.try($q$select private.hub_driver_set('fetch a parcel', 9000, 'CRC', 'errand', 'heavy')$q$) x;
+select tests.ok('still one', count(*) = 1 and max(e->>'option') = 'heavy') from jsonb_array_elements(public.driver_prices_list()) e where e->>'kind' = 'fetch';
+select tests.ok('a page from before keeps the option', x like '%ok%', x) from tests.try(format($q$select public.driver_prices_act('{"action":"save","id":"%s","what":"Fetch a parcel","kind":"fetch","amount":9500,"currency":"CRC","per":"errand"}')$q$, (select e->>'id' from jsonb_array_elements(public.driver_prices_list()) e where e->>'kind' = 'fetch'))) x;
+select tests.ok('kept', max(e->>'option') = 'heavy') from jsonb_array_elements(public.driver_prices_list()) e where e->>'kind' = 'fetch';
+select tests.as_('d'); select public.driver_prices_act('{"action":"ask","what":"Zoo"}') \g /dev/null
 select tests.ok('asking for a known one', x like 'ERR There is already%', x) from tests.try($q$select public.driver_prices_act('{"action":"ask","what":"Bus station"}')$q$) x;
 select tests.ok('a member can''t remove a price', x like 'ERR Only the team%', x) from tests.try(format($q$select public.driver_prices_act('{"action":"remove","id":"%s"}')$q$, public.driver_prices_list()->0->>'id')) x;
-select tests.ok('but takes back their question', x like '%"ok": true%', x) from tests.try(format($q$select public.driver_prices_act('{"action":"remove","id":"%s"}')$q$, public.driver_prices_list()->1->>'id')) x;
+select tests.ok('but takes back their question', x like '%"ok": true%', x) from tests.try(format($q$select public.driver_prices_act('{"action":"remove","id":"%s"}')$q$, (select e->>'id' from jsonb_array_elements(public.driver_prices_list()) e where e->>'what' = 'Zoo'))) x;
 reset role;
 select tests.ok('members have all three on WhatsApp', count(*) = 3) from private.hub_actions where name like 'driver_price%' and who = 'member';
 select case when pass then 'ok    ' else 'FAIL  ' end || label || case when pass then '' else '  -> ' || coalesce(got, '') end from tests.r order by n;

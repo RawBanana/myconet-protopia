@@ -8,6 +8,7 @@
  * Filter is a pop-over on a computer and a bottom sheet on a phone; the button carries a black count when on.
  * On a phone the search is an icon that opens over the row while you type.
  */
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
@@ -116,7 +117,7 @@ function FilterButton({ groups, onClear, label }: { groups: FilterGroup[]; onCle
         <Icon name="filter" size={16} /><span className="spr-filterbtn__label">Filter</span>
         {on > 0 && <Count n={on} />}
       </button>
-      {open && (phone ? createPortal(<><div className="spr-scrim" onClick={() => setOpen(false)} aria-hidden />{body}</>, document.body) : body)}
+      {open && (phone ? createPortal(<><div className="spr-scrim" onClick={() => setOpen(false)} aria-hidden /><BackLayer onBack={() => setOpen(false)} />{body}</>, document.body) : body)}
     </div>
   )
 }

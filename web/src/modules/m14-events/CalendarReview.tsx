@@ -9,6 +9,7 @@
  * - Events are neutral cards: time, title, place, the circle's seal. Kinds and categories are outline tags.
  *   Colour on an event only ever means its circle (the seal) or, for a board task, the task's status.
  */
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
@@ -212,7 +213,7 @@ export function FilterButton({ phone, count, signedIn, kinds, kindCounts, onKind
         <Icon name="filter" size={16} /><span className="evr-filterbtn__label">Filter</span>
         {count > 0 && <span className="evr-badge" aria-hidden>{count}</span>}
       </button>
-      {open && (phone ? createPortal(<><div className="evr-scrim" onClick={() => setOpen(false)} aria-hidden />{body}</>, document.body) : body)}
+      {open && (phone ? createPortal(<><div className="evr-scrim" onClick={() => setOpen(false)} aria-hidden /><BackLayer onBack={() => setOpen(false)} />{body}</>, document.body) : body)}
     </div>
   )
 }

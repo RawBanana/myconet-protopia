@@ -128,7 +128,7 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
   // New requests to answer: the menu's People number (lib/review-count.ts), the booker's row of each stay at Applied. The
   // later early stays with something due are under Needs action (the review of 9 Dec: the menu said 1, the strip 3)
   const toReview = todayRows(rows, gate.access, today).filter(r => r.stay?.stage === 'new' && r.stay.isBooker)
-  const joins = view === 'contacts' ? await joinApplications(gate.supabase) : []
+  const [joins, leaving] = view === 'contacts' ? await Promise.all([joinApplications(gate.supabase), deleteRequests(gate.supabase)]) : [[], []]
   const counts: Partial<Record<PeopleView, number>> = {
     contacts: rows.filter(r => needsAction(r, { access: gate.access, today })).length,
     payments: rows.filter(r => r.toCheck).length + data.unmatched.length,
@@ -139,6 +139,12 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
     <div className="v4-page sty">
       <PeopleHead on={view} counts={counts} />
       {view === 'contacts' && <>
+        {leaving.length > 0 && (
+          <section className="ct-sec">
+            <h2 className="sty-h2">Asked for their account to be deleted <span className="sty-n">{leaving.length}</span></h2>
+            <ul className="ct-leaving">{leaving.map(l => <li key={l.id}><b translate="no">{l.name}</b> <span>{l.late ? `Overdue: promised by ${l.by}` : `Promised by ${l.by}`}</span></li>)}</ul>
+          </section>
+        )}
         {data.unmatched.length > 0 && (
           <section className="ct-sec">
             <h2 className="sty-h2">Money with no stay found <span className="sty-n">{data.unmatched.length}</span></h2>
@@ -209,6 +215,19 @@ export async function renderBookingsAdmin(view: BookingsView, opts: { month?: st
       {view === 'tools' && await renderBookings('resources', { tab: 'manage', item: opts.item }, { admin: true, embedded: true })}
     </div>
   )
+}
+
+/** Who asked for their account to be deleted (/account/delete), told it's done within 30 days. Only admins get any (row rules) */
+async function deleteRequests(supabase: Db): Promise<{ id: string; name: string; by: string; late: boolean }[]> {
+  const { data } = await (supabase as unknown as SupabaseClient).from('account_delete_requests').select('user_id, asked_at').order('asked_at')
+  const rows = (data ?? []) as { user_id: string; asked_at: string }[]
+  if (!rows.length) return []
+  const { data: profs } = await supabase.from('user_profiles').select('id, first_name, last_name, username').in('id', rows.map(r => r.user_id))
+  const name = new Map((profs ?? []).map(p => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(' ') || p.username || 'Someone']))
+  return rows.map(r => {
+    const by = addDays(r.asked_at.slice(0, 10), 30)
+    return { id: r.user_id, name: name.get(r.user_id) ?? 'Someone', by: day(by), late: by < todayKey() }
+  })
 }
 
 /** Join applications waiting for a steward (joining without "at once"), for People's Applications to review */

@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, Icon, PageHeader, StatusPill, statusFromDb } from '@/core/components/v4'
@@ -235,7 +236,7 @@ function AddTasks({ items, initiatives, to, onPlaced, onClose }: {
   }
 
   return (
-    <div className="pm-back" onClick={onClose}>
+    <div className="pm-back" onClick={onClose}><BackLayer onBack={onClose} />
       <div role="dialog" aria-modal="true" aria-label={`Add tasks to ${to.title}`} className="pm-dialog" onClick={e => e.stopPropagation()}>
         <div className="pm-head">
           <div className="pj5-label">Add tasks to {to.title}</div>
