@@ -20,12 +20,13 @@ export const dynamic = 'force-dynamic'
  * Admin › Inbox: WhatsApp, email, Instagram DMs, portal booking requests and chat messages that need someone in one list, each marked with where it came from, as they
  * arrive (admins only). Was Admin › WhatsApp (Roux, 21 Dec 2026).
  */
-export default async function AdminInboxPage() {
+export default async function AdminInboxPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   if (!inboxOn()) notFound()
   const who = await adminUser()
   if (who === 'signed-out') redirect('/auth/login')
   if (!who) redirect('/dashboard')
 
+  const { open } = await searchParams
   const db = createServiceClient() as unknown as SupabaseClient
   const whatsapp = moduleOn('whatsapp')
   const email = inboxAddress()
@@ -45,7 +46,7 @@ export default async function AdminInboxPage() {
   return (
     <Inbox initial={messages} initialEmails={emails} initialBookings={bookings} initialError={errors.join(' ')}
       initialInstagram={ig.messages} initialIgContacts={ig.contacts}
-      initialContacts={cl ? cl.contacts : undefined} initialLabels={cl ? cl.labels : undefined} initialAiOpen={ai?.open ?? 0} people={people} initialChat={chat}
+      initialContacts={cl ? cl.contacts : undefined} initialLabels={cl ? cl.labels : undefined} initialAiOpen={ai?.open ?? 0} people={people} initialChat={chat} initialOpen={open && /^(wa|em|ig):./.test(open) ? open : null}
       whatsapp={whatsapp} email={email} canSendEmail={canSend()} instagram={instagram} canSendInstagram={canSendInstagram()} bookingsOn={STAYS_ON} />
   )
 }

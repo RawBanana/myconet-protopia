@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2026-12-31 — Leads with a timeline (Claude, for Roux)
+- What: everyone new becomes a lead by themselves, and someone's page has one timeline of everything with them. How: `web/src/modules/people/README.md`.
+- Files: `web/src/modules/people/`, `web/src/app/people/`, `web/src/modules/inbox/` (`Inbox.tsx`, `PersonPanel.tsx`), `web/src/app/admin/inbox/page.tsx`, `web/src/modules/m20-stays/admin/AddPerson.tsx`, `web/src/core/components/LiveRefresh.tsx`, `web/src/core/lib/places.ts`, `instance/config.jsonc`, `instance/migrations/20270507900000_protopia_leads.sql`, `supabase/tests/leads-boundary.sql`.
+
 ## 2026-12-30 — Whole place, or alongside co-living (Claude, for Roux)
 - What: each retreat says who has the place, on Bookings and The year; "not decided yet" is its own state. How: `web/src/modules/m20-stays/README.md`, "Retreats".
 - Files: `web/src/modules/m20-stays/` (`lib/retreats.ts`, `admin/Retreats.tsx`, `admin/CalendarBoard.tsx`, `retreats.css`), `web/src/modules/year/` (`YearClient.tsx`, `lib.ts`, `year.css`), `web/src/app/calendar/year/page.tsx`, `instance/migrations/20270503900000_protopia_whole_place_undecided.sql`, `web/src/core/i18n/dict/es.json`.

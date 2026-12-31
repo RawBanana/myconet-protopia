@@ -36,6 +36,7 @@ export const PLACES: Place[] = [
   { name: 'Rooms and beds', href: '/admin/bookings/rooms', under: 'Bookings', words: 'dorm cabin price accommodation', who: 'admin' },
   { name: 'Tools and spaces', href: '/admin/bookings/tools', under: 'Bookings', words: 'amenities items', who: 'team' },
   { name: 'Camping', href: '/admin/bookings/camping', under: 'Bookings', words: 'tent campsite', who: 'admin' },
+  { name: 'Leads', href: '/people/leads', under: 'People', words: 'new contacts prospects enquiries crm timeline newsletter website forms', who: 'admin' },
   { name: 'Requests and payments', href: '/admin/people', under: 'People', words: 'stay requests money deposit paid leads', who: 'admin' },
   { name: 'Guest checklist', href: '/people/checklist', under: 'People', words: 'steps welcome arrival hosting onboarding tour', who: 'admin' },
   { name: 'Roles and permissions', href: '/admin/people/roles', under: 'People', words: 'admin access rights', who: 'admin' },

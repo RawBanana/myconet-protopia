@@ -1,25 +1,30 @@
 import Link from 'next/link'
 import { Button, Icon, type IconName } from '@/core/components/v4'
-import { colorForId, fmtDate, initialForName } from '@/core/lib/format'
+import { colorForId, initialForName } from '@/core/lib/format'
 import { ROLE_LABELS } from '@/core/lib/roles'
 import { COMMUNITY_TZ, whatsappLink } from '@/modules/m20-stays/lib/show'
 import { STATUS_LABEL as LAUNDRY_LABEL, type LaundryStatus } from '@/modules/laundry/parse'
 import { amount, hasAllergy, laundryOpen, WHERE_LABEL } from './lenses'
 import { ContactEdit, DutyList, FoodEdit, StayList, TaskList } from './PersonCards'
 import type { PersonRecord } from './person-server'
+import { LeadCloses, SamePerson } from './LeadActs'
+import { leadState, STATE_LABEL, type Lead } from './leads'
+import Timeline, { ToTimeline } from './Timeline'
+import type { TimelinePage } from './timeline-words'
 import { agoWords, dietWords, offWords, whenWords } from './words'
 import GuestChecklist from '@/modules/guest-steps/GuestChecklist'
 import './people.css'
 
 /**
  * One person's page for the team (/people/<id>): what every part of the portal knows about them, each card changed where
- * it stands (PersonCards.tsx) with a link to its own page, and one history under it. Values nobody has given say so; parts the viewer may not read
+ * it stands (PersonCards.tsx) with a link to its own page, and their timeline beside them (under them on a phone). Values nobody has given say so; parts the viewer may not read
  * (laundry for a hospitality lead) aren't there.
  */
-export default function PersonPage({ r }: { r: PersonRecord }) {
+export default function PersonPage({ r, timeline, lead, same }: { r: PersonRecord; timeline: TimelinePage | null; lead: Lead | null; same: Lead[] }) {
   const who = { profileId: r.person.profileId, personId: r.personId, name: r.person.name }
   const p = r.person, today = r.today, when = whenWords(p, today)
   const wa = p.contact?.noWhatsapp ? null : whatsappLink(p.contact?.phone)
+  const standing = lead && leadState(lead)
   const quiet = (t: string) => <span className="ppl-none">{t}</span>
   const openLaundry = r.laundry.filter(l => laundryOpen(l.status))
   return (
@@ -32,6 +37,7 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
           <p>{[r.realName, p.type && p.where !== 'none' ? p.type : null, r.role ? ROLE_LABELS[r.role] : 'No profile yet', p.circles.join(', ')].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="ppl-head__acts">
+          <ToTimeline />
           {wa && <a className="v4-btn v4-btn--secondary v4-btn--sm" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={16} /><span>WhatsApp</span></a>}
           {p.username && <Button size="sm" variant="secondary" icon="user" href={`/u/${p.username}`}>Profile</Button>}
           {p.stayId && <Button size="sm" icon="bed" href={`/admin/stays/${p.stayId}`}>Open stay</Button>}
@@ -49,7 +55,13 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
       {r.gaps.length > 0 && <p className="ppl-note"><Icon name="alert" size={16} /> Still to find out: {r.gaps.map(g => g.label).join(', ')}. <Link href="/data-gaps">Answer</Link></p>}
       {p.next && <p className="ppl-note"><Icon name="flag" size={16} /> Next step: {p.next}{p.nextOn ? `, by ${agoWords(p.nextOn, today)}` : ''}</p>}
 
+      <div className="ppl-both">
       <div className="ppl-cards">
+        {lead && <SamePerson lead={lead} same={same} />}
+        {lead && standing && standing !== 'booked' && <Card icon="flag" title="As a lead" link={{ href: '/people/leads', label: 'All leads' }}>
+          <p><span className={`ld-state ld-state--${standing}`}>{STATE_LABEL[standing]}</span></p>
+          <div className="ppl-does"><LeadCloses lead={lead} /></div>
+        </Card>}
         <Card icon="bed" title={r.stays.length > 1 ? `${r.stays.length} stays` : 'Stay'} link={{ href: '/admin/bookings', label: 'Bookings' }}>
           <StayList who={who} stays={r.stays} today={today} admin={r.admin} here={p.where === 'here'} />
           {r.with.length > 0 && <p>With {r.with.map((w, i) => <span key={i}>{i > 0 && ', '}{w.href ? <Link href={w.href}>{w.name}</Link> : w.name}{w.child ? ' (child)' : ''}</span>)}</p>}
@@ -84,13 +96,8 @@ export default function PersonPage({ r }: { r: PersonRecord }) {
         </Card>}
       </div>
 
-      <section className="ppl-history">
-        <h2>What happened</h2>
-        {r.history.length === 0 ? <p className="ppl-none">Nothing logged yet.</p> : <ol>{r.history.slice(0, 40).map((h, i) => (
-          <li key={i}><time dateTime={h.at}>{fmtDate(h.at, 'dayTime', { timeZone: COMMUNITY_TZ, yearIfOther: true })}</time>
-            <span><b>{h.href ? <Link prefetch={false} href={h.href}>{h.what}</Link> : h.what}</b>{h.detail && <small>{h.detail}</small>}</span></li>
-        ))}</ol>}
-      </section>
+      <Timeline who={r.person.profileId ? { profile: r.person.profileId } : { person: r.personId }} first={timeline} />
+      </div>
     </div>
   )
 }
