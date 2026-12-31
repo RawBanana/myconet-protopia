@@ -29,6 +29,15 @@ A live chat for the community, in topics. On with `"chat"` in `modules` (instanc
   KLIPY" in the field too). An admin adds the key in the GIF window (`chat_gif_key_save`); it's made to be seen by browsers.
   Without one, a link from GIPHY or KLIPY becomes the GIF. The database takes GIFs from those two only. The asked words and the
   reader's address reach KLIPY or GIPHY, as with any picture from elsewhere.
+- **Photos and voice notes** (`media.ts` in the browser, `files.ts` and `/api/chat/send` on the server, `FileView.tsx`): the
+  browser makes a photo at most 1600 pixels and the server leaves out every note in it, such as where it was taken. A voice
+  note has five minutes at most, MP4 where the browser can record it, since every phone plays that. Files lie in the private
+  bucket `chat`, which has no policies: only the server opens it. `/api/chat/file/<message>` asks the database each time
+  (`chat_file_open`): who is in the conversation, and an admin when someone reported that message. `chat_messages.file` says
+  what it is, `chat_files` where it lies. Removing a message shuts its file at once and the server deletes it
+  (`sweepFiles`, also every hour), with those whose message never came. Nothing else is deleted: all files together may take
+  300 MB (`private.chat_files_most`), admins hear on Today and in the chat from 80% on, and once it's full new ones are
+  refused while writing goes on. The portal doesn't listen to voice notes.
 - **Ask the assistant** (`AiRoom.tsx`, `/chat?ask`): one's own conversations with `/api/assistant`, kept in `chat_ai` and
   `chat_ai_messages`, opened only by their owner. Every source is read with the asker's rights. Questions and answers are also
   in Admin › Questions, as from the pop-up; the page says so.

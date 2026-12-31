@@ -6,7 +6,7 @@ import { ModalShell } from '@/core/components/ModalShell'
 import { fmtDate } from '@/core/lib/format'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { chatDb, onPing, refreshHome, useHome, useLive, useTyping } from './live'
-import { audienceOf, follows, gifLink, groupsOf, KINDS, mayWrite, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, whoIn, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
+import { audienceOf, follows, filesLine, gifLink, groupsOf, inShort, KINDS, mayWrite, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, whoIn, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
 import BackLayer from '@/core/components/BackLayer'
 import { inApp } from '@/core/lib/native'
 import { keepPushMine, pushState, turnPushOff, turnPushOn, type PushState } from './push-client'
@@ -15,6 +15,9 @@ import GroupDialog from './GroupDialog'
 import StartDialog from './StartDialog'
 import AiRoom from './AiRoom'
 import GifPicker, { measureGif } from './GifPicker'
+import FileView from './FileView'
+import { clock, MAX_SECONDS } from './files'
+import { outgoing, shrink, useVoice, type Outgoing } from './media'
 import { Dots, Face, Tile, useGrow } from './bits'
 import './chat.css'
 
@@ -112,6 +115,7 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
   }, [first])
 
   const groups = groupsOf(home.topics)
+  const full = filesLine(home.filesFull)
   const inGroup = groups.find(t => t.id === group)
   // Someone from outside has only the groups they were let into
   const community = home.access.length > 0
@@ -123,6 +127,7 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
           {!live && <span className="chat-off" role="status">Reconnecting…</span>}
           {home.admin && <button type="button" className="chat-ic" onClick={() => setEditing('new')} aria-label="Add a topic" title="Add a topic"><Icon name="plus" size={16} /></button>}
         </div>
+        {full && <p className="chat-full" role="status"><Icon name="alert" size={16} /><span><b>{full.title}</b> <span>{full.line}</span></span></p>}
         {community && <button type="button" className={`chat-topic${ask !== null ? ' on' : ''}`} aria-current={ask !== null ? 'true' : undefined} onClick={() => openAsk('')}>
           <Tile icon="spark" ai />
           <span className="chat-topic__name"><b>Ask {COMMUNITY_NAME}</b></span>
@@ -241,22 +246,24 @@ function Room({ home, topic, messages, error, onBack, put, drop, onBlock, onEdit
     setOlder(got.length < 50 ? 'none' : 'maybe')
   }
 
-  const send = async (body: string, chosen: string[], gif: Gif | null = null, again?: Message) => {
+  const send = async (body: string, chosen: string[], { gif = null, file }: { gif?: Gif | null; file?: Outgoing } = {}, again?: Message) => {
     const ref = again?.ref ?? crypto.randomUUID()
-    const answering = again ? again.reply : reply && { id: reply.id, name: reply.name, body: reply.body.slice(0, 160) || 'GIF', removed: false }
+    if (file) outgoing.set(ref, file)
+    const answering = again ? again.reply : reply && { id: reply.id, name: reply.name, body: inShort(reply), removed: false }
     const mentions = again?.mentions ?? chosen.map(x => ({ id: x, name: '' }))
     const mine: Message = {
       id: again?.id ?? -Date.now(), topic: topic.id, author: home.me, name: 'You', avatar: null, body, at: again?.at ?? new Date().toISOString(),
-      edited: false, removed: false, ref, reply: answering || null, mentions, gif, reactions: [], reports: 0, state: 'sending',
+      edited: false, removed: false, ref, reply: answering || null, mentions, gif, file: file?.about ?? null, reactions: [], reports: 0, state: 'sending',
     }
     put(topic.id, [mine])
     setReply(null); setNote(''); typing.done()
     if (scroller.current) scroller.current.scrollTop = 0
     try {
-      const res = await fetch('/api/chat/send', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: topic.id, body, ref, reply: answering ? answering.id : null, mentions: mentions.map(m => m.id), ...(gif ? { gif } : {}) }),
-      })
+      const words = JSON.stringify({ topic: topic.id, body, ref, reply: answering ? answering.id : null, mentions: mentions.map(m => m.id), ...(gif ? { gif } : {}),
+        ...(file?.about.kind === 'voice' ? { secs: file.about.secs, wave: file.about.wave } : {}) })
+      const form = new FormData()
+      if (file) { form.set('message', words); form.set('file', file.blob, file.about.kind) }
+      const res = await fetch('/api/chat/send', { method: 'POST', ...(file ? { body: form } : { headers: { 'Content-Type': 'application/json' }, body: words }) })
       const got = await res.json() as { message?: Message; error?: string }
       if (!res.ok || !got.message) throw new Error(got.error ?? 'Not sent.')
       put(topic.id, [got.message])
@@ -316,10 +323,10 @@ function Room({ home, topic, messages, error, onBack, put, drop, onBlock, onEdit
                 {newHere && <div className="chat-new"><span>New</span></div>}
                 <Bubble m={m} me={home.me} admin={home.admin} write={mayWrite(topic)} zone={zone} joined={!newDay && !newHere && follows(prev, m)} last={last}
                   onReply={() => { setChanging(null); setReply(m) }} onEdit={() => { setReply(null); setChanging(m) }}
-                  onReact={e => act('chat_react', { p_id: m.id, p_emoji: e })} onRemove={() => act('chat_remove', { p_id: m.id })}
+                  onReact={e => act('chat_react', { p_id: m.id, p_emoji: e })} onRemove={async () => { if (await act('chat_remove', { p_id: m.id }) && m.file) dropFile() }}
                   onReport={async () => { if (await act('chat_report', { p_id: m.id })) setNote('Thanks. The admins will look at it.') }}
                   onBlock={async on => { const no = await onBlock(m.author, on); setNote(no ?? (on ? `You no longer see what ${m.name} writes. They aren’t told.` : '')) }}
-                  onAgain={() => void send(m.body, [], m.gif, m)} onDrop={() => drop(topic.id, m.id)} />
+                  onAgain={() => void send(m.body, [], { gif: m.gif, file: outgoing.get(m.ref) }, m)} onDrop={() => drop(topic.id, m.id)} />
               </div>
             )
           })}
@@ -330,12 +337,13 @@ function Room({ home, topic, messages, error, onBack, put, drop, onBlock, onEdit
       {note && <p className="chat-note" role="status">{note}<button type="button" className="chat-ic" onClick={() => setNote('')} aria-label="Close"><Icon name="x" size={16} /></button></p>}
       {!mayWrite(topic) && !changing ? <p className="chat-readonly"><Icon name="megaphone" size={16} />Only the people who look after this group write here.</p>
         : <Composer key={changing?.id ?? 'new'} topic={topic} reply={reply} changing={changing} people={people} admin={home.admin} wantPeople={wantPeople} onTyped={typing.typed} onCancel={() => { setReply(null); setChanging(null) }}
-        onGif={g => void send('', [], g)}
+        onGif={g => void send('', [], { gif: g })} onVoice={file => void send('', [], { file })} onTrouble={setNote}
+        onPhotos={async (body, ids, photos) => { for (const [i, file] of photos.entries()) await send(i ? '' : body, i ? [] : ids, { file }) }}
         onSend={async (body, ids) => {
           if (!changing) {
             // A link to a GIF, on its own, is sent as the GIF
             const link = gifLink(body), gif = link ? await measureGif(link) : null
-            void send(gif ? '' : body, ids, gif)
+            void send(gif ? '' : body, ids, { gif })
             return true
           }
           const ok = await act('chat_edit', { p_id: changing.id, p_body: body })
@@ -345,6 +353,9 @@ function Room({ home, topic, messages, error, onBack, put, drop, onBlock, onEdit
     </section>
   )
 }
+
+/** The file of a removed message is deleted at once; if this doesn't arrive, within the hour */
+const dropFile = () => { void fetch('/api/chat/file/clean', { method: 'POST' }).catch(() => {}) }
 
 function Bubble({ m, me, admin, write, zone, joined, last, onReply, onEdit, onReact, onRemove, onReport, onBlock, onAgain, onDrop }: {
   m: Message; me: string; admin: boolean; write: boolean; zone: string | undefined; joined: boolean; last: boolean
@@ -374,17 +385,18 @@ function Bubble({ m, me, admin, write, zone, joined, last, onReply, onEdit, onRe
   const time = fmtDate(m.at, 'time', { timeZone: zone })
   const toMe = m.mentions.some(x => x.id === me)
   return (
-    <div ref={box} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${last ? ' last' : ''}${m.state ? ` ${m.state}` : ''}${toMe ? ' tome' : ''}`}>
+    <div ref={box} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${last ? ' last' : ''}${m.state ? ` ${m.state}` : ''}${toMe ? ' tome' : ''}${m.file && !m.removed ? ' chat-msg--file' : ''}`}>
       {!mine && (joined ? <span className="chat-av chat-av--gap" /> : <Face id={m.author} name={m.name} avatar={m.avatar} />)}
       <div className="chat-msg__col">
         {!joined && !mine && <div className="chat-msg__who"><b>{m.name}</b></div>}
-        <div className={`chat-bubble${m.gif && !m.body && !m.removed ? ' chat-bubble--gif' : ''}`} title={fmtDate(m.at, 'weekdayTime', { timeZone: zone })} onClick={e => {
+        <div className={`chat-bubble${(m.gif || (m.file?.kind === 'photo' && !m.file.gone)) && !m.body && !m.reply && !m.removed ? ' chat-bubble--gif' : ''}`} title={fmtDate(m.at, 'weekdayTime', { timeZone: zone })} onClick={e => {
           // On a phone a tap on the message opens what you can do with it
-          if (!m.state && !m.removed && window.matchMedia('(hover: none)').matches && !(e.target as HTMLElement).closest('a, button')) openMenu()
+          if (!m.state && !m.removed && window.matchMedia('(hover: none)').matches && !(e.target as HTMLElement).closest('a, button, .chat-voice')) openMenu()
         }}>
           {m.removed ? <i className="chat-gone">Message removed</i> : m.blocked ? <i className="chat-gone">From someone you blocked</i> : <>
             {m.reply && <div className="chat-quote"><b>{m.reply.name}</b><span>{m.reply.removed ? 'Message removed' : m.reply.body || '…'}</span></div>}
             {m.gif && <img className="chat-gif" src={m.gif.url} width={m.gif.w} height={m.gif.h} alt={m.gif.alt || 'GIF'} loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+            <FileView m={m} />
             {m.body && <p>{pieces(m.body, m.mentions.map(x => x.name)).map((p, i) => p.kind === 'link' ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer nofollow">{p.text}</a>
               : p.kind === 'mention' ? <b key={i} className="chat-at">{p.text}</b> : p.text)}</p>}
           </>}
@@ -417,6 +429,7 @@ function Bubble({ m, me, admin, write, zone, joined, last, onReply, onEdit, onRe
   )
 }
 
+const MOST_PHOTOS = 6
 const drafts = new Map<string, string>()
 /** The same through a reload, in this tab only */
 const kept = {
@@ -424,15 +437,20 @@ const kept = {
   set: (id: string, text: string) => { try { if (text) sessionStorage.setItem(`chat-draft:${id}`, text); else sessionStorage.removeItem(`chat-draft:${id}`) } catch { /* only for as long as the page is open */ } },
 }
 
-function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, onCancel, onGif, onSend }: {
+function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, onCancel, onGif, onVoice, onPhotos, onTrouble, onSend }: {
   topic: Topic; reply: Message | null; changing: Message | null; people: Person[] | null; admin: boolean; wantPeople: () => void; onTyped: () => void
-  onCancel: () => void; onGif: (g: Gif) => void; onSend: (body: string, mentions: string[]) => Promise<boolean>
+  onCancel: () => void; onGif: (g: Gif) => void; onVoice: (v: Outgoing) => void; onPhotos: (body: string, mentions: string[], photos: Outgoing[]) => Promise<void>; onTrouble: (words: string) => void; onSend: (body: string, mentions: string[]) => Promise<boolean>
 }) {
   const [text, setText] = useState(changing ? changing.body : drafts.get(topic.id) ?? '')
   const [gifs, setGifs] = useState(false)
   const [chosen, setChosen] = useState<Person[]>([])
   const [at, setAt] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
+  // Chosen, made smaller, not sent yet
+  const [photos, setPhotos] = useState<Outgoing[]>([])
+  const [making, setMaking] = useState(false)
+  const files = useRef<HTMLInputElement>(null)
+  const voice = useVoice(onVoice, onTrouble)
   const box = useRef<HTMLTextAreaElement>(null)
   const caret = useRef<number | null>(null)
 
@@ -467,10 +485,30 @@ function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, 
     setChosen(c => [...c, p]); setAt(null)
     box.current?.focus()
   }
+  const add = async (got: File[]) => {
+    const room = MOST_PHOTOS - photos.length
+    if (!got.length || changing || making) return
+    if (got.length > room) onTrouble(`${MOST_PHOTOS} photos at a time.`)
+    setMaking(true)
+    let bad = false
+    // One after the other: a phone's photos are big
+    for (const f of got.slice(0, Math.max(0, room))) {
+      const made = await shrink(f)
+      if (made) setPhotos(all => [...all, made]); else bad = true
+    }
+    if (bad) onTrouble('A picture couldn’t be opened here. Try a JPG or PNG.')
+    setMaking(false)
+    box.current?.focus()
+  }
   const go = async () => {
     const body = text.trim()
-    if (!body || body.length > 4000) return
+    if ((!body && !photos.length) || body.length > 4000 || making) return
     const ids = mentioned(body, chosen)
+    if (photos.length && !changing) {
+      setText(''); setChosen([]); setAt(null); setPhotos([])
+      await onPhotos(body, ids, photos)
+      return
+    }
     // The box is free again at once; an edit stays until it's saved
     if (!changing) { setText(''); setChosen([]); setAt(null) }
     if (await onSend(body, ids) && changing) setText('')
@@ -485,14 +523,27 @@ function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, 
           onPointerDown={e => { e.preventDefault(); choose(p) }}><Face {...p} />{p.name}</button>)}
       </div>}
       {(reply || changing) && <div className="chat-replying">
-        <span><b>{changing ? 'Editing your message' : `Replying to ${reply!.name}`}</b>{!changing && ` ${reply!.body.slice(0, 120) || 'GIF'}`}</span>
+        <span><b>{changing ? 'Editing your message' : `Replying to ${reply!.name}`}</b>{!changing && ` ${inShort(reply!).slice(0, 120)}`}</span>
         <button type="button" className="chat-ic" onClick={onCancel} aria-label="Cancel"><Icon name="x" size={16} /></button>
       </div>}
-      <form onSubmit={e => { e.preventDefault(); void go() }}>
+      {(photos.length > 0 || making) && <div className="chat-ready">
+        {photos.map((p, i) => ({ p, n: i + 1 })).map(({ p, n }) => <span key={p.url}><img src={p.url} alt={`Photo ${n}`} /><button type="button" aria-label={`Take out photo ${n}`} onClick={() => { URL.revokeObjectURL(p.url); setPhotos(all => all.filter(x => x !== p)) }}><Icon name="x" size={14} /></button></span>)}
+        {making && <span className="chat-ready__wait" role="status" aria-label="Getting the photo ready"><Dots /></span>}
+      </div>}
+      {voice.now ? <div className="chat-rec" role="group" aria-label="Recording a voice note">
+        <button type="button" className="chat-ic" onClick={voice.cancel} aria-label="Throw it away" title="Throw it away"><Icon name="trash" size={20} /></button>
+        <i aria-hidden /><time role="timer">{clock(voice.now.secs)}</time>
+        <span className="chat-wave" aria-hidden>{voice.now.levels.map((l, i) => <i key={i} style={{ height: `${Math.min(100, 12 + l * 420)}%` }} />)}</span>
+        {voice.now.secs > MAX_SECONDS - 30 && <small role="status">{clock(MAX_SECONDS - voice.now.secs)} left</small>}
+        <button type="button" className="chat-send" onClick={voice.send} aria-label="Send the voice note"><Icon name="right" size={20} /></button>
+      </div> : <form onSubmit={e => { e.preventDefault(); void go() }}>
+        {!changing && <button type="button" className="chat-gifb chat-gifb--ic" aria-label="Send photos" title="Send photos" disabled={making} onClick={() => files.current?.click()}><Icon name="camera" size={20} /></button>}
+        {!changing && <input ref={files} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { const got = [...(e.target.files ?? [])]; e.target.value = ''; void add(got) }} />}
         {!changing && <button type="button" className="chat-gifb" aria-label="Send a GIF" title="Send a GIF" aria-expanded={gifs} onPointerDown={e => e.stopPropagation()} onClick={() => setGifs(o => !o)}>GIF</button>}
         <textarea ref={box} rows={1} value={text} placeholder={`Write in ${topic.name}`} aria-label={`Write in ${topic.name}`} maxLength={4000} enterKeyHint="send"
           onChange={e => type(e.target.value, e.target.selectionStart)}
           onBlur={() => setAt(null)}
+          onPaste={e => { const got = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (got.length && !changing) { e.preventDefault(); void add(got) } }}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
             if (found.length) {
@@ -504,8 +555,10 @@ function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, 
             // Enter sends, on phones too (Roux, 29 Dec); Shift and Enter makes a new line
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void go() }
           }} />
-        <button type="submit" className="chat-send" disabled={!text.trim()} aria-label={changing ? 'Save' : 'Send'}><Icon name={changing ? 'check' : 'right'} size={20} /></button>
-      </form>
+        {!changing && !text.trim() && !photos.length && !making
+          ? <button type="button" className="chat-send" aria-label="Record a voice note" title="Record a voice note" onClick={() => { setGifs(false); void voice.start() }}><Icon name="mic" size={20} /></button>
+          : <button type="submit" className="chat-send" disabled={(!text.trim() && !photos.length) || making} aria-label={changing ? 'Save' : 'Send'}><Icon name={changing ? 'check' : 'right'} size={20} /></button>}
+      </form>}
       <p className="chat-rule">Speak freely. Nothing racist or illegal.</p>
     </div>
   )
@@ -569,6 +622,7 @@ function Reported({ list, topics, onClose, onChange }: { list: Message[]; topics
   const act = async (fn: string, id: number) => {
     const { error: e } = await chatDb().rpc(fn, { p_id: id })
     if (e) { setError(e.message); return }
+    if (fn === 'chat_remove' && list.find(m => m.id === id)?.file) dropFile()
     onChange(list.filter(m => m.id !== id))
   }
   return (
@@ -577,7 +631,8 @@ function Reported({ list, topics, onClose, onChange }: { list: Message[]; topics
       {!list.length && <p>Nothing is waiting.</p>}
       {list.map(m => <div key={m.id} className="chat-flagged">
         <small>{m.name} · {topics.find(t => t.id === m.topic)?.name ?? m.topicName} · reported by {m.reports}</small>
-        <p>{m.body || 'GIF'}</p>
+        <FileView m={m} />
+        {(m.body || m.gif) && <p>{m.body || 'GIF'}</p>}
         <Button size="sm" variant="danger" onClick={() => void act('chat_remove', m.id)}>Remove</Button>{' '}
         <Button size="sm" variant="secondary" onClick={() => void act('chat_report_clear', m.id)}>It’s fine</Button>
       </div>)}

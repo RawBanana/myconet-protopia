@@ -50,7 +50,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights, questions] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights, questions, files] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -65,6 +65,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     STAYS_ON ? loadGuestTurns(supabase) : [],
     isLead ? loadLights(supabase) : null,
     role === 'admin' && moduleOn('whatsapp') ? countWaiting(supabase as unknown as SupabaseClient).catch(() => undefined) : undefined,
+    role === 'admin' && moduleOn('chat') ? (supabase as unknown as SupabaseClient).rpc('chat_files_full').then(({ data }) => data as number | null) : null,
   ])
 
   const turnsToday = mine.turns.filter(t => t.day === today)
@@ -115,7 +116,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
         <div>
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
           <GapsNotice gaps={gaps} userId={userId} />
-          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} questions={questions} ties={ties} arrivals={stillComing} today={today} />
+          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} questions={questions} files={files} ties={ties} arrivals={stillComing} today={today} />
           <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />

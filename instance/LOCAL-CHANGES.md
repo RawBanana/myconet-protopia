@@ -62,7 +62,7 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 ## 2026-12-30 — Chat: every kind of group, chats between two, blocking (Claude, for Roux)
 - What: private, open, outside and announcement groups, a group's link, a chat with one person, blocking. How: `web/src/modules/chat/README.md`.
 - Files: `web/src/modules/chat/`, `web/src/app/chat/`, `web/src/app/auth/login/page.tsx`, `web/src/app/auth/callback/route.ts`,
-  `web/src/core/components/shell/AppShell.tsx`, `web/src/modules/m05-join/JoinNow.tsx`, `instance/migrations/20270504900000_protopia_chat_group_kinds.sql` (run it first).
+  `web/src/core/components/shell/AppShell.tsx`, `web/src/modules/m05-join/JoinNow.tsx`, `instance/migrations/20270504900000_protopia_chat_group_kinds.sql` and `20270510900000_protopia_chat_files.sql` (run them first).
 
 ## 2026-12-29 — Chat: what needs someone shows in the inbox (Claude, for Roux)
 - What: unanswered questions, problems and requests from the topics the portal may read, in Admin › Inbox. How: `web/src/modules/chat/README.md`.

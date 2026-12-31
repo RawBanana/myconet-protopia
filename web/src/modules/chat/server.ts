@@ -5,7 +5,7 @@ import { makeKeys, push, type Device, type PushKeys } from './webpush'
 import { accessFor, APP, readAccount, sendToApp } from './fcm'
 import { foundIn, readyToRead, type ReadRow } from './lib'
 
-export const MIGRATION = 'instance/migrations/20270504900000_protopia_chat_group_kinds.sql'
+export const MIGRATION = 'instance/migrations/20270510900000_protopia_chat_files.sql'
 
 /** A database error in words */
 export function chatError(e: { code?: string; message: string }): string {
@@ -126,4 +126,17 @@ export async function readChat({ quiet = false } = {}): Promise<{ topics: number
   }
   if (trouble) throw trouble
   return done
+}
+
+/** Deletes from the bucket what may go: removed messages' files, and those whose message never came */
+export async function sweepFiles(): Promise<number> {
+  const db = service()
+  const { data, error } = await db.rpc('chat_files_sweep')
+  const files = (data ?? []) as { id: string; path: string }[]
+  if (error || !files.length) return 0
+  const { error: e } = await db.storage.from('chat').remove(files.map(f => f.path))
+  // Still listed, so tried again next time
+  if (e) throw new Error(e.message)
+  await db.rpc('chat_files_swept', { p_ids: files.map(f => f.id) })
+  return files.length
 }

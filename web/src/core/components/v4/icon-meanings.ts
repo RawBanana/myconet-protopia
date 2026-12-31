@@ -62,6 +62,8 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "target": { means: "Our mission / a goal", verdict: 'keep' },
   "plane": { means: "Travel plans", verdict: 'keep' },
   "file": { means: "A document, meeting notes", verdict: 'keep' },
+  "play": { means: "Play a recording", verdict: 'keep' },
+  "pause": { means: "Pause a recording", verdict: 'keep' },
   "mic": { means: "Meetings (menu), a recording, a transcript", verdict: 'keep' },
   "brain": { means: "Living brain (menu), the second brain", verdict: 'keep' },
   "map": { means: "The map", verdict: 'keep' },
