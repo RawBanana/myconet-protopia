@@ -19,7 +19,7 @@ import Timeline, { ToTimeline } from './Timeline'
 import type { TimelinePage } from './timeline-words'
 import './people.css'
 
-export default function LeadPage({ lead: l, same, timeline, today }: { lead: Lead; same: Lead[]; timeline: TimelinePage | null; today: string }) {
+export default function LeadPage({ lead: l, same, timeline, today, link }: { lead: Lead; same: Lead[]; timeline: TimelinePage | null; today: string; link: { name: string; source: string } | null }) {
   const router = useRouter()
   const [adding, setAdding] = useState(false)
   const [another, setAnother] = useState(false)
@@ -72,7 +72,7 @@ export default function LeadPage({ lead: l, same, timeline, today }: { lead: Lea
           </section>
           <SamePerson lead={l} same={same} />
         </div>
-        <Timeline who={{ lead: l.id }} first={timeline} />
+        <Timeline who={{ lead: l.id }} first={timeline} link={link} />
       </div>
       {adding && l.name && <AddPerson start={{ person: { profileId: null, name: l.name, phone: l.phones[0] ? phoneWords(l.phones[0]) : '', email: l.emails[0] ?? '' } }} today={today} onClose={() => setAdding(false)} onDone={() => { setAdding(false); router.refresh() }} />}
     </div>

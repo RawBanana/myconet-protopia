@@ -20,7 +20,7 @@ import './people.css'
  * it stands (PersonCards.tsx) with a link to its own page, and their timeline beside them (under them on a phone). Values nobody has given say so; parts the viewer may not read
  * (laundry for a hospitality lead) aren't there.
  */
-export default function PersonPage({ r, timeline, lead, same }: { r: PersonRecord; timeline: TimelinePage | null; lead: Lead | null; same: Lead[] }) {
+export default function PersonPage({ r, timeline, lead, same, link }: { r: PersonRecord; timeline: TimelinePage | null; lead: Lead | null; same: Lead[]; link: { name: string; source: string } | null }) {
   const who = { profileId: r.person.profileId, personId: r.personId, name: r.person.name }
   const p = r.person, today = r.today, when = whenWords(p, today)
   const wa = p.contact?.noWhatsapp ? null : whatsappLink(p.contact?.phone)
@@ -96,7 +96,7 @@ export default function PersonPage({ r, timeline, lead, same }: { r: PersonRecor
         </Card>}
       </div>
 
-      <Timeline who={r.person.profileId ? { profile: r.person.profileId } : { person: r.personId }} first={timeline} />
+      <Timeline who={r.person.profileId ? { profile: r.person.profileId } : { person: r.personId }} first={timeline} link={link} />
       </div>
     </div>
   )

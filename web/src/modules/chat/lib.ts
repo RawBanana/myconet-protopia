@@ -1,6 +1,6 @@
 /** The community chat's shapes and the small decisions the page makes (instance/migrations/20270221900000_protopia_chat.sql,
  *  20270412900000_protopia_chat_2.sql, 20270416900000_protopia_chat_groups.sql, 20270423900000_protopia_chat_inbox.sql,
- *  20270504900000_protopia_chat_group_kinds.sql) */
+ *  20270504900000_protopia_chat_group_kinds.sql, 20270510900000_protopia_chat_files.sql) */
 
 export type Audience = 'community' | 'arriving' | 'here' | 'team' | 'group'
 /** Who gets into a group: who someone adds, everyone in the community, also people from outside by a link, or just two people */
@@ -21,11 +21,14 @@ export interface Topic {
   sort: number; notify: NotifyLevel; seen: number; unread: number; mentions: number
   last: { id: number; name: string; mine: boolean; body: string; at: string } | null
 }
-/** `access` is empty for someone from outside: they only have the groups they were let into. `openGroups`: how many they could join */
-export interface ChatHome { me: string; admin: boolean; access: Audience[]; topics: Topic[]; openGroups?: number; blocked?: string[] }
+/** `filesFull`: for admins, how full the place for photos and voice notes is, in percent, from 80 on. `access` is empty for someone from outside: they only have the groups they were let into. `openGroups`: how many they could join */
+export interface ChatHome { me: string; admin: boolean; access: Audience[]; topics: Topic[]; openGroups?: number; blocked?: string[]; filesFull?: number | null }
 
 /** A GIF in a message: where its library keeps it, never a copy */
 export interface Gif { url: string; w: number; h: number; alt: string }
+
+/** A photo or a voice note. Its bytes come from /api/chat/file/<message>; `gone`: no longer kept. `wave`: a digit for each bar */
+export type ChatFile = { gone?: boolean } & ({ kind: 'photo'; w: number; h: number } | { kind: 'voice'; secs: number; wave: string })
 
 export interface Message {
   id: number; topic: string; author: string; name: string; avatar: string | null
@@ -33,6 +36,7 @@ export interface Message {
   reply: { id: number; name: string; body: string; removed: boolean } | null
   mentions: { id: string; name: string }[]
   gif?: Gif | null
+  file?: ChatFile | null
   /** By someone you blocked: the database leaves the words out */
   blocked?: boolean
   reactions: { emoji: string; n: number; mine: boolean; names: string[] }[]
@@ -193,6 +197,15 @@ export function klipyGifs(answer: unknown): { gifs: FoundGif[]; more: boolean } 
   })
   return { gifs, more: page?.has_next === true }
 }
+
+/** A message in one line, for a quote (private.chat_words says the same) */
+export const inShort = (m: Pick<Message, 'body' | 'gif' | 'file'>): string =>
+  m.body.slice(0, 160) || (m.gif ? 'GIF' : m.file?.kind === 'photo' ? 'Photo' : m.file?.kind === 'voice' ? 'Voice note' : '')
+
+/** What an admin reads when photos and voice notes fill their place; null while there's room */
+export const filesLine = (full: number | null | undefined): { title: string; line: string } | null => (!full ? null
+  : full >= 100 ? { title: 'The chat has no room for new photos', line: 'Photos and voice notes are refused, writing goes on. Make more room, or remove some' }
+  : { title: `Photos in the chat: ${full}% full`, line: 'Once it’s full, new photos and voice notes are refused' })
 
 /** Who is typing, in words: "Ana is typing", "Ana and Leo are typing", "3 people are typing" */
 export function typingWords(names: string[]): string {

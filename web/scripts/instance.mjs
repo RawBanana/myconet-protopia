@@ -166,6 +166,8 @@ function publicEnv(cfg) {
     // Who edits the Blueprint: "admins" = admins only; empty = admins and circle leads (core/lib/roles › canEditBlueprint)
     NEXT_PUBLIC_BLUEPRINT_EDITORS: cfg.blueprintEditors ?? '',
     NEXT_PUBLIC_BRAND_MARK: cfg.brandMark ?? '',
+    // Our website and its pages, for tracked links (modules/growth/config.ts)
+    NEXT_PUBLIC_GROWTH: cfg.growth ? JSON.stringify(cfg.growth) : '',
     // What a stay costs on top of each place's own rates: "stays": { currency, vatPercent, longStay, notes }
     // (modules/m15-bookings/lib/pricing.ts › STAY_RULES)
     NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify({ currency: cfg.stays.currency, vatPercent: cfg.stays.vatPercent, longStay: cfg.stays.longStay, notes: cfg.stays.notes, monthProRata: cfg.stays.monthProRata === true }) : '',

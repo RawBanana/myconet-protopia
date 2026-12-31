@@ -187,6 +187,18 @@
   "inbox": { "email": "info@protopia.community", "name": "Protopia", "smtpHost": "smtp.gmail.com", "smtpPort": 465, "smtpUser": "info@protopia.community",
     "instagram": { "leads": false } },
 
+  // Growth (Roux, 31 Dec 2026): the website tracked links go to, the names it has, and the pages offered when someone makes one
+  "growth": { "site": "https://protopiacommunity.com", "hosts": ["protopiacommunity.com", "protopia.community", "portal.protopia.community"], "pages": [
+    { "name": "The website", "url": "https://protopiacommunity.com/" },
+    { "name": "Incubator", "url": "https://protopiacommunity.com/incubator" },
+    { "name": "Digital nomads", "url": "https://protopiacommunity.com/digital-nomad" },
+    { "name": "Volunteers", "url": "https://protopiacommunity.com/volunteer" },
+    { "name": "Camping", "url": "https://protopiacommunity.com/camping" },
+    { "name": "EarthLab", "url": "https://protopiacommunity.com/earthlab" },
+    { "name": "Weekly sessions", "url": "https://protopiacommunity.com/ai-workshops" },
+    { "name": "Book a stay", "url": "https://portal.protopia.community/book" }
+  ] },
+
   // The small square mark in the menu, beside "Protopia on MyCoNet" (core v4.70.1): the spiral cut from the
   // logo, stored in the branding bucket (Sonia, 2026-11-20)
   "brandMark": "https://shekagkenahesvjdktqc.supabase.co/storage/v1/object/public/branding/mark-spiral.png",

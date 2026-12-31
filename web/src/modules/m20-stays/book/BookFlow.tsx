@@ -294,7 +294,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
         apprentice: { start: app.start, tracks: app.tracks, scholarship: app.scholarship, scholarship_note: app.scholarship ? app.scholarshipNote : '' },
         ...(signedIn ? {} : { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' }),
       },
-      via: data.via.note, turnstile, ...(v.photo ? { photo: v.photo } : {}),
+      via: data.via.note, link: data.link, turnstile, ...(v.photo ? { photo: v.photo } : {}),
       ...(!signedIn && v.account !== 'guest' ? { password } : {}),
     } : {
       checkIn: v.checkIn, checkOut: v.checkOut, itemId: v.nothingFree ? null : placeId || null, nothingFree: v.nothingFree, wish: v.wish,
@@ -306,7 +306,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
         // A guest's profile isn't shown to members; on site, people see their name and photo
         ...(signedIn ? {} : mode === 'new' ? { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' } : { show_profile: v.showProfile }),
       },
-      via: data.via.note, turnstile, ...(mode === 'new' && v.photo ? { photo: v.photo } : {}),
+      via: data.via.note, link: data.link, turnstile, ...(mode === 'new' && v.photo ? { photo: v.photo } : {}),
       ...(mode === 'new' && !signedIn && v.account !== 'guest' ? { password } : {}),
     }
     const res = await fetch(mode === 'edit' ? `/api/stays/link/${token}/update` : '/api/stays/request', {

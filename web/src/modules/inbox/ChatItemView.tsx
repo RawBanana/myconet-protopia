@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fmtDate } from '@/core/lib/format'
 import { chatDb } from '@/modules/chat/live'
+import FileView from '@/modules/chat/FileView'
 import type { ChatItem, Message, Why } from '@/modules/chat/lib'
 import { SOURCE_COLOR } from './SourceIcon'
 
@@ -77,6 +78,7 @@ export default function ChatItemView({ c, onChange }: { c: ChatItem; onChange: (
                 background: it ? `${COLOR}1f` : 'var(--rule)', outline: it ? `2px solid ${COLOR}80` : undefined }}>
                 <b translate="no" style={{ fontSize: 12.5 }}>{m.name}</b>
                 {m.reply && !it && <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical' }}><span>To {m.reply.name}</span> · {m.reply.removed ? <span>Message removed</span> : <span translate="no">{m.reply.body}</span>}</div>}
+                <FileView m={m} />
                 <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body ? <span translate="no">{m.body}</span> : m.gif ? 'Sent a GIF' : null}</div>
                 <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2, textAlign: 'right' }}>{fmtDate(m.at, 'time')}</div>
               </div>

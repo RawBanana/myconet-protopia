@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button, Result, type Tone } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import { COMMUNITY_TZ, communityPlace } from '@/modules/m14-events/lib/calendar'
+import { canPress } from '@/modules/growth/lib'
 import { endingOf, kindOf, type Asset } from './assets'
 import { hasAiLabel, hasStory, platformLabel, UNSURE, waits, whyNot, wordsFor, type Channel, type Post, type PostState } from './postiz'
 
@@ -99,6 +100,7 @@ function PlanForm({ asset: a, onDone, onCancel }: { asset: Asset; onDone: () => 
       {channel && hasAiLabel(channel.platform, video) && <label className="mkt-check"><input type="checkbox" checked={v.ai} onChange={e => setV({ ...v, ai: e.target.checked })} /><span>Say it was made with AI</span></label>}
       {!story && <p className="mkt-hint">{words ? `Goes out with its words: “${words.length > 140 ? `${words.slice(0, 140)}…` : words}”` : 'It has no words yet, so it goes out without any.'}</p>}
       {!story && words !== (a.caption ?? '') && <p className="mkt-hint">LinkedIn gets it without the hashtags.</p>}
+      {channel && !no && <p className="mkt-hint">{canPress(channel.platform) && !story ? 'It goes out with a link of its own, so Growth shows who came by it.' : 'It gets a link of its own in Growth. A link in the words can’t be pressed here, so put it in a link sticker or the bio.'}</p>}
       {(no || error) && <p className="v4-error-box" role="alert">{no || error}</p>}
       <div className="mkt-do"><Button type="submit" disabled={busy || !v.channel || !v.day || !!no}>{busy ? 'Sending to Postiz…' : 'Put it in the schedule'}</Button><Button variant="quiet" disabled={busy} onClick={onCancel}>Cancel</Button></div>
     </form>

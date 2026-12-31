@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/server'
 import { todayKey } from '@/modules/m20-stays/lib/show'
+import { loadLinkOf } from '@/modules/growth/server'
 import { peopleAccess } from '@/modules/people/board-server'
 import LeadPage from '@/modules/people/LeadPage'
 import { leadHref } from '@/modules/people/leads'
@@ -30,19 +31,20 @@ export default async function Person({ params }: { params: Promise<{ id: string 
   if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(uuid)) notFound()
   if (id.startsWith('l-')) {
     if (!access.admin) notFound()
-    const [found, timeline] = await Promise.all([loadLead(supabase, uuid), loadTimeline(supabase, { lead: uuid })])
+    const [found, timeline, link] = await Promise.all([loadLead(supabase, uuid), loadTimeline(supabase, { lead: uuid }), loadLinkOf(supabase, uuid)])
     if (!found) notFound()
     const { lead, same } = found
     // They made an account or got a stay since: one page per person
     if (lead.profile_id || lead.person_id) redirect(leadHref(lead))
-    return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} />
+    return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} link={link} />
   }
 
   const [r, timeline] = await Promise.all([loadPerson(supabase, access, id), loadTimeline(supabase, id.startsWith('s-') ? { person: uuid } : { profile: uuid })])
   // Only admins get a lead's id. Without it, or when it can't be read, the rest of their page still shows
-  const { lead, same } = (timeline?.lead_id ? await loadLead(supabase, timeline.lead_id).catch(() => null) : null) ?? { lead: null, same: [] }
-  if (r) return <PersonPage r={r} timeline={timeline} lead={lead} same={same} />
+  const [found, link] = timeline?.lead_id ? await Promise.all([loadLead(supabase, timeline.lead_id).catch(() => null), loadLinkOf(supabase, timeline.lead_id)]) : [null, null]
+  const { lead, same } = found ?? { lead: null, same: [] }
+  if (r) return <PersonPage r={r} timeline={timeline} lead={lead} same={same} link={link} />
   // Not on Who's who (another of their stays carries their row): what the lead knows still shows
   if (!lead) notFound()
-  return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} />
+  return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} link={link} />
 }

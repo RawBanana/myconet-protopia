@@ -1,3 +1,5 @@
+import { CODE } from '@/modules/growth/lib'
+import { stayCame } from '@/modules/growth/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { chosenLabel } from '@/modules/m20-stays/book/kinds'
 import { createClient } from '@/core/lib/supabase/server'
@@ -119,6 +121,9 @@ export async function POST(req: NextRequest) {
     console.error('stay request', e)
     return NextResponse.json({ error: 'We could not save your request. Please try again in a minute.' }, { status: 500 })
   }
+
+  // The tracked link they came by (modules/growth): kept beside the stay, never in its way
+  if (typeof body.link === 'string' && CODE.test(body.link)) await stayCame(stay.id, body.link)
 
   // Signed in: their profile photo (when they chose one here); otherwise kept privately with the stay, for the team
   if (photo?.ok) {
