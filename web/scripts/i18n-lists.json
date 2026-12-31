@@ -167,6 +167,7 @@
 "taken"
 ],
 "not": [
+    "dairy free",
     "StatusBar",
     "SystemBars",
 "- {0}, {1}: {2}, {3} less than two single trips, {4}, price from {5} ({6})",
