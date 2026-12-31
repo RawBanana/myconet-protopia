@@ -29,7 +29,7 @@ function Photo({ src, f, name }: { src: string; f: Extract<ChatFile, { kind: 'ph
   const [from] = useState(src)
   if (bad) return <i className="chat-gone">The photo can’t be opened</i>
   return <>
-    <button type="button" className="chat-photo" onClick={() => setOpen(true)} aria-label={`Open the photo from ${name}`}>
+    <button type="button" className="chat-photo" style={{ width: Math.round(Math.min(300, f.w, 340 * f.w / f.h)) }} onClick={() => setOpen(true)} aria-label={`Open the photo from ${name}`}>
       <img src={from} width={f.w} height={f.h} alt={`Photo from ${name}`} loading="lazy" decoding="async" onError={() => setBad(true)} />
     </button>
     {open && <Big src={from} alt={`Photo from ${name}`} onClose={() => setOpen(false)} />}

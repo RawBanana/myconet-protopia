@@ -1,6 +1,7 @@
 /* A message's photo or voice note, in the chat and in the inbox (FileView.tsx) */
+/* Its width is set in FileView: from the picture itself, the bubble would take the width of the whole file */
 .chat-photo { display: block; border: 0; padding: 0; background: none; border-radius: 16px; cursor: zoom-in; max-width: 100%; }
-.chat-photo img { display: block; width: auto; height: auto; max-width: min(300px, 100%); max-height: 340px; border-radius: 16px; background: var(--bg-2); }
+.chat-photo img { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--bg-2); }
 .chat-bubble .chat-photo + p { margin-top: 6px !important; }
 .chat-big { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(12, 14, 20, .94); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); cursor: zoom-out; animation: chat-in .16s ease-out; }
 .chat-big img { max-width: 100%; max-height: calc(100dvh - 24px); object-fit: contain; border-radius: 8px; min-height: 0; }
