@@ -73,10 +73,16 @@ export function phoneTouch(p: Phone, on: { go: (path: string) => void; say: (wha
   listen('keyboardWillHide', () => { delete html.dataset.keyboard })
   listen('keyboardDidShow', () => { html.dataset.keyboard = ''; inSight(document.activeElement) })
   listen('keyboardDidHide', () => { delete html.dataset.keyboard })
-  // The bar with Done above an iPhone's keyboard: in forms, not where you chat
-  if (p.platform === 'ios') listen('focusin', (e: FocusEvent) => {
-    void p.Keyboard.setAccessoryBarVisible({ isVisible: !(e.target as Element | null)?.closest?.('.chat-compose') }).catch(() => {})
-  }, true)
+  // The bar with Done above an iPhone's keyboard: in forms, not where you chat. The app starts without it, and a change made
+  // once a field is in use comes too late for that keyboard, so it's there from the start and again after a chat
+  if (p.platform === 'ios') {
+    const bar = (isVisible: boolean) => { void p.Keyboard.setAccessoryBarVisible({ isVisible }).catch(() => {}) }
+    const chat = (e: Event) => !!(e.target as Element | null)?.closest?.('.chat-compose')
+    bar(true)
+    listen('pointerdown', (e: PointerEvent) => { if (chat(e)) bar(false) }, true)
+    listen('focusin', (e: FocusEvent) => bar(!chat(e)), true)
+    listen('focusout', () => bar(true), true)
+  }
   // Pulling the messages down puts the keyboard away
   let y = 0
   listen('touchstart', (e: TouchEvent) => { y = e.touches[0]?.clientY ?? 0 })
