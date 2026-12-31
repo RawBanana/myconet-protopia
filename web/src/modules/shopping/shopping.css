@@ -107,3 +107,9 @@
   .bulk-fields input { width: 100%; min-height: 44px; font-size: 16px; }
   .bulk-fields label > span input { width: 0; flex: 1; }
 }
+
+.driver-trip { padding: 12px 0; }
+.driver-trip > b { font-weight: 550; font-size: 15px; }
+.driver-trip > small { display: block; margin-top: 1px; }
+.driver-trip .shop-row { flex-wrap: nowrap; border-top: 0; padding: 6px 0; }
+.driver-trip .shop-row > span:first-child { flex: 1 1 0; }

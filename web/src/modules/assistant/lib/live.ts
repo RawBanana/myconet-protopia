@@ -42,7 +42,7 @@ export async function liveSources(db: SupabaseClient): Promise<string> {
     .sort((a, b) => a.day.localeCompare(b.day) || a.d.sort - b.d.sort)
     .map(c => `- ${DAY[isoDow(c.day) - 1]} ${c.day}, ${c.d.name}${c.d.times ? ` (${c.d.times})` : ''}: ${c.names.join(', ')}`)
   if (crews.length) out.push(`<source name="Schedule">\nWho is on what:\n${crews.join('\n')}\n</source>`)
-  if (driver.length) out.push(`<source name="Driver prices">\nWhat the driver charges. Where no price is known, say so and that they can ask for it in Shopping, Driver; never estimate:\n${priceLines(driver)}\n</source>`)
+  if (driver.length) out.push(`<source name="Driver prices">\nWhat the driver charges, one line for each price; a trip can have several, so name each one that fits. Where no price is known, say so and that they can ask for it in Shopping, Driver; never estimate, double a single price or make up a deal:\n${priceLines(driver)}\n</source>`)
   return out.join('\n\n')
 }
 const DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
