@@ -80,7 +80,7 @@ function AddDialog({ who, today, close, added }: { who: Who; today: string; clos
   return <AddPerson start={{ person: { profileId: who.profileId, name: who.name } }} today={today} onClose={close} onDone={d => { close(); added(d); router.refresh() }} />
 }
 
-const DIETS = [{ value: 'vegetarian', label: 'Vegetarian' }, { value: 'vegan', label: 'Vegan' }, { value: 'gluten_free', label: 'Gluten-free' }]
+const DIETS = [{ value: 'vegetarian', label: 'Vegetarian' }, { value: 'vegan', label: 'Vegan' }, { value: 'gluten_free', label: 'Gluten-free' }, { value: 'dairy_free', label: 'Dairy-free' }]
 
 export function ContactEdit({ who, contact }: { who: Who; contact: NonNullable<BoardPerson['contact']> }) {
   const router = useRouter()

@@ -316,7 +316,7 @@ export async function setOngoing(db: SupabaseClient, profileId: string, ongoing:
 }
 
 // ── Time away for oneself, and the kitchen's numbers (20270210900400) ──
-export interface Headcount { day: string; adults: number; children: number; vegetarian: number; vegan: number; gluten_free: number; other_diet: number; allergies: number; no_answer: number }
+export interface Headcount { day: string; adults: number; children: number; vegetarian: number; vegan: number; gluten_free: number; dairy_free?: number; other_diet: number; allergies: number; no_answer: number }
 export interface FoodNeed { name: string; diet: string[]; diet_other: string | null; allergies: string | null }
 
 export async function readHeadcount(db: SupabaseClient, from: string, to: string): Promise<Headcount[]> {
@@ -343,12 +343,12 @@ export async function cancelMyAway(db: SupabaseClient, id: string): Promise<void
   if (error) throw new Error(storeError(error))
 }
 
-const DIET_WORD: Record<string, string> = { vegetarian: 'vegetarian', vegan: 'vegan', gluten_free: 'gluten-free', other: 'other diet' }
+const DIET_WORD: Record<string, string> = { vegetarian: 'vegetarian', vegan: 'vegan', gluten_free: 'gluten-free', dairy_free: 'dairy-free', other: 'other diet' }
 /** "2 vegan · 1 gluten-free · 1 allergy" */
 export function dietLine(h: Headcount): string {
   const parts = [
     h.vegetarian && `${h.vegetarian} ${DIET_WORD.vegetarian}`, h.vegan && `${h.vegan} ${DIET_WORD.vegan}`,
-    h.gluten_free && `${h.gluten_free} ${DIET_WORD.gluten_free}`, h.other_diet && `${h.other_diet} ${DIET_WORD.other}`,
+    h.gluten_free && `${h.gluten_free} ${DIET_WORD.gluten_free}`, h.dairy_free && `${h.dairy_free} ${DIET_WORD.dairy_free}`, h.other_diet && `${h.other_diet} ${DIET_WORD.other}`,
     h.allergies && `${h.allergies} ${h.allergies === 1 ? 'allergy' : 'allergies'}`,
   ].filter(Boolean)
   return parts.join(' · ')

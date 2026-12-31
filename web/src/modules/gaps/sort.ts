@@ -45,7 +45,7 @@ export function namedIn(said: string, people: Person[]): Person | null {
   return first.length === 1 ? first[0] : null
 }
 const FIELD_WORDS: [Field, RegExp][] = [
-  ['allergies', /\ballerg/i], ['diet', /\b(eats?|diet|food|vegan|vegetarian|gluten)\b/i], ['email', /\be-?mail\b/i],
+  ['allergies', /\ballerg/i], ['diet', /\b(eats?|diet|food|vegan|vegetarian|gluten|dairy)\b/i], ['email', /\be-?mail\b/i],
   ['phone', /\b(phone|whatsapp number|number)\b/i], ['leaving', /\b(leav(es?|ing)|departs?)\b/i],
 ]
 

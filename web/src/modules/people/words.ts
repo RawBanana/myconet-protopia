@@ -3,7 +3,7 @@ import { daysTo, type BoardDuty, type BoardPerson } from './lenses'
 
 /** How People writes a person's facts, the same on the list and on their page */
 
-const DIET: Record<string, string> = { vegetarian: 'Vegetarian', vegan: 'Vegan', gluten_free: 'Gluten-free' }
+const DIET: Record<string, string> = { vegetarian: 'Vegetarian', vegan: 'Vegan', gluten_free: 'Gluten-free', dairy_free: 'Dairy-free' }
 
 export const dietWords = (f: NonNullable<BoardPerson['food']>): string =>
   !f.answered ? 'Not told us yet' : [...f.diet.map(d => DIET[d]).filter(Boolean), f.other].filter(Boolean).join(', ') || 'Eats everything'

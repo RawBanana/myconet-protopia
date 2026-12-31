@@ -102,7 +102,7 @@ export async function readBookings(db: SupabaseClient, since?: string): Promise<
   })
 }
 
-const DIET: Record<string, string> = { vegetarian: 'Vegetarian', vegan: 'Vegan', gluten_free: 'Gluten-free', none: 'No restrictions' }
+const DIET: Record<string, string> = { vegetarian: 'Vegetarian', vegan: 'Vegan', gluten_free: 'Gluten-free', dairy_free: 'Dairy-free', none: 'No restrictions' }
 
 /** The team's type and role for each stay, and the booker's account (role, diet, allergies). Best effort: none on error */
 async function extras(db: SupabaseClient, rows: Row[]) {
