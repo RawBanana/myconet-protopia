@@ -72,6 +72,8 @@ export function phoneTouch(p: Phone, on: { go: (path: string) => void; say: (wha
   listen('keyboardWillShow', () => { html.dataset.keyboard = '' })
   listen('keyboardWillHide', () => { delete html.dataset.keyboard })
   listen('keyboardDidShow', () => { html.dataset.keyboard = ''; inSight(document.activeElement) })
+  // On an iPhone the page shrinks only after that: look again
+  listen('resize', () => { if (html.dataset.keyboard !== undefined) inSight(document.activeElement) })
   listen('keyboardDidHide', () => { delete html.dataset.keyboard })
   // The bar with Done above an iPhone's keyboard: in forms, not where you chat. The app starts without it, and a change made
   // once a field is in use comes too late for that keyboard, so it's there from the start and again after a chat
