@@ -8,7 +8,7 @@ that open in it, the back button and sharing (`web/src/core/components/NativeApp
 (`www/offline.html`). `web/src/core/lib/native-touch.ts` makes the pages behave like an app: files go to the share sheet, a photo
 field asks for the camera or the gallery on Android, small vibrations, the keyboard, a tap on the top of the screen scrolls up.
 Anything that opens over a page needs `<BackLayer onBack={close}/>`, so back (the button on Android, a swipe on iPhone) closes it
-instead of leaving the page. The portal knows it's in the app by `PortalApp/` in the user agent.
+instead of leaving the page. A page with a dark picture at its top needs `<LightClock/>`, or the clock can't be read on it. The portal knows it's in the app by `PortalApp/` in the user agent.
 
 ## Build it
 

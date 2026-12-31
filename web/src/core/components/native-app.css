@@ -34,6 +34,7 @@ html[data-app] .langp-corner { margin-top: var(--app-top); }
 
 /* While someone types, the keyboard has the foot of the screen and the bars give up theirs */
 @media (max-width: 768px) { html[data-app][data-keyboard][data-review][data-design="v4"] { --tabbar-h: 0px; --app-foot: 0px; } }
+html[data-app] form button { scroll-margin-bottom: 12px; }
 html[data-app][data-keyboard] :is(.v4-tabbar, .assistant-dot, .chat-rule) { display: none !important; }
 
 /* A long press belongs to text and pictures, not to buttons and bars */

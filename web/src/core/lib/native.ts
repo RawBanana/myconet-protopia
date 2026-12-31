@@ -34,6 +34,8 @@ export interface Phone {
   Filesystem: { writeFile(o: { path: string; data: string; directory: 'CACHE' }): Promise<{ uri: string }> }
   Keyboard: { setAccessoryBarVisible(o: { isVisible: boolean }): Promise<void> }
   SplashScreen: { hide(): Promise<void> }
+  /** 'DARK' is a dark page, so a light clock */
+  SystemBars: { setStyle(o: { style: 'DARK' | 'LIGHT'; bar: 'StatusBar' }): Promise<void> }
   Haptics: { vibrate(o: { duration: number }): Promise<void>; impact(o: { style: 'LIGHT' }): Promise<void>; notification(o: { type: 'SUCCESS' }): Promise<void> }
   platform: 'ios' | 'android'
 }
@@ -52,6 +54,7 @@ export function phone(): Promise<Phone | null> {
       Badge: registerPlugin<Phone['Badge']>('Badge'), Share: registerPlugin<Phone['Share']>('Share'),
       Haptics: registerPlugin<Phone['Haptics']>('Haptics'), Filesystem: registerPlugin<Phone['Filesystem']>('Filesystem'),
       Keyboard: registerPlugin<Phone['Keyboard']>('Keyboard'), SplashScreen: registerPlugin<Phone['SplashScreen']>('SplashScreen'),
+      SystemBars: registerPlugin<Phone['SystemBars']>('SystemBars'),
     }
   }).catch(() => { loading = null; return null }))
 }

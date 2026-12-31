@@ -71,7 +71,7 @@ export function phoneTouch(p: Phone, on: { go: (path: string) => void; say: (wha
   const html = document.documentElement
   listen('keyboardWillShow', () => { html.dataset.keyboard = '' })
   listen('keyboardWillHide', () => { delete html.dataset.keyboard })
-  listen('keyboardDidShow', () => { html.dataset.keyboard = ''; document.activeElement?.scrollIntoView({ block: 'nearest' }) })
+  listen('keyboardDidShow', () => { html.dataset.keyboard = ''; inSight(document.activeElement) })
   listen('keyboardDidHide', () => { delete html.dataset.keyboard })
   // The bar with Done above an iPhone's keyboard: in forms, not where you chat
   if (p.platform === 'ios') listen('focusin', (e: FocusEvent) => {
@@ -111,6 +111,16 @@ export function phoneTouch(p: Phone, on: { go: (path: string) => void; say: (wha
     HTMLAnchorElement.prototype.click = click
     window.open = openWindow
   }
+}
+
+// The field, and its form's button too when both fit above the keyboard
+function inSight(field: Element | null) {
+  const button = (field as HTMLInputElement | null)?.form?.querySelector('button[type=submit], button:not([type])')
+  if (button && field!.tagName === 'INPUT') {
+    const all = button.getBoundingClientRect().bottom - field!.getBoundingClientRect().top
+    if (all > 0 && all < window.innerHeight - 120) button.scrollIntoView({ block: 'end' })
+  }
+  field?.scrollIntoView({ block: 'nearest' })
 }
 
 const base64 = (b: Blob) => new Promise<string>((ok, no) => {

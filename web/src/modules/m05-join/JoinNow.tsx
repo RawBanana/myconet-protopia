@@ -1,4 +1,5 @@
 'use client'
+import LightClock from '@/core/components/LightClock'
 import BackLayer from '@/core/components/BackLayer'
 import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useState } from 'react'
@@ -244,6 +245,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
         {/* 0 · Welcome: what the community and its portal are, in two lines, and three ways on */}
         {screen === 'welcome' && (
           <>
+            {banner && <LightClock />}
             <div className="jn-hero has-cover" aria-hidden="true">
               {banner && <WholePicture cover src={banner} sizes="(min-width: 640px) 440px, 100vw" fetchPriority="high" />}
             </div>
