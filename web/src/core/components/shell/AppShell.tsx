@@ -6,6 +6,7 @@ import AppTopBar from '@/core/components/shell/AppTopBar'
 import MenuV4 from '@/core/components/shell/MenuV4'
 import TabBarV4 from '@/core/components/shell/TabBarV4'
 import type { MenuState } from '@/core/lib/menu-server'
+import BackLayer from '@/core/components/BackLayer'
 import AppFooter from '@/core/components/shell/AppFooter'
 import { ProfileCompletionProvider } from '@/core/contexts/ProfileCompletion'
 import AssistantChat from '@/modules/assistant/AssistantChat'
@@ -122,6 +123,7 @@ export default function AppShell({ children, role, isLoggedIn = false, menu, nav
       <TabBarV4 role={role} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)}
         waiting={menu.counts.people + menu.counts.applications + menu.counts.bookings} />
 
+      {mobileNavOpen && <BackLayer onBack={() => setMobileNavOpen(false)} />}
       {mobileNavOpen && (
         <div
           className="mobile-nav-backdrop"

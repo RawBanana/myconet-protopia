@@ -19,7 +19,7 @@ async function saveApp(token: string): Promise<void> {
   const { error } = await chatDb().rpc('chat_push_app_on', { p_token: token })
   if (error) throw new Error(error.message)
   // The phone was given a new address: the old one is no longer ours
-  if (before && before !== token) await chatDb().rpc('chat_push_off', { p_endpoint: APP + before })
+  if (before && before !== token && before !== 'again') await chatDb().rpc('chat_push_off', { p_endpoint: APP + before })
   keep(token)
 }
 
@@ -96,5 +96,9 @@ export async function keepPushMine(token?: string): Promise<void> {
 export async function pausePush(): Promise<void> {
   const endpoint = inApp() ? kept() && APP + kept()
     : (await (await navigator.serviceWorker?.getRegistration('/'))?.pushManager?.getSubscription())?.endpoint
-  if (endpoint) await chatDb().rpc('chat_push_off', { p_endpoint: endpoint })
+  if (!endpoint) return
+  // Said here first, in case the portal can't be reached: the phone gives up this address, and asks for a new one at the next sign-in
+  if (inApp() && !navigator.onLine) { keep('again'); await (await phone())?.Messaging.deleteToken(); return }
+  const { error } = await chatDb().rpc('chat_push_off', { p_endpoint: endpoint })
+  if (error && inApp()) { keep('again'); await (await phone())?.Messaging.deleteToken() }
 }

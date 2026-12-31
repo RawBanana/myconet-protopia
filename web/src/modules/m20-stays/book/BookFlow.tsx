@@ -5,6 +5,7 @@
  * button. Two ways in, one flow: the public booking link (no account) and Plan a stay (signed in: what's known is
  * skipped). The same screens change a request from the private link (mode "edit").
  */
+import BackLayer from '@/core/components/BackLayer'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -423,6 +424,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     // Phone: one column as before. Desktop (1024+): the place step is a gallery under its title; every other step puts
     // the question on the left and the answers, then Back and Continue, on the right (decision #118)
     <div className={`sb sb--flow ${step === 'room' ? 'sb--gallery' : 'sb--split'}`} style={restored ? undefined : { visibility: 'hidden' }}>
+      {/* In the app, going back is one step back in the booking, not out of it */}
+      {mode === 'new' && Array.from({ length: i }, (_, k) => <BackLayer key={k} onBack={() => { setError(''); setI(k) }} />)}
       {/* A segment per screen; on a desktop each with its name, the ones done a way back to them */}
       <nav className="sb-progress sb-progress--steps" aria-label="Steps">{shownSteps.map((s, j) => (
         // A step done is a way back to it, the bar and its name both (the QA pass, 29 Nov: tappable on a phone too)

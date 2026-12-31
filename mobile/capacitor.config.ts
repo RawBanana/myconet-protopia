@@ -14,17 +14,22 @@ const config: CapacitorConfig = {
   webDir: 'www',
   // The portal tells the app from a browser by this (web/src/core/lib/native.ts)
   appendUserAgent: 'PortalApp/1',
-  backgroundColor: '#f8f9fd',
+  // The portal's own page colour, so nothing flashes or shows at the edges
+  backgroundColor: '#f1f4fc',
   server: {
     url: portal,
     cleartext: portal.startsWith('http://'),
     // Shown when the portal can't be reached
     errorPath: 'offline.html',
   },
-  ios: { contentInset: 'always', scheme: 'Protopia' },
+  // The page fills the screen and keeps clear of the camera and the home bar itself (web/src/core/components/native-app.css)
+  ios: { contentInset: 'never', scheme: 'Protopia', allowsLinkPreview: false },
   plugins: {
-    SplashScreen: { launchAutoHide: true, launchShowDuration: 1200, backgroundColor: '#f8f9fd', showSpinner: false },
-    Keyboard: { resize: 'native' },
+    // The portal takes it away once it's there (NativeApp.tsx); this is only how long it waits for that
+    SplashScreen: { launchAutoHide: true, launchShowDuration: 6000, backgroundColor: '#f1f4fc', showSpinner: false },
+    // The portal is light in dark mode too, so the clock stays dark ('LIGHT' means a light page)
+    SystemBars: { style: 'LIGHT', initialViewportFitValueHint: 'cover' },
+    Keyboard: { resize: 'native', style: 'LIGHT' },
     // While the app is open the portal shows a new message itself, unless that chat is already on the screen
     FirebaseMessaging: { presentationOptions: ['badge'] },
   },

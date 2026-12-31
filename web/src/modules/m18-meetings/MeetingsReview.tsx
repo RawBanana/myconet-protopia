@@ -9,6 +9,7 @@
  * Same look as Calendar's (m14-events, PR #176) and The space's (m15-bookings, PR #182) Filter. When a shared
  * Toolbar / Filter lands in core/components/v4, all three should move onto it.
  */
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Count, Icon } from '@/core/components/v4'
@@ -85,7 +86,7 @@ function FilterButton({ groups, onClear, label }: { groups: FilterGroup[]; onCle
         <Icon name="filter" size={16} /><span className="mtr-filterbtn__label">Filter</span>
         {on > 0 && <Count n={on} />}
       </button>
-      {open && (phone ? createPortal(<><div className="mtr-scrim" onClick={() => setOpen(false)} aria-hidden />{body}</>, document.body) : body)}
+      {open && (phone ? createPortal(<><div className="mtr-scrim" onClick={() => setOpen(false)} aria-hidden /><BackLayer onBack={() => setOpen(false)} />{body}</>, document.body) : body)}
     </div>
   )
 }

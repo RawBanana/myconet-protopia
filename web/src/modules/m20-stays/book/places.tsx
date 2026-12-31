@@ -9,6 +9,7 @@
  * - NotFree: the chosen kind is full on those dates: the kinds that are free, change dates, choose again, or none
  * A bed or room number is never asked: the team picks it at Confirm.
  */
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { PhotoStrip } from '@/core/components/PhotoStrip'
@@ -84,6 +85,7 @@ export function PlacePop({ k, siteMapUrl, today, onChoose, onClose }: { k: KindI
   )
   return (
     <div className="pl-pop" role="dialog" aria-modal="true" aria-label={k.label}>
+      <BackLayer onBack={onClose} />
       <button type="button" className="pl-pop__scrim" aria-label="Close" onClick={onClose} />
       <div className="pl-pop__box">
         <button type="button" className="pl-pop__x" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>

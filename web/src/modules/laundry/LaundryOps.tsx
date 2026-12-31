@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, EmptyState, Icon, PageHeader, Result } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
@@ -510,7 +511,7 @@ function Drawer({ r, me, failed, stays, events, settings, money, place, onAct, o
   const h = turnaroundHours(r)
   void me
   return <>
-    <div className="lo-drawer-back" onClick={onClose} />
+    <div className="lo-drawer-back" onClick={onClose} /><BackLayer onBack={onClose} />
     <aside className="lo-drawer" role="dialog" aria-label={`Laundry for ${r.room}`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 10 }}>
         <div>

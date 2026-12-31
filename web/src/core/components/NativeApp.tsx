@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { inApp, pathIn, phone, type AppNotification } from '@/core/lib/native'
 import { keepPushMine, pushState, turnPushOn } from '@/modules/chat/push-client'
+import { phoneTouch, pickPhoto, writing } from '@/core/lib/native-touch'
 import { homeNow, useChatUnread } from '@/modules/chat/live'
 import { moduleOn } from '@/core/lib/modules'
+import BackLayer from './BackLayer'
 import './native-app.css'
 
 const LATER = 'portal:push-later'
@@ -21,6 +23,9 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ title: string; body: string; path: string | null } | null>(null)
+  const [said, setSaid] = useState<'offline' | 'failed' | null>(null)
+  const [photo, setPhoto] = useState<HTMLInputElement | null>(null)
+  const [wrong, setWrong] = useState('')
   const signed = useRef(signedIn)
   useEffect(() => { signed.current = signedIn }, [signedIn])
 
@@ -36,11 +41,16 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
 
   useEffect(() => {
     if (!inApp()) return
-    document.documentElement.dataset.app = ''
     let gone = false
     const off: { remove: () => Promise<void> }[] = []
+    let touch = () => {}
+    // Back from a picture or a file that took the whole screen: the phone's side no longer hears this copy of the page
+    const shown = (e: PageTransitionEvent) => { if (e.persisted) window.location.reload() }
+    window.addEventListener('pageshow', shown)
     void phone().then(async p => {
       if (!p || gone) return
+      void p.SplashScreen.hide().catch(() => {})
+      touch = phoneTouch(p, { go, say: setSaid, photo: setPhoto })
       const on = async (x: Promise<{ remove: () => Promise<void> }>) => { try { const h = await x; if (gone) void h.remove(); else off.push(h) } catch { /* not in this version of the app */ } }
       const pathOf = (n: AppNotification) => pathIn((n.data as { url?: unknown } | undefined)?.url, window.location.origin)
       let left = 0
@@ -56,6 +66,7 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
           const path = pathOf(x.notification)
           // Already looking at that chat: the message is on the screen
           if (path && window.location.pathname + window.location.search === path) return
+          void p.Haptics.notification({ type: 'SUCCESS' }).catch(() => {})
           setNote({ title: x.notification.title ?? '', body: x.notification.body ?? '', path })
         })),
         on(p.Messaging.addListener('tokenReceived', x => { if (signed.current) void keepPushMine(x.token).catch(() => {}) })),
@@ -69,17 +80,17 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
         Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { void p.Haptics.impact({ style: 'LIGHT' }); return true } })
       }
     })
-    return () => { gone = true; off.forEach(h => void h.remove()) }
+    return () => { gone = true; touch(); window.removeEventListener('pageshow', shown); off.forEach(h => void h.remove()) }
   }, [go])
 
-  // Signed in: this phone's notifications are this person's; the first time, offer them
+  // Signed in: this device's notifications are this person's, in a browser too; in the app, the first time, offer them
   useEffect(() => {
-    if (!signedIn || !inApp() || !moduleOn('chat')) return
+    if (!signedIn || !moduleOn('chat')) return
     let gone = false
     const t = setTimeout(() => {
       void pushState().then(async s => {
         if (s === 'on') await keepPushMine()
-        else if (s === 'off' && !gone && !later()) setAsk(true)
+        else if (inApp() && s === 'off' && !gone && !later()) setAsk(true)
       }).catch(() => {})
     }, 2500)
     return () => { gone = true; clearTimeout(t) }
@@ -88,11 +99,18 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
   // The number on the icon follows what's unread, and goes when you sign out
   useEffect(() => {
     if (!inApp() || (signedIn && !homeNow())) return
-    void phone().then(p => {
+    void phone().then(async p => {
       if (!p) return
+      // The badge asks for the phone's permission by itself, before anyone was told why: only once it's given
+      if ((await p.Messaging.checkPermissions()).receive !== 'granted') return
       void p.Badge.set({ count: signedIn ? unread : 0 }).catch(() => {})
-      if (!signedIn || !unread) void p.Messaging.removeAllDeliveredNotifications().catch(() => {})
-    })
+      if (!signedIn || !unread) { void p.Messaging.removeAllDeliveredNotifications().catch(() => {}); return }
+      // What was read goes from the phone's list, the rest stays
+      const read = new Set((homeNow()?.topics ?? []).filter(t => !t.unread).map(t => `/chat?t=${t.slug}`))
+      const { notifications } = await p.Messaging.getDeliveredNotifications()
+      const done = notifications.filter(n => read.has(String((n.data as { url?: unknown } | undefined)?.url)))
+      if (done.length) await p.Messaging.removeDeliveredNotifications({ notifications: done })
+    }).catch(() => {})
   }, [unread, signedIn])
 
   useEffect(() => {
@@ -101,18 +119,38 @@ export default function NativeApp({ signedIn }: { signedIn: boolean }) {
     return () => clearTimeout(t)
   }, [note])
 
+  useEffect(() => {
+    if (!said) return
+    const t = setTimeout(() => setSaid(null), 4000)
+    return () => clearTimeout(t)
+  }, [said])
+
+  const pick = (camera: boolean) => {
+    setPhoto(null)
+    if (photo) pickPhoto(photo, camera)
+  }
   const close = () => { setAsk(false); try { localStorage.setItem(LATER, '1') } catch { /* asked again next time */ } }
   const turnOn = async () => {
-    setBusy(true)
-    try { await turnPushOn() } catch { /* the chat's bell says what's wrong */ }
-    setBusy(false); close()
+    setBusy(true); setWrong('')
+    try { await turnPushOn(); close() } catch { setWrong('That didn’t work. Try again in a minute.') }
+    setBusy(false)
   }
 
   return <>
     {note && <button type="button" className="app-note" translate="no" onClick={() => { go(note.path); setNote(null) }}><b>{note.title}</b><span>{note.body}</span></button>}
+    {said && <p className="app-note app-note--said" role="status">{said === 'offline' ? 'No connection. Try again when you’re back online.' : 'That file didn’t open. Try again in a minute.'}</p>}
+    {photo && <div className="app-sheet" onClick={() => setPhoto(null)}>
+      <BackLayer onBack={() => setPhoto(null)} />
+      <div role="dialog" aria-label="Add a photo" onClick={e => e.stopPropagation()}>
+        <button type="button" onClick={() => pick(true)}>Take a photo</button>
+        <button type="button" onClick={() => pick(false)}>{/pdf/.test(photo.accept) ? 'Choose a photo or file' : 'Choose a photo'}</button>
+        <button type="button" onClick={() => setPhoto(null)}>Cancel</button>
+      </div>
+    </div>}
     {ask && signedIn && <div className="app-ask" role="dialog" aria-labelledby="app-ask-title">
       <b id="app-ask-title">Hear when someone writes to you?</b>
       <p>Your phone tells you about new messages, also when the app is closed. You choose which chats.</p>
+      {wrong && <p role="alert">{wrong}</p>}
       <div>
         <button type="button" className="app-ask__no" onClick={close}>Not now</button>
         <button type="button" className="app-ask__yes" onClick={() => void turnOn()} disabled={busy}>{busy ? 'One moment…' : 'Turn on'}</button>
@@ -129,7 +167,3 @@ async function newer(): Promise<boolean> {
     return !!sha && !!process.env.NEXT_PUBLIC_GIT_SHA && sha !== process.env.NEXT_PUBLIC_GIT_SHA
   } catch { return false }
 }
-
-/** Something typed and not sent: never thrown away by a reload */
-const writing = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type]), input[type=text], input[type=email]')]
-  .some(f => f.value !== f.defaultValue && f.offsetParent !== null) || !!document.querySelector('[role=dialog]')

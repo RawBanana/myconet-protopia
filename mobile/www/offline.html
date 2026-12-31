@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Protopia</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8f9fd; color: #111317; font: 17px/1.5 system-ui, sans-serif; text-align: center }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f4fc; color: #111317; font: 17px/1.5 system-ui, sans-serif; text-align: center }
   main { padding: 24px; max-width: 320px }
   h1 { font-size: 22px; margin: 0 0 8px }
   p { margin: 0 0 24px; color: #555b66 }
@@ -25,7 +25,15 @@
     document.getElementById('p').textContent = 'Puede que no tengas conexión. Se abre sola cuando vuelva.'
     document.getElementById('a').textContent = 'Intentar de nuevo'
   }
-  addEventListener('online', function () { location.replace(document.getElementById('a').href) })
+  // The page that didn't open comes after the #
+  var a = document.getElementById('a'), to = decodeURIComponent(location.hash.slice(1)), portal = a.href
+  if (/^\/(?![/\\])/.test(to)) a.href = portal.replace(/\/$/, '') + to
+  function again() {
+    fetch(portal + 'api/version', { mode: 'no-cors', cache: 'no-store' }).then(function () { location.replace(a.href) }, function () {})
+  }
+  addEventListener('online', again)
+  setInterval(again, 6000)
+  try { window.Capacitor.Plugins.SplashScreen.hide() } catch (e) { /* it goes by itself */ }
 </script>
 </body>
 </html>

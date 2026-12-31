@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { InlineIcon, Icon } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { CirclePicker } from '@/core/components/v4/CirclePicker'
@@ -304,6 +305,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       onClick={onClose}
       className="tm5-back"
     >
+      <BackLayer onBack={onClose} />
       {/* Never taller than the screen (web or phone): the middle scrolls, the header and the buttons stay */}
       <div
         role="dialog" aria-modal="true" aria-label={task.title}

@@ -30,6 +30,10 @@
 	<string>To take a photo you want to add, such as one for your profile or a task.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To record the voice notes you add in the portal.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>To write down what you say when you use the microphone button in a text field.</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>To show where you are on Protopia's map while you look at it.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

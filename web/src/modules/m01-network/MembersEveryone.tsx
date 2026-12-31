@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
@@ -152,7 +153,7 @@ export default function MembersEveryone({ people, circles, signedIn }: { people:
         </button>
         {open && !sheet && filter}
       </div>
-      {open && sheet && createPortal(<><div className="mbr-scrim" onClick={() => setOpen(false)} aria-hidden />{filter}</>, document.body)}
+      {open && sheet && createPortal(<><div className="mbr-scrim" onClick={() => setOpen(false)} aria-hidden /><BackLayer onBack={() => setOpen(false)} />{filter}</>, document.body)}
 
       {(query || nOn > 0) && (
         <p className="mb4-count">{shown.length} of {people.length} people{nOn > 0 && <> · <button type="button" className="mbr-clear" onClick={clearAll}>Clear filters</button></>}</p>

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { cookies, headers } from 'next/headers'
 import { Geist, Geist_Mono, Inter, Inter_Tight } from 'next/font/google'
 import './globals.css'
@@ -60,6 +60,14 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/** Opened in the iPhone or Android app (mobile/), which says so in its user agent */
+const isApp = async () => /\bPortalApp\//.test((await headers()).get('user-agent') ?? '')
+
+// In the app the page fills the whole screen, behind the clock and the camera; native-app.css keeps what matters clear of them
+export async function generateViewport(): Promise<Viewport> {
+  return { width: 'device-width', initialScale: 1, ...(await isApp() ? { viewportFit: 'cover' as const } : {}) }
+}
+
 const AUTH_HASH_LANDING = `(function(){try{var h=location.hash;if(h.indexOf('access_token=')<0&&h.indexOf('error_description=')<0)return;var p=location.pathname;if(p==='/auth/login'||p==='/auth/reset-password')return;var t=new URLSearchParams(h.slice(1)).get('type');location.replace((t==='recovery'||t==='invite'?'/auth/reset-password':'/auth/login')+h)}catch(e){}})()`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -101,7 +109,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const dict = lang === 'en' ? undefined : `/api/i18n/${lang}?v=${dictVersion(lang)}`
 
   return (
-    <html lang={lang} data-lang={lang} data-dict={dict} className={`${geist.variable} ${geistMono.variable} ${inter.variable} ${interTight.variable}`} data-design="v4" data-review="" suppressHydrationWarning>
+    <html lang={lang} data-lang={lang} data-dict={dict} className={`${geist.variable} ${geistMono.variable} ${inter.variable} ${interTight.variable}`} data-design="v4" data-review="" data-app={await isApp() ? '' : undefined} suppressHydrationWarning>
       <head>
         {/* The words of the reader's language, before anything draws (core/i18n) */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}

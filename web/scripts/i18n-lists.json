@@ -750,6 +750,9 @@
 "FirebaseMessaging",
 "Badge",
 "Haptics",
-"Google refused the messaging key ({0})"
+"Google refused the messaging key ({0})",
+"Filesystem",
+"Keyboard",
+"SplashScreen"
 ]
 }

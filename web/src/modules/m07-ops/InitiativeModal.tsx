@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
@@ -61,7 +62,7 @@ export function InitiativeModal({ initiative, people, userId, onClose, onSaved, 
   }
 
   return (
-    <div className="pm-back" onClick={onClose}>
+    <div className="pm-back" onClick={onClose}><BackLayer onBack={onClose} />
       <div role="dialog" aria-modal="true" aria-label={initiative ? `Edit ${initiative.title}` : 'New project'} className="pm-dialog" onClick={e => e.stopPropagation()}>
         <div className="pm-head">
           <div className="pj5-label">{initiative ? 'Edit project' : 'New project'}</div>

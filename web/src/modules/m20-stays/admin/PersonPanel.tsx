@@ -10,6 +10,7 @@
  * `/api/stays/admin/<id>` when the panel opens; until then (or if that fails) the row's short facts show. Opened from
  * a Contacts row, an Applications to review card or a Calendar bar. On a phone it fills the screen.
  */
+import BackLayer from '@/core/components/BackLayer'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -99,6 +100,7 @@ export function PersonPanel({ r, ctx, stayId, decide = false, docked = false, on
 
   return (
     <div className={`pp${docked ? ' pp--dock' : ''}`} role="dialog" aria-modal={docked ? undefined : true} aria-label={r.name}>
+      {!docked && <BackLayer onBack={onClose} />}
       <button type="button" className="pp-scrim" aria-label="Close" onClick={onClose} />
       <aside className="pp-sheet" style={{ ['--pp-w' as string]: `${width}px` }}>
         <span className={`pp-pull${pulled !== null ? ' on' : ''}`} role="separator" aria-orientation="vertical" aria-label="Panel width" aria-valuenow={width} aria-valuemin={WIDTH.min} tabIndex={0}

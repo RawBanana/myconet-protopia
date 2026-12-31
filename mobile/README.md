@@ -5,7 +5,10 @@ portal is in the app as soon as it's live; only changes in this folder need a ne
 
 What the app adds: notifications (`web/src/modules/chat/fcm.ts`, `push-client.ts`), the unread number on its icon, links to the portal
 that open in it, the back button and sharing (`web/src/core/components/NativeApp.tsx`), a page for when there's no connection
-(`www/offline.html`). The portal knows it's in the app by `PortalApp/` in the user agent.
+(`www/offline.html`). `web/src/core/lib/native-touch.ts` makes the pages behave like an app: files go to the share sheet, a photo
+field asks for the camera or the gallery on Android, small vibrations, the keyboard, a tap on the top of the screen scrolls up.
+Anything that opens over a page needs `<BackLayer onBack={close}/>`, so back (the button on Android, a swipe on iPhone) closes it
+instead of leaving the page. The portal knows it's in the app by `PortalApp/` in the user agent.
 
 ## Build it
 

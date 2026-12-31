@@ -1,4 +1,5 @@
 'use client'
+import BackLayer from '@/core/components/BackLayer'
 import { WholePicture } from '@/core/components/WholePicture'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -95,7 +96,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   useEffect(() => {
     if (preview) return
     const url = `/join?step=${screen}`
-    if (window.location.pathname + window.location.search !== url) window.history.replaceState(null, '', url)
+    if (window.location.pathname + window.location.search !== url) window.history.replaceState({ appLayer: (window.history.state as { appLayer?: number } | null)?.appLayer }, '', url)
   }, [screen, preview])
 
   // Keep whose link this was until sign-up, even if the person looks around first
@@ -213,10 +214,14 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
 
   const at = STEPS.indexOf(screen)
   const backTo: Partial<Record<Screen, Screen>> = { signup: 'welcome', email: 'signup', world: 'photo', more: 'world', share: 'more' }
+  // In the app, going back is one screen back, not out of joining
+  const under: Screen[] = []
+  for (let s: Screen | undefined = screen; s && backTo[s] && !(s === 'email' && known); s = backTo[s]) under.unshift(backTo[s]!)
   const flipType = (t: string) => setTypes(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
 
   return (
     <div className="jn" data-screen={screen}>
+      {under.map(s => <BackLayer key={s} onBack={() => go(s)} />)}
       {pending && <AvatarCropper file={pending} busy={uploading} onCancel={() => setPending(null)} onCropped={cropped} />}
       <div className="jn-phone" style={{ position: 'relative' }}>
         {screen === 'welcome' && <span className="langp-corner"><LanguagePicker signedIn={!!userId} /></span>}

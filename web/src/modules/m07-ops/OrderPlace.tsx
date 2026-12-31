@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -85,7 +86,7 @@ export function PlaceDialog({ target, order, why = '', onClose, onSaved }: { tar
   ]
 
   return (
-    <div className="pm-back" onClick={onClose}>
+    <div className="pm-back" onClick={onClose}><BackLayer onBack={onClose} />
       <div role="dialog" aria-modal="true" aria-label={`Place of ${what.title}`} className="pm-dialog opo-dialog" onClick={e => e.stopPropagation()}>
         <div className="pm-head">
           <div className="pj5-label">Its place in the order</div>

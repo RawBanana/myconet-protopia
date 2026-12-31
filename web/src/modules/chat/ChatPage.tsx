@@ -6,6 +6,7 @@ import { fmtDate } from '@/core/lib/format'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { chatDb, onPing, refreshHome, useHome, useLive, useTyping } from './live'
 import { audienceOf, follows, gifLink, groupsOf, KINDS, mayWrite, mentionAt, mentioned, merge, pieces, REACTIONS, typingWords, whoIn, type ChatHome, type Gif, type Message, type NotifyLevel, type Person, type Topic } from './lib'
+import BackLayer from '@/core/components/BackLayer'
 import { inApp } from '@/core/lib/native'
 import { keepPushMine, pushState, turnPushOff, turnPushOn, type PushState } from './push-client'
 import TopicDialog from './TopicDialog'
@@ -73,11 +74,17 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
 
   const open = useCallback((next: string | null) => {
     setSlug(next); setAsk(null)
-    window.history.pushState(null, '', next ? `/chat?t=${next}` : '/chat')
+    window.history.pushState({ fromList: !!next }, '', next ? `/chat?t=${next}` : '/chat')
+  }, [])
+  // Back to the list: the step that led here, or else in its place, so that going back never opens the chat just left
+  const toList = useCallback(() => {
+    if ((window.history.state as { fromList?: boolean } | null)?.fromList) { window.history.back(); return }
+    setSlug(null); setAsk(null)
+    window.history.replaceState(null, '', '/chat')
   }, [])
   const openAsk = useCallback((next: string, replace = false) => {
     setAsk(next)
-    window.history[replace ? 'replaceState' : 'pushState'](null, '', next ? `/chat?ask=${next}` : '/chat?ask')
+    window.history[replace ? 'replaceState' : 'pushState']({ fromList: !replace || !!(window.history.state as { fromList?: boolean } | null)?.fromList }, '', next ? `/chat?ask=${next}` : '/chat?ask')
   }, [])
   // Back and forward, a notification tapped while the chat is open, and on a computer the first topic opens by itself
   useEffect(() => {
@@ -124,8 +131,8 @@ export default function ChatPage({ first, opened, ask: firstAsk, messages: first
         </button>}
       </aside>
 
-      {ask !== null ? <AiRoom chat={ask} onOpen={openAsk} onBack={() => open(null)} /> : topic ? (
-        <Room key={topic.id} home={home} topic={topic} messages={byTopic[topic.id]} error={error} onBack={() => open(null)}
+      {ask !== null ? <AiRoom chat={ask} onOpen={openAsk} onBack={toList} /> : topic ? (
+        <Room key={topic.id} home={home} topic={topic} messages={byTopic[topic.id]} error={error} onBack={toList}
           put={put} drop={drop} onBlock={block} onEditTopic={() => (topic.audience === 'group' ? setGroup(topic.id) : setEditing(topic))} />
       ) : (
         <section className="chat-room chat-room--none"><p>{slug ? 'This topic isn’t open to you, or it’s gone.' : 'Choose a topic.'}</p></section>
@@ -386,6 +393,7 @@ function Bubble({ m, me, admin, write, zone, joined, last, onReply, onEdit, onRe
         <button type="button" className="chat-ic chat-more" aria-label={`React, reply and more: ${m.name}, ${time}`} title="React and more" aria-expanded={!!menu} onClick={openMenu}><Icon name="down" size={16} /></button>
       </div>}
       {menu && <div className={`chat-menu chat-menu--${menu}`} role="group" aria-label="Message">
+        <BackLayer onBack={() => setMenu(false)} />
         <div className="chat-menu__reacts">{REACTIONS.map(e => <button key={e} type="button" onClick={does(() => onReact(e))} aria-label={`React ${e}`}>{e}</button>)}</div>
         {write && <button type="button" onClick={does(onReply)}><Icon name="undo" size={16} />Reply</button>}
         {mine && m.body && <button type="button" onClick={does(onEdit)}><Icon name="pencil" size={16} />Edit</button>}
@@ -402,6 +410,11 @@ function Bubble({ m, me, admin, write, zone, joined, last, onReply, onEdit, onRe
 }
 
 const drafts = new Map<string, string>()
+/** The same through a reload, in this tab only */
+const kept = {
+  get: (id: string) => { try { return sessionStorage.getItem(`chat-draft:${id}`) ?? '' } catch { return '' } },
+  set: (id: string, text: string) => { try { if (text) sessionStorage.setItem(`chat-draft:${id}`, text); else sessionStorage.removeItem(`chat-draft:${id}`) } catch { /* only for as long as the page is open */ } },
+}
 
 function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, onCancel, onGif, onSend }: {
   topic: Topic; reply: Message | null; changing: Message | null; people: Person[] | null; admin: boolean; wantPeople: () => void; onTyped: () => void
@@ -415,7 +428,13 @@ function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, 
   const box = useRef<HTMLTextAreaElement>(null)
   const caret = useRef<number | null>(null)
 
-  useEffect(() => { if (!changing) drafts.set(topic.id, text) }, [text, topic.id, changing])
+  // After the first paint, which has to match the server's
+  const first = useRef(true)
+  useEffect(() => {
+    if (changing) return
+    if (first.current) { first.current = false; const before = text ? '' : kept.get(topic.id); if (before) { setText(before); return } }
+    drafts.set(topic.id, text); kept.set(topic.id, text)
+  }, [text, topic.id, changing])
   useLayoutEffect(() => {
     const el = box.current
     if (el && caret.current !== null) { el.setSelectionRange(caret.current, caret.current); caret.current = null }
@@ -451,6 +470,7 @@ function Composer({ topic, reply, changing, people, admin, wantPeople, onTyped, 
 
   return (
     <div className="chat-compose">
+      {gifs && <BackLayer onBack={() => setGifs(false)} />}
       {gifs && <GifPicker admin={admin} onClose={() => setGifs(false)} onPick={g => { setGifs(false); onGif(g) }} />}
       {found.length > 0 && <div className="chat-people" role="listbox" aria-label="Mention someone">
         {found.map((p, i) => <button key={p.id} type="button" role="option" aria-selected={i === pick} className={i === pick ? 'on' : undefined}

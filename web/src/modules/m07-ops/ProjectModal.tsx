@@ -1,5 +1,6 @@
 'use client'
 
+import BackLayer from '@/core/components/BackLayer'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -152,7 +153,7 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
 
   const label = (text: string, htmlFor?: string) => <label className="pm-label" htmlFor={htmlFor}>{text}</label>
   return (
-    <div className="pm-back" onClick={onClose}>
+    <div className="pm-back" onClick={onClose}><BackLayer onBack={onClose} />
       <div role="dialog" aria-modal="true" aria-label={project.title} className="pm-dialog" onClick={e => e.stopPropagation()}>
         <div className="pm-head">
           <div className="pj5-label">Task · {subtasks.length ? `${done}/${subtasks.length} subtasks done` : 'no subtasks yet'}</div>

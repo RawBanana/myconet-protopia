@@ -10,7 +10,7 @@ type Off = { remove: () => Promise<void> }
 type Receive = { receive: 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale' }
 export interface AppNotification { title?: string; body?: string; data?: unknown }
 
-interface Phone {
+export interface Phone {
   App: {
     addListener(e: 'appUrlOpen', f: (x: { url: string }) => void): Promise<Off>
     addListener(e: 'backButton', f: (x: { canGoBack: boolean }) => void): Promise<Off>
@@ -23,13 +23,18 @@ interface Phone {
     getToken(): Promise<{ token: string }>
     deleteToken(): Promise<void>
     removeAllDeliveredNotifications(): Promise<void>
+    getDeliveredNotifications(): Promise<{ notifications: AppNotification[] }>
+    removeDeliveredNotifications(o: { notifications: AppNotification[] }): Promise<void>
     addListener(e: 'tokenReceived', f: (x: { token: string }) => void): Promise<Off>
     addListener(e: 'notificationReceived', f: (x: { notification: AppNotification }) => void): Promise<Off>
     addListener(e: 'notificationActionPerformed', f: (x: { notification: AppNotification }) => void): Promise<Off>
   }
   Badge: { set(o: { count: number }): Promise<void> }
-  Share: { share(o: { title?: string; text?: string; url?: string }): Promise<unknown> }
-  Haptics: { vibrate(o: { duration: number }): Promise<void>; impact(o: { style: 'LIGHT' }): Promise<void> }
+  Share: { share(o: { title?: string; text?: string; url?: string; files?: string[] }): Promise<unknown> }
+  Filesystem: { writeFile(o: { path: string; data: string; directory: 'CACHE' }): Promise<{ uri: string }> }
+  Keyboard: { setAccessoryBarVisible(o: { isVisible: boolean }): Promise<void> }
+  SplashScreen: { hide(): Promise<void> }
+  Haptics: { vibrate(o: { duration: number }): Promise<void>; impact(o: { style: 'LIGHT' }): Promise<void>; notification(o: { type: 'SUCCESS' }): Promise<void> }
   platform: 'ios' | 'android'
 }
 
@@ -45,7 +50,8 @@ export function phone(): Promise<Phone | null> {
       platform,
       App: registerPlugin<Phone['App']>('App'), Messaging: registerPlugin<Phone['Messaging']>('FirebaseMessaging'),
       Badge: registerPlugin<Phone['Badge']>('Badge'), Share: registerPlugin<Phone['Share']>('Share'),
-      Haptics: registerPlugin<Phone['Haptics']>('Haptics'),
+      Haptics: registerPlugin<Phone['Haptics']>('Haptics'), Filesystem: registerPlugin<Phone['Filesystem']>('Filesystem'),
+      Keyboard: registerPlugin<Phone['Keyboard']>('Keyboard'), SplashScreen: registerPlugin<Phone['SplashScreen']>('SplashScreen'),
     }
   }).catch(() => { loading = null; return null }))
 }
