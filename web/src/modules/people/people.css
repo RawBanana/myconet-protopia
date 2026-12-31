@@ -66,14 +66,6 @@ html[data-review] .ppl-asks .ppl-ask--do { background: var(--yellow); color: var
 .ppl-card dl { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; margin: 0; font-size: 15px; }
 .ppl-card dt { color: var(--ink-3); }
 .ppl-card dd { margin: 0; overflow-wrap: anywhere; }
-.ppl-history { margin-top: 24px; }
-.ppl-history h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
-.ppl-history ol { list-style: none; margin: 0; padding: 0; }
-.ppl-history li { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule-soft); font-size: 15px; }
-.ppl-history time { font-size: 13px; color: var(--ink-3); padding-top: 2px; }
-.ppl-history b { font-weight: 500; }
-.ppl-history a { color: inherit; }
-.ppl-history small { display: block; font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
 
 /* Phones: each person is a card, each value beside its name; empty ones leave */
 @media (max-width: 640px) {
@@ -85,7 +77,6 @@ html[data-review] .ppl-asks .ppl-ask--do { background: var(--yellow); color: var
   .ppl-table tbody th, .ppl-table td { display: flex; border: 0; padding: 4px 0; }
   .ppl-table td::before { content: attr(data-label); flex: 0 0 116px; font-size: 13px; color: var(--ink-3); padding-top: 1px; }
   .ppl-table td:has(> .ppl-none) { display: none; }
-  .ppl-history li { grid-template-columns: 1fr; gap: 2px; }
 }
 /* Edit on a phone's card: opens everything about them that can be changed, over the page. On a computer the row opens their page */
 .ppl-edit { display: none; }
@@ -122,3 +113,61 @@ html[data-review] .ppl-asks .ppl-ask--do { background: var(--yellow); color: var
 }
 .ppl-form .ppl-form__all { flex: 1 1 100%; }
 .ppl-card li small.rp-bad { flex-basis: 100%; color: var(--red-ink); }
+
+/* Leads (LeadsPage.tsx, LeadPage.tsx) */
+.ld { list-style: none; margin: 0 0 12px; padding: 0; background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px var(--rule-soft); overflow: hidden; }
+.ld li + li { border-top: 1px solid var(--rule-soft); }
+.ld li > a { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none; }
+.ld li > a:hover { background: var(--bg-2); }
+.ld li > a:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: -2px; }
+.ld-main { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; }
+.ld-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ld-top b { font-weight: 600; overflow-wrap: anywhere; }
+.ld-text { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld-main small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-3); }
+.ld-when { flex-shrink: 0; display: grid; justify-items: end; gap: 2px; font-size: 13px; color: var(--ink-3); }
+.ld-state { font-size: 13px; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: var(--bg-3); color: var(--ink-2); white-space: nowrap; }
+.ld-state--new { background: var(--yellow); color: var(--yellow-ink); }
+.ld-state--talking { background: var(--blue); color: var(--blue-ink); }
+.ld-page { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ld-side { display: grid; gap: 12px; }
+.ppl-card .ld-same li { display: grid; justify-content: stretch; gap: 2px; overflow-wrap: anywhere; }
+.ld-same p { margin: 8px 0 0; }
+.ppl-both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ld-page .tl, .ppl-both .tl { margin-top: 0; }
+
+/* One person's timeline (Timeline.tsx) */
+.tl { margin-top: 24px; max-width: 760px; }
+.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tl-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.tl-note { display: flex; gap: 8px; margin-bottom: 12px; }
+.tl-note .v4-input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
+.tl-note .v4-btn { min-height: 44px; }
+.tl-day h3 { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.tl-day ol { list-style: none; margin: 0; padding: 0; }
+.tl-i { position: relative; display: flex; gap: 12px; padding-bottom: 14px; font-size: 15px; }
+.tl-i:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--rule-soft); }
+.tl-dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-3); color: var(--ink-2); }
+.tl-i--them .tl-dot { background: var(--blue); color: var(--blue-ink); }
+.tl-dot--note { background: var(--yellow); color: var(--yellow-ink); }
+.tl-what { flex: 1; min-width: 0; padding-top: 5px; }
+.tl-what p { margin: 0; overflow-wrap: anywhere; }
+.tl-what p b { font-weight: 600; }
+.tl-what a { color: inherit; text-decoration: none; }
+.tl-what a:hover { text-decoration: underline; }
+.tl-what .tl-subject { margin-top: 2px; font-weight: 500; }
+.tl-what .tl-text { margin-top: 2px; color: var(--ink-2); white-space: pre-wrap; }
+.tl-i--them .tl-text, .tl-i--us .tl-text { width: fit-content; max-width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--rule-soft); }
+.tl-i--us .tl-text { background: var(--bg-2); }
+.tl-more { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--blue-ink); cursor: pointer; }
+.tl-i time { flex: none; padding-top: 7px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tl { scroll-margin-top: 80px; }
+.tl-to { display: none; }
+@media (max-width: 1100px) { .ld-page, .ppl-both { grid-template-columns: minmax(0, 1fr); gap: 16px; } .tl-to { display: inline-flex; } }
+@media (max-width: 640px) {
+  .ld { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+  .ld li, .ld li + li { background: var(--surface); border: 0; border-radius: 16px; margin-bottom: 8px; box-shadow: 0 0 0 1px var(--rule-soft); overflow: hidden; }
+  .ld li > a { flex-wrap: wrap; gap: 8px 12px; }
+  .ld-when { flex: 1 1 100%; display: flex; justify-content: space-between; padding-left: 46px; }
+  .tl-more { min-height: 44px; }
+}

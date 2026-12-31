@@ -1,21 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { eventBody, eventLabel } from '@/modules/m20-stays/lib/event-words'
 import { statusOf, type Stage, type Status } from '@/modules/m20-stays/lib/stages'
 import { legsOf, type Leg } from '@/modules/m20-stays/lib/rooms'
 import type { Db } from '@/core/types/database'
 import { loadBoard, type LaundryRow, type PeopleAccess } from './board-server'
-import { amount, type BoardPerson } from './lenses'
+import type { BoardPerson } from './lenses'
 
 /**
  * One person, everything in one place (/people/<id>): their row from Who's who, every stay, their tasks, laundry, roles,
- * open gaps, the last messages, and one history made from all of it. Read with the viewer's own session, for the stays team.
+ * open gaps. What happened with them is their timeline (Timeline.tsx). Read with the viewer's own session, for the stays team.
  */
 
 export interface PersonStay { id: string; ref: string; status: Status; from: string | null; to: string | null; place: string | null; booker: boolean; stage: Stage
   /** Their room, or the rooms they go through, as the move window needs them and by name */
   legs: Leg[]; rooms: { name: string; from: string; to: string }[] }
 export interface PersonTask { id: string; title: string; status: string; due: string | null; projectId: string | null }
-export interface Happened { at: string; what: string; detail: string | null; href: string | null; kind: 'stay' | 'laundry' | 'message' | 'portal' }
 export interface PersonRecord {
   person: BoardPerson
   today: string
@@ -31,7 +29,6 @@ export interface PersonRecord {
   tasks: PersonTask[]
   laundry: LaundryRow[]
   gaps: { id: string; label: string }[]
-  history: Happened[]
 }
 
 export async function loadPerson(supabase: Db, access: PeopleAccess, id: string): Promise<PersonRecord | null> {
@@ -57,27 +54,7 @@ export async function loadPerson(supabase: Db, access: PeopleAccess, id: string)
   const email = person.profileId ? null : me[0]?.email
   const mine = email ? people.filter(p => !p.profile_id && p.email === email) : me
   const stays = all.filter(s => mine.some(p => p.stay_id === s.id)).sort((a, b) => (b.check_in ?? b.created_at).localeCompare(a.check_in ?? a.created_at))
-  const stayIds = stays.map(s => s.id)
-  const phone = person.contact?.phone?.replace(/\D/g, '')
-
-  const [events, messages] = await Promise.all([
-    stayIds.length ? supabase.from('stay_events').select('id, stay_id, at, kind, body').in('stay_id', stayIds).order('at', { ascending: false }).limit(60) : Promise.resolve({ data: [] }),
-    // Only admins get rows back
-    phone ? db.from('whatsapp_messages').select('id, direction, body, created_at').eq('contact_phone', phone).order('created_at', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
-  ])
-
   const laundry = board.laundryOf.get(person.id) ?? []
-  const history: Happened[] = [
-    ...(events.data ?? []).map((e): Happened => ({ at: e.at, what: eventLabel(e.kind), detail: e.body ? eventBody(e.body) : null, href: `/admin/stays/${e.stay_id}`, kind: 'stay' })),
-    ...laundry.flatMap((l): Happened[] => [
-      { at: l.requested_at, what: 'Asked for laundry', detail: l.room, href: '/laundry', kind: 'laundry' },
-      ...(l.weighed_at ? [{ at: l.weighed_at, what: 'Laundry weighed', detail: `${Number(l.weight_kg)} kg · ${amount(Number(l.amount ?? 0), l.currency)}`, href: '/laundry', kind: 'laundry' as const }] : []),
-      ...(l.paid_at ? [{ at: l.paid_at, what: 'Laundry paid', detail: amount(Number(l.amount ?? 0), l.currency), href: '/laundry', kind: 'laundry' as const }] : []),
-    ]),
-    ...((messages.data ?? []) as { direction: string; body: string | null; created_at: string }[]).map((m): Happened => ({ at: m.created_at, what: m.direction === 'inbound' ? 'Wrote on WhatsApp' : 'We wrote on WhatsApp', detail: m.body, href: '/admin/inbox', kind: 'message' })),
-    ...(prof.data?.created_at ? [{ at: prof.data.created_at, what: 'Profile made', detail: null, href: null, kind: 'portal' as const }] : []),
-  ].sort((a, b) => b.at.localeCompare(a.at))
-
   const real_ = real.data as { first_name: string | null; last_name: string | null } | null
   const realName = [real_?.first_name, real_?.last_name].filter(Boolean).join(' ')
   return {
@@ -89,7 +66,6 @@ export async function loadPerson(supabase: Db, access: PeopleAccess, id: string)
     tasks: (tasks.data ?? []).map(t => ({ id: t.id, title: t.title, status: t.status, due: t.due_date, projectId: t.project_id })),
     laundry,
     gaps: openGaps(gaps.data as Record<string, unknown>[] | null),
-    history,
   }
 }
 

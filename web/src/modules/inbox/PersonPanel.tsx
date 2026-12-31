@@ -13,7 +13,7 @@ import { stayStatus } from './person'
  * stay"). From their stay (matched by phone or email), their portal account, and their WhatsApp contact. WhatsApp's
  * 24-hour window sits at the top for a chat.
  */
-export default function PersonPanel({ name, stay, others, contact, window: w, today, who, profileId = null, children }: {
+export default function PersonPanel({ name, stay, others, contact, window: w, today, who, profileId = null, timeline = null, children }: {
   name: string
   stay: InboxBooking | null
   /** Their other stays, newest first */
@@ -25,6 +25,8 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
   who?: string
   /** Their portal account, when it's known without a stay (they wrote in the chat) */
   profileId?: string | null
+  /** Opens the person with everything that happened so far */
+  timeline?: string | null
   /** Their WhatsApp name, labels and team note, under the name */
   children?: React.ReactNode
 }) {
@@ -47,6 +49,7 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
       {(who || (stay && stay.stage !== 'not_coming')) && (
         <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 2 }}>{who || [stay!.guest_type, stayStatus(stay!, today)].join(' · ')}</div>
       )}
+      {timeline && <a href={timeline} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 32, marginTop: 4, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>See their whole timeline</a>}
       {children}
       {stay ? (
         <>
@@ -69,7 +72,7 @@ export default function PersonPanel({ name, stay, others, contact, window: w, to
           {row('Diet', profile?.diet)}
           {row('Allergies', profile?.allergies)}
           <a href={`/admin/stays/${stay.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Open booking {stay.ref}</a>
-          {profile && <a href={`/people/${profile.id}`} style={{ display: 'block', marginTop: 6, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Everything about {name}</a>}
+          {profile && !timeline && <a href={`/people/${profile.id}`} style={{ display: 'block', marginTop: 6, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Everything about {name}</a>}
           {others.length > 0 && (
             <>
               <div style={head}>Other stays</div>

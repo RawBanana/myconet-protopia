@@ -1,12 +1,19 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/server'
+import { todayKey } from '@/modules/m20-stays/lib/show'
 import { peopleAccess } from '@/modules/people/board-server'
+import LeadPage from '@/modules/people/LeadPage'
+import { leadHref } from '@/modules/people/leads'
+import { loadLead, loadTimeline } from '@/modules/people/leads-server'
 import { loadPerson } from '@/modules/people/person-server'
 import PersonPage from '@/modules/people/PersonPage'
 
 export const dynamic = 'force-dynamic'
 
-/** One person for the team. Anyone else who has the link gets that person's profile, as members see it */
+/**
+ * One person for the team, with their timeline. The id is their account, `s-` and their place on a stay, or `l-` and their
+ * lead when they only got in touch. Anyone else who has the link gets that person's profile, as members see it
+ */
 export default async function Person({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
@@ -18,7 +25,24 @@ export default async function Person({ params }: { params: Promise<{ id: string 
     if (data?.username) redirect(`/u/${data.username}`)
     notFound()
   }
-  const r = await loadPerson(supabase, access, id)
-  if (!r) notFound()
-  return <PersonPage r={r} />
+
+  const uuid = id.replace(/^[ls]-/, '')
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(uuid)) notFound()
+  if (id.startsWith('l-')) {
+    if (!access.admin) notFound()
+    const [found, timeline] = await Promise.all([loadLead(supabase, uuid), loadTimeline(supabase, { lead: uuid })])
+    if (!found) notFound()
+    const { lead, same } = found
+    // They made an account or got a stay since: one page per person
+    if (lead.profile_id || lead.person_id) redirect(leadHref(lead))
+    return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} />
+  }
+
+  const [r, timeline] = await Promise.all([loadPerson(supabase, access, id), loadTimeline(supabase, id.startsWith('s-') ? { person: uuid } : { profile: uuid })])
+  // Only admins get a lead's id. Without it, or when it can't be read, the rest of their page still shows
+  const { lead, same } = (timeline?.lead_id ? await loadLead(supabase, timeline.lead_id).catch(() => null) : null) ?? { lead: null, same: [] }
+  if (r) return <PersonPage r={r} timeline={timeline} lead={lead} same={same} />
+  // Not on Who's who (another of their stays carries their row): what the lead knows still shows
+  if (!lead) notFound()
+  return <LeadPage lead={lead} same={same} timeline={timeline} today={todayKey()} />
 }

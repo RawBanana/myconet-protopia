@@ -13,6 +13,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let portal = PortalViewController()
         // Opened by tapping a notification while it was closed: the phone tells it here, before the portal is there to listen
         portal.first = connectionOptions.notificationResponse?.notification.request.content.userInfo["url"] as? String
+        // The page's own colour: it shows around the keyboard's round corners
+        window?.backgroundColor = UIColor(red: 0xf1 / 255, green: 0xf4 / 255, blue: 0xfc / 255, alpha: 1)
         window?.rootViewController = portal
         window?.makeKeyAndVisible()
 

@@ -116,6 +116,9 @@ const emKey = (email: string) => `em:${email.toLowerCase()}`
 const poKey = (id: string) => `po:${id}`
 const chKey = (id: number) => `ch:${id}`
 const igKey = (id: string) => `ig:${id}`
+/** The person behind a conversation (app/people/leads/open finds their page) */
+const timelineOf = (c: Conversation): string | null => c.kind === 'whatsapp' ? `/people/leads/open?phone=${encodeURIComponent(c.phone)}` : c.kind === 'email' ? `/people/leads/open?email=${encodeURIComponent(c.email)}`
+  : c.kind === 'instagram' ? `/people/leads/open?instagram=${encodeURIComponent(c.igId)}` : null
 const igWhen = (m: IgMessage) => m.sent_at ?? m.created_at
 const igName = (c: IgContact | null, id: string) => c?.name || (c?.username ? `@${c.username}` : '') || `Instagram ${id.slice(-4)}`
 
@@ -151,7 +154,9 @@ function convPreview(c: Conversation, day: string): string {
 
 export default function Inbox({ initial, initialEmails, initialBookings, initialError, whatsapp, email, canSendEmail, bookingsOn,
   initialInstagram = [], initialIgContacts = [], instagram = false, canSendInstagram = false,
-  initialContacts, initialLabels, initialAiOpen = 0, people = [], initialChat = null }: {
+  initialContacts, initialLabels, initialAiOpen = 0, people = [], initialChat = null, initialOpen = null }: {
+  /** Opened from someone's timeline: that conversation (`wa:<phone>`, `em:<email>`, `ig:<id>`) */
+  initialOpen?: string | null
   initial: WhatsAppMessage[]
   initialEmails: EmailMessage[]
   initialBookings: InboxBooking[]
@@ -188,9 +193,9 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
   const [error, setError] = useState(initialError)
   const [live, setLive] = useState(true)
   const [checked, setChecked] = useState<Date | null>(null)
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(initialOpen)
   // A conversation opened from a booking before anyone has written (a first email, a first WhatsApp template)
-  const [drafts, setDrafts] = useState<Map<string, string>>(new Map())
+  const [drafts, setDrafts] = useState<Map<string, string>>(() => new Map(initialOpen ? [[initialOpen, initialOpen.slice(3)]] : []))
   const [contacts, setContacts] = useState<Map<string, Contact>>(() => new Map((initialContacts ?? []).map(c => [c.phone, c])))
   const [labels, setLabels] = useState<ContactLabel[]>(initialLabels ?? [])
   const [waitingOnly, setWaitingOnly] = useState(false)
@@ -735,7 +740,7 @@ export default function Inbox({ initial, initialEmails, initialBookings, initial
               const all = staysOf(current)
               const stay = stayOf(current)
               return (
-                <PersonPanel name={current.name} stay={stay} others={all.filter(b => b.id !== stay?.id)} who={whoOf(current)} profileId={current.kind === 'chat' ? current.item.author : null}
+                <PersonPanel name={current.name} stay={stay} others={all.filter(b => b.id !== stay?.id)} who={whoOf(current)} profileId={current.kind === 'chat' ? current.item.author : null} timeline={timelineOf(current)}
                   contact={current.kind === 'whatsapp' ? contacts.get(current.phone) ?? null : null} window={win} today={day}>
                   {/* Their name, labels and team note sit with who they are, so the chat keeps its room */}
                   {current.kind === 'whatsapp' && !contactsError && current.messages.length > 0 && (

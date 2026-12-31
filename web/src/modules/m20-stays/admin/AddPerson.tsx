@@ -23,7 +23,7 @@ const OPEN_NIGHTS = 30
 
 export function AddPerson({ start, today, retreats, onClose, onDone }: {
   /** What was clicked: a free night in a room, or a person */
-  start: { item?: string | null; day?: string; out?: string; type?: GuestType; person?: { profileId: string | null; name: string } }
+  start: { item?: string | null; day?: string; out?: string; type?: GuestType; person?: { profileId: string | null; name: string; phone?: string; email?: string } }
   /** The retreats ahead: on the nights of one with the whole place it asks if they come for it */
   retreats?: Retreat[]
   today: string; onClose: () => void; onDone: (d: { text: string; stayId: string; name: string }) => void
@@ -36,8 +36,8 @@ export function AddPerson({ start, today, retreats, onClose, onDone }: {
   const [outD, setOut] = useState(start.out ?? '')
   const [item, setItem] = useState(start.item ?? '')
   const [type, setType] = useState<GuestType>(start.type ?? 'guest')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState(start.person?.phone ?? '')
+  const [email, setEmail] = useState(start.person?.email ?? '')
   const [share, setShare] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; isNew?: boolean } | null>(null)
@@ -116,7 +116,7 @@ export function AddPerson({ start, today, retreats, onClose, onDone }: {
             {canShare ? <label className="rp-check"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)} />They share the room</label> : <p>Pick another bed, or other dates.</p>}
           </div>
         )}
-        {who && !who.profileId && !fixed && (
+        {who && !who.profileId && (!fixed || start.person?.phone !== undefined) && (
           <details className="rp-more">
             <summary>Phone and email, if you have them</summary>
             <div className="rp-two">
