@@ -14,7 +14,7 @@ export const metadata = { title: 'Stay with us' }
  * ?room=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD, ?apprentice=1 for the apprentice program's application), and Plan a stay for someone signed in, which skips what's known. The public
  * link stays closed until Turnstile is set up (lib/guard.ts › publicBookingOpen).
  */
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ via?: string; room?: string; from?: string; to?: string; apprentice?: string }> }) {
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ via?: string; room?: string; from?: string; to?: string; apprentice?: string; utm_content?: string }> }) {
   if (!STAYS_ON) notFound()
   const q = await searchParams
   const supabase = await createClient()

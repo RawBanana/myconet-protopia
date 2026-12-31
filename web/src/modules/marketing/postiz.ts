@@ -34,6 +34,8 @@ const PLATFORMS: Record<string, { label: string; max: number; takes: 'both' | 'v
   'youtube': { label: 'YouTube', max: 5000, takes: 'video' },
 }
 export const platformLabel = (p: string) => PLATFORMS[p]?.label ?? p
+/** How long its words may be */
+export const longest = (p: string) => PLATFORMS[p]?.max ?? 0
 export const hasStory = (p: string) => p.startsWith('instagram')
 /** Where Postiz passes on "made with AI" for this kind of file */
 export const hasAiLabel = (p: string, video: boolean) => p.startsWith('instagram') || p === 'facebook' || p === 'threads' || (video && (p === 'tiktok' || p === 'youtube'))

@@ -14,6 +14,7 @@ import { createClient } from '@/core/lib/supabase/client'
 import { useEach } from '@/core/lib/use-each'
 import { useServerState } from '@/core/lib/use-server-state'
 import { COMMUNITY_TZ } from '@/modules/m20-stays/lib/show'
+import { originLabel } from '@/modules/growth/lib'
 import { byDay, join, KINDS, tell, timelineArgs, type Kind, type TimelineItem, type TimelineOf, type TimelinePage } from './timeline-words'
 import { useMessagesChanged } from './use-messages'
 import './people.css'
@@ -23,10 +24,12 @@ const dayOf = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: COMM
 /** A text longer than this folds */
 const LONG = 420
 
-export default function Timeline({ who, first }: {
+export default function Timeline({ who, first, link }: {
   who: TimelineOf
   /** The newest part, read with the page; null: it couldn't be read */
   first: TimelinePage | null
+  /** The tracked link they first came by (modules/growth) */
+  link?: { name: string; source: string } | null
 }) {
   const [now, setNow] = useServerState(first)
   const [earlier, setEarlier] = useState<TimelineItem[]>([])
@@ -68,6 +71,7 @@ export default function Timeline({ who, first }: {
         <h2>Timeline</h2>
         {all.length > 1 && <Button size="sm" variant="quiet" onClick={turn} disabled={load.busy('back')}>{oldest ? 'Newest first' : 'Oldest first'}</Button>}
       </div>
+      {link && <p className="ppl-none">Came by the link <b translate="no">{link.name}</b> <span>({originLabel(link.source)})</span></p>}
       {lead && (
         <form className="tl-note" onSubmit={e => { e.preventDefault(); if (note.trim()) void save.run('note', async () => db().rpc('lead_change', { p_lead: lead, p_what: 'note', p_text: note })).then(ok => { if (ok) setNote('') }) }}>
           <input className="v4-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note, only the team sees it" aria-label="Add a note" maxLength={2000} />

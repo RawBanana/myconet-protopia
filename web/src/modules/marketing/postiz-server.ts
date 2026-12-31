@@ -1,8 +1,11 @@
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
+import { GROWTH } from '@/modules/growth/config'
+import { pageIn, shortUrl, withLink } from '@/modules/growth/lib'
+import { linkForPost } from '@/modules/growth/server'
 import { endingOf, isMarketingTeam, type Asset } from './assets'
-import { channelsOf, platformLabel, readPost, settingsFor, UNSURE, whyNot, wordsFor, type Channel, type Choice } from './postiz'
+import { channelsOf, longest, platformLabel, readPost, settingsFor, UNSURE, whyNot, wordsFor, type Channel, type Choice } from './postiz'
 
 /** The key is the server secret POSTIZ_API_KEY (Postiz › Settings). Without it nothing about posting shows */
 export const postizOn = () => !!process.env.POSTIZ_API_KEY
@@ -37,8 +40,8 @@ export async function schedule(by: string, assetId: string, channelId: string, a
   if (!(at.getTime() > Date.now() + 4 * 60_000)) throw new Said('Choose a time at least five minutes from now.')
   if (at.getTime() > Date.now() + 366 * 86_400_000) throw new Said('That is more than a year away.')
   const db = createServiceClient()
-  const [{ data }, list] = await Promise.all([db.from('marketing_assets').select('id, name, path, bytes, caption, status').eq('id', assetId).maybeSingle(), channels()])
-  const a = data as Pick<Asset, 'id' | 'name' | 'path' | 'bytes' | 'caption' | 'status'> | null
+  const [{ data }, list] = await Promise.all([db.from('marketing_assets').select('id, name, path, bytes, caption, status, reason').eq('id', assetId).maybeSingle(), channels()])
+  const a = data as Pick<Asset, 'id' | 'name' | 'path' | 'bytes' | 'caption' | 'status' | 'reason'> | null
   if (!a) throw new Said('That file is gone.')
   if (a.status === 'draft') throw new Said('Someone on the team approves it first.')
   const channel = list.find(c => c.id === channelId)
@@ -60,10 +63,14 @@ export async function schedule(by: string, assetId: string, channelId: string, a
     // What was approved is what goes out: read again, because the file took a moment
     const { data: now } = await db.from('marketing_assets').select('caption, status').eq('id', a.id).maybeSingle()
     if (!now || now.status === 'draft' || now.caption !== a.caption) throw new Said('Someone changed it just now. Look at it again.')
+    // Every post gets a link of its own, so what comes of it can be counted. Without one it still goes out
+    const said = choice.story ? '' : wordsFor(channel.platform, a.caption), hosts = GROWTH?.hosts ?? []
+    const link = GROWTH ? await linkForPost({ post_id: row.id, name: a.name, target: pageIn(a.caption ?? '', hosts) ?? GROWTH.site, source: channel.platform.split('-')[0], campaign: a.reason }, by) : null
+    const words = link && !choice.story ? withLink(channel.platform, said, shortUrl(process.env.NEXT_PUBLIC_APP_URL || '', link.code), hosts, longest(channel.platform)) : said
     sent = true
     const made = await ask('/posts', { method: 'POST', body: JSON.stringify({
       type: 'schedule', date: at.toISOString(), shortLink: false, tags: [],
-      posts: [{ integration: { id: channel.id }, value: [{ content: choice.story ? '' : wordsFor(channel.platform, a.caption), image: [{ id: file.id, path: file.path }] }], settings: settingsFor(channel.platform, a.name, video, choice) }],
+      posts: [{ integration: { id: channel.id }, value: [{ content: words, image: [{ id: file.id, path: file.path }] }], settings: settingsFor(channel.platform, a.name, video, choice) }],
     }) }, 40_000).catch((e: unknown) => { if (e instanceof Said) sent = false; throw e }) as { postId?: string }[]
     const postId = Array.isArray(made) ? made[0]?.postId : undefined
     if (!postId) throw new Error('no post id')
@@ -71,10 +78,10 @@ export async function schedule(by: string, assetId: string, channelId: string, a
     if (kept) throw new Error(kept.message)
   } catch (e) {
     // Once it was on its way and no answer came, it may be there: never tried again by itself
-    const words = sent ? UNSURE : e instanceof Said ? e.message : 'Postiz didn’t answer. Try again.'
+    const why = sent ? UNSURE : e instanceof Said ? e.message : 'Postiz didn’t answer. Try again.'
     if (!(e instanceof Said)) console.error('postiz schedule', e instanceof Error ? e.message : e)
-    await db.from('marketing_posts').update({ state: 'error', error: words }).eq('id', row.id)
-    throw new Said(words)
+    await db.from('marketing_posts').update({ state: 'error', error: why }).eq('id', row.id)
+    throw new Said(why)
   }
 }
 

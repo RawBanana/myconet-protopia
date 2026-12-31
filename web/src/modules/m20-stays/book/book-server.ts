@@ -1,3 +1,4 @@
+import { CODE } from '@/modules/growth/lib'
 import { toStayPrices, type StayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { campClosed, type CampRules } from '../lib/camping'
@@ -47,6 +48,8 @@ export interface BookData {
   circleLooks: { name: string; color: string | null; icon: string | null }[]
   today: string
   via: { channel: string | null; username: string | null; note: string | null }
+  /** The tracked link they came by (modules/growth), from its utm_content */
+  link: string | null
   /** Signed in: what's known already (Plan a stay skips it) */
   known: Known | null
   /** Nights closed to new requests (a private event). Already in every room's `taken` for a new booking; a stay that exists keeps its own nights, so its screens add them */
@@ -63,7 +66,7 @@ export interface BookData {
  * nights leave the server, never who booked them.
  */
 export async function loadBook(supabase: Db, userId: string | null, email: string | null,
-  q: { via?: string; room?: string; from?: string; to?: string }, forNew = true): Promise<BookData> {
+  q: { via?: string; room?: string; from?: string; to?: string; utm_content?: string }, forNew = true): Promise<BookData> {
   const today = todayKey()
   const service = createServiceClient()
   const [{ data: items }, { data: circles }, { data: settings }] = await Promise.all([
@@ -119,6 +122,7 @@ export async function loadBook(supabase: Db, userId: string | null, email: strin
     skills: (circles ?? []).map(c => c.name as string),
     circleLooks: ((circles ?? []) as { name: string; color?: string | null; icon?: string | null }[]).map(c => ({ name: c.name, color: c.color ?? null, icon: c.icon ?? null })),
     via: parseVia(q.via),
+    link: typeof q.utm_content === 'string' && CODE.test(q.utm_content) ? q.utm_content : null,
     known,
     prefill: { room: q.room && ids.includes(q.room) ? q.room : null, checkIn, checkOut },
     camp, closed,

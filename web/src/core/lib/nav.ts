@@ -70,6 +70,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'order', name: 'Order of events', href: '/order', icon: 'flag', admin: true },
       // The main numbers as green, amber and red, by part and by circle (Roux, 29 Dec 2026). Team only
       { key: 'lights', name: 'Traffic lights', href: '/lights', icon: 'lights', admin: true },
+      // Who comes and leaves, where they came from and which link brought them (modules/growth; Roux, 31 Dec 2026). Team only
+      { key: 'growth', name: 'Growth', href: '/growth', icon: 'sprout', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'mic' as const, joiningUp: true }] : []),
       // Posters, photos, clips and logos in folders (modules/marketing; Roux, 29 Dec 2026)

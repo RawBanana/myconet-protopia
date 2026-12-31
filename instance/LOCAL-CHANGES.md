@@ -526,3 +526,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: part of Protopia's shopping and central tools.
 - Files: `web/src/modules/shopping/`, `web/src/app/shopping/page.tsx`, `web/src/app/api/shopping/route.ts`, `web/src/modules/assistant/lib/live.ts`, `web/src/core/lib/places.ts`, `instance/migrations/20270506900000_protopia_driver_prices.sql`, `supabase/tests/driver-prices.sql`.
 - Core later? With shopping.
+
+## 2026-12-31: Growth and tracked links (Roux)
+- What: `/growth` (people here, coming and leaving, a projection, where contacts come from) and `/go/<code>`, a tracked link for every post, poster and bio.
+- Why only here: builds on Protopia's leads and its posts through Postiz.
+- Files: `web/src/modules/growth/`, `web/src/app/growth/`, `web/src/app/go/`, `web/src/modules/marketing/` (`postiz-server.ts`, `postiz.ts`, `PostingPlan.tsx`), `web/src/modules/m20-stays/book/` and `app/api/stays/request/route.ts` (the link goes along), `web/src/modules/people/` (which link someone came by), `core/lib/nav.ts`, `core/lib/places.ts`, `web/scripts/instance.mjs`, `instance/config.jsonc`, `instance/migrations/20270509900000_protopia_growth.sql`, `supabase/tests/growth-boundary.sql`.
+- Core later? With the leads.
