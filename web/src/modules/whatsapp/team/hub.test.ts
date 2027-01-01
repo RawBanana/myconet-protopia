@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decideHub, languageOf, plainAnswer, plainLabel, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
+import { decideHub, languageOf, plainAnswer, plainLabel, replyLanguage, runHub, seemsSpanish, type HubModelRequest } from './hub.ts'
 import { answerMcp } from './mcp.ts'
 import { anythingFrom, readAnything, systemFor } from './anything.ts'
 
@@ -195,6 +195,23 @@ test('the answer goes by the message, not by the language on the profile', async
   assert.match(JSON.stringify(f.asked[0].messages), /answer in English/)
   const de = fake([say('Gus kocht.')], () => ({}))
   await runHub(de, { ...ask, said: 'Was gibt es heute zu essen?', language: 'en' })
-  assert.match(JSON.stringify(de.asked[0].messages), /in the language of the message/)
+  assert.match(JSON.stringify(de.asked[0].messages), /whole message is plainly written in another language/)
   assert.match(f.asked[0].system, /voice note, already written out/)
+})
+
+test('a short message keeps the language of the chat, then the profile, then English', async () => {
+  const en = [{ from: 'them', text: 'Who is on dinner tonight?' }, { from: 'us', text: 'Ada and Ben.' }]
+  const es = [{ from: 'them', text: '\u00bfQui\u00e9n cocina hoy?' }, { from: 'us', text: 'Ada y Ben.' }]
+  assert.equal(replyLanguage('Danke, Zimmer 9 ok', en, 'es'), 'en')
+  assert.equal(replyLanguage('ok', es, 'en'), 'es')
+  assert.equal(replyLanguage('ok', [], 'es'), 'es')
+  assert.equal(replyLanguage('ok', [], ''), 'en')
+  assert.equal(replyLanguage('ok', [], 'de'), 'en')
+  assert.equal(replyLanguage('Who cooks tomorrow?', es, 'es'), 'en')
+  const f = fake([say('Ada and Ben.')], () => ({}))
+  await runHub(f, { ...ask, said: 'Room 9 gut?', language: 'es', history: en as never })
+  const sent = JSON.stringify(f.asked[0].messages)
+  assert.match(sent, /Write your answer in English/)
+  assert.doesNotMatch(sent, /in the language of the message/)
+  assert.match(f.asked[0].system, /keep to that one language/)
 })

@@ -94,7 +94,7 @@ export const HUB_RULES = `- Look things up before you answer or change anything:
 - Who cooks or cleans on a day: read every duty of that day in the weekly schedule before you answer. "Brunch instead" at Breakfast or Lunch means that Brunch is a duty of its own that day: name the people on it too.
 - Private things about a person (health, conflicts, relationships) only when they ask about exactly that.`
 
-const LANGUAGE = 'Write in the language of the text inside <message>, whatever their name, the place or the data suggest. Write only the finished answer: no notes to yourself, no corrections, not a word about the language.'
+const LANGUAGE = 'Write in the language named at the end of their request, whatever their name, the place or the data suggest, and keep to that one language in the whole answer. Write only the finished answer: no notes to yourself, no corrections, not a word about the language.'
 
 /** The first part never changes between messages, so it can be cached */
 export function hubSystem(catalogue: string, community = 'Protopia'): string {
@@ -239,7 +239,8 @@ const forWhatsApp = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/
 export async function runHub(deps: HubDeps, r: HubAsk): Promise<HubResult> {
   const now = deps.now ?? Date.now
   const end = now() + (deps.budgetMs ?? 75_000)
-  const es = languageOf(r.said, r.language) === 'es'
+  const lang = replyLanguage(r.said, r.history, r.language)
+  const es = lang === 'es'
   const changes = new Map<string, Change>()
   const made = new Set<string>()
   let small = r.small === true
@@ -273,7 +274,7 @@ ${clean(r.ask, 3000)}
 </request>
 
 Do only what stands in the request; other parts of the message are taken care of.
-Write your answer in ${es ? 'Spanish' : seemsEnglish(r.said) ? 'English, also when what you looked up is in Spanish' : 'the language of the message'}.`,
+Write your answer in ${es ? 'Spanish' : 'English, also when what you looked up is in Spanish'}. Only if their whole message is plainly written in another language (more than a word or a name), answer all of it in that language instead.`,
     }]
     const system = small ? memberSystem(about.text) : hubSystem(about.text)
     for (let turn = 1; turn <= MAX_TURNS; turn++) {
@@ -364,6 +365,23 @@ export const seemsSpanish = (said: string) => /[\u00bf\u00a1\u00f1]|\b(que|qué|
 export function languageOf(said: string, usual: string): string {
   if (seemsSpanish(said) || /^\s*s[i\u00ed](?![a-z])/i.test(said)) return 'es'
   return seemsEnglish(said) || /^\s*(yes|undo)\b/i.test(said) ? 'en' : usual
+}
+
+/**
+ * The language we answer in (1 Jan 2027: an English chat got an answer partly in German). What this message says
+ * first; when its words don't tell, what their last messages in this chat were written in; then their profile's language
+ * (so a first short message still gets Spanish when that is theirs); English when none of these is known. Never a third
+ * language by guesswork.
+ */
+export function replyLanguage(said: string, history: readonly { from: string; text: string }[], usual: string): 'en' | 'es' {
+  const of = (t: string) => (seemsSpanish(t) || /^\s*s[i\u00ed](?![a-z])/i.test(t) ? 'es' : seemsEnglish(t) || /^\s*(yes|undo)\b/i.test(t) ? 'en' : null)
+  const now = of(said)
+  if (now) return now
+  for (const h of [...history].reverse().filter(h => h.from === 'them').slice(0, 5)) {
+    const then = of(h.text)
+    if (then) return then
+  }
+  return usual === 'es' ? 'es' : 'en'
 }
 
 /** One word only English has, or two everyday ones: a German "was", an "is" or a name isn't enough */
