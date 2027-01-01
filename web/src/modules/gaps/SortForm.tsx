@@ -58,7 +58,7 @@ export default function SortForm({ c, start, gaps, everyone, fixed, onDone, onCa
       {d.kind === 'answer' && <>
         <div className="gap-f"><span>Which question</span><ComboBox className="gap-who" value={d.gap} onChange={gap => set({ gap, value: '' })} label="Choose a question" searchLabel="Search questions" disabled={busy}
           options={open.map(g => ({ value: g.id, label: g.kind === 'other' ? `${g.about}: ${g.question}` : `${g.about}: ${KIND_LABEL[g.kind]}` }))} /></div>
-        {asked && <div className="gap-f"><span>Answer</span><ValueInput kind={asked.kind} value={d.value} onChange={value => set({ value })} label="Answer" people={everyone} disabled={busy} /></div>}
+        {asked && <div className="gap-f"><span>Answer</span><ValueInput kind={asked.kind} value={d.value} onChange={value => set({ value })} label="Answer" people={everyone} more disabled={busy} /></div>}
       </>}
 
       {(d.kind === 'task' || d.kind === 'shop_add') && <label className="gap-wide">{d.kind === 'task' ? 'Task' : 'What to buy'}

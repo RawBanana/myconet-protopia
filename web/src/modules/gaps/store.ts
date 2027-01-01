@@ -57,6 +57,27 @@ export function toggleDietWord(value: string, word: string): string {
   return DIETS.map(d => d.value).filter(w => next.includes(w)).join(' and ')
 }
 
+/** A diet answer in parts: the diets, something else they don't eat (null while Other is off) and their allergies */
+export interface DietAnswer { words: string; other: string | null; allergies: string }
+/** "vegan and gluten free; other: no cilantro; allergies: peanuts", the way the database reads it */
+export function readDietAnswer(value: string): DietAnswer {
+  // Only the start is trimmed, so a space being typed stays
+  const parts = value.split(';').map(p => p.trimStart())
+  const tagged = (tag: string) => parts.find(p => p.toLowerCase().startsWith(`${tag}:`))
+  const other = tagged('other'), allergies = tagged('allergies')
+  return {
+    words: parts.filter(p => p.trim() && p !== other && p !== allergies).map(p => p.trim()).join(' and '),
+    other: other === undefined ? null : other.slice(6).trimStart(),
+    allergies: allergies === undefined ? '' : allergies.slice(10).trimStart(),
+  }
+}
+export function writeDietAnswer(a: DietAnswer): string {
+  const clean = (t: string) => t.replace(/;/g, ',').replace(/\s+/g, ' ')
+  return [a.words, a.other !== null && `other: ${clean(a.other)}`, a.allergies && `allergies: ${clean(a.allergies)}`].filter(Boolean).join('; ')
+}
+/** Ready to save: a diet chosen, or Other with words */
+export const dietReady = (a: DietAnswer) => !!a.words || !!a.other?.trim()
+
 const GROUPS = [
   { key: -1, title: 'Prices and payments' },
   { key: 0, title: 'The next steps' },

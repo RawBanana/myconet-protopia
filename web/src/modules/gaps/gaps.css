@@ -76,6 +76,8 @@
 
 .gap-profile { max-width: 1080px; margin: 0 auto; padding: 16px 24px 0; }
 .gap-failed { margin: 6px 0 0; font-size: 13.5px; color: var(--red-ink, #ae3a35); }
+.gap-diet { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; }
+.gap-diet input { max-width: 420px; }
 .gap-diets { display: flex; flex-wrap: wrap; gap: 6px; }
 .gap-diets button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
 .gap-diets button[aria-pressed="true"] { background: var(--ink); color: #fff; }
