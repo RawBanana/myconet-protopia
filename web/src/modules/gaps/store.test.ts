@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanSettings, grouped, hereLine, onPage, toggleDietWord, type Gap } from './store.ts'
+import { cleanSettings, grouped, hereLine, onPage, toggleDietWord, readDietAnswer, writeDietAnswer, dietReady, type Gap } from './store.ts'
 
 const gap = (x: Partial<Gap>): Gap => ({
   id: Math.random().toString(36), kind: 'email', about: 'Cleo', question: null, priority: 1, status: 'open', profile_id: null, year_item_id: null, initiative_id: null, step_id: null, stay_id: null,
@@ -55,4 +55,15 @@ test('several diets at once: everything stands alone, vegan replaces vegetarian,
   assert.equal(toggleDietWord('vegan and gluten free', 'everything'), 'everything')
   assert.equal(toggleDietWord('everything', 'dairy free'), 'dairy free')
   assert.equal(toggleDietWord('gluten free and dairy free', 'gluten free'), 'dairy free')
+})
+
+test('a diet answer with other and allergies goes back and forth in one line', () => {
+  const a = { words: 'vegan and gluten free', other: 'no cilantro', allergies: 'peanuts' }
+  assert.equal(writeDietAnswer(a), 'vegan and gluten free; other: no cilantro; allergies: peanuts')
+  assert.deepEqual(readDietAnswer(writeDietAnswer(a)), a)
+  assert.deepEqual(readDietAnswer('dairy free'), { words: 'dairy free', other: null, allergies: '' })
+  assert.equal(writeDietAnswer({ words: '', other: 'no onions; no garlic', allergies: '' }), 'other: no onions, no garlic')
+  assert.equal(readDietAnswer('vegan; other: no ').other, 'no ')
+  assert.equal(dietReady({ words: '', other: '', allergies: 'nuts' }), false)
+  assert.equal(dietReady({ words: '', other: 'no pork', allergies: '' }), true)
 })

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/core/components/v4'
 import { ComboBox } from '@/core/components/v4/ComboBox'
-import { DIETS, toggleDietWord, KIND_LABEL, LEADS, PLACEHOLDER, type GapKind, type Person } from './store'
+import { DIETS, toggleDietWord, readDietAnswer, writeDietAnswer, dietReady, KIND_LABEL, LEADS, PLACEHOLDER, type GapKind, type Person } from './store'
 
 export async function gapCall(body: Record<string, unknown>): Promise<{ error?: string; status?: string; made?: string; label?: string }> {
   const res = await fetch('/api/data-gaps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -24,11 +24,21 @@ const QUICK: Partial<Record<GapKind, { text: string; label: string }[]>> = {
 /** The field for one kind of fact: a list, a day, a person or a box to type in */
 export function ValueInput({ kind, value, onChange, label, people, disabled }: { kind: GapKind; value: string; onChange: (v: string) => void; label: string; people?: Person[]; disabled?: boolean }) {
   if (kind === 'diet') {
-    const on = value ? value.split(' and ') : []
+    const a = readDietAnswer(value)
+    const on = a.words ? a.words.split(' and ') : []
+    const set = (x: Partial<typeof a>) => onChange(writeDietAnswer({ ...a, ...x }))
     return (
-      <div className="gap-diets" role="group" aria-label={label}>
-        {DIETS.map(d => <button key={d.value} type="button" aria-pressed={on.includes(d.value)} disabled={disabled}
-          onClick={() => onChange(toggleDietWord(value, d.value))}>{d.label}</button>)}
+      <div className="gap-diet">
+        <div className="gap-diets" role="group" aria-label={label}>
+          {DIETS.map(d => <button key={d.value} type="button" aria-pressed={on.includes(d.value)} disabled={disabled}
+            onClick={() => set({ words: toggleDietWord(a.words, d.value) })}>{d.label}</button>)}
+          <button type="button" aria-pressed={a.other !== null} disabled={disabled}
+            onClick={() => set(a.other === null ? { other: '', words: a.words === 'everything' ? '' : a.words } : { other: null })}>Other</button>
+        </div>
+        {a.other !== null && <input aria-label="What else they don’t eat" value={a.other} disabled={disabled} maxLength={200}
+          placeholder="For example: no cilantro" onChange={e => set({ other: e.target.value })} />}
+        <input aria-label="Allergies" value={a.allergies} disabled={disabled} maxLength={500}
+          placeholder="Allergies, if any (for example: peanuts)" onChange={e => set({ allergies: e.target.value })} />
       </div>
     )
   }
@@ -68,7 +78,7 @@ export default function AnswerField({ id, kind, label, people, initial = '', cha
     <form className="gap-answer" onSubmit={e => { e.preventDefault(); save(text) }}>
       {QUICK[kind]?.map(q => <Button key={q.text} size="sm" variant="secondary" disabled={busy} onClick={() => save(q.text)}>{q.label}</Button>)}
       <ValueInput kind={kind} value={text} onChange={setText} label={label} people={people} disabled={busy} />
-      <Button size="sm" type="submit" disabled={busy || !text.trim()}>Save</Button>
+      <Button size="sm" type="submit" disabled={busy || !text.trim() || (kind === 'diet' && !dietReady(readDietAnswer(text)))}>Save</Button>
       {onCancel && <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>Cancel</Button>}
       {note && <small role={note.bad ? 'alert' : 'status'} className={note.bad ? undefined : 'gap-ok'}>{note.text}</small>}
     </form>
