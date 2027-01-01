@@ -193,7 +193,7 @@ export async function POST(req: NextRequest) {
     (q => tests ? q.not('stay_id', 'in', notTest) : q)(service.from('stay_payments').select('id').not('claimed_at', 'is', null).is('checked_at', null).limit(50)),
     (q => tests ? q.not('id', 'in', notTest) : q)(service.from('stays').select('id', { count: 'exact', head: true }).in('stage', ['deposit_paid', 'fully_paid', 'arriving']).gte('check_in', today).lte('check_in', addDays(today, 2))),
     (q => tests ? q.not('stay_id', 'in', notTest) : q)(service.from('stay_staff').select('stay_id', { count: 'exact', head: true }).lte('next_step_on', today).not('next_step', 'is', null)),
-    service.from('stay_incoming_payments').select('id', { count: 'exact', head: true }).is('stay_id', null).is('set_aside_at', null),
+    service.from('stay_incoming_payments').select('id', { count: 'exact', head: true }).is('stay_id', null).is('set_aside_at', null).is('returned_at', null),
     (q => tests ? q.not('id', 'in', notTest) : q)(service.from('stays').select('id', { count: 'exact', head: true }).eq('stage', 'on_site').is('arrived_at', null)),
   ])
   const lines = [

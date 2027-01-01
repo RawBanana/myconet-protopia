@@ -554,3 +554,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: builds on Protopia's schedule.
 - Files: `web/src/modules/schedule/` (`SchedulePage.tsx`, `DayView.tsx`, `SignUp.tsx`, `store.ts`), `web/src/app/schedule/page.tsx`, `web/src/app/api/schedule/route.ts`, `web/src/modules/people/` (`lenses.ts`, `words.ts`, `board-server.ts`, `PeopleBoard.tsx`, `PersonPage.tsx`), `web/src/modules/inbox/` (`people.ts`, `people-line.ts`), `core/i18n/dict/es.json`, `instance/migrations/20270523900000_protopia_here_days.sql`, `instance/migrations/20270524900000_protopia_here_and_weekly_jobs.sql`, `instance/migrations/20270525900000_protopia_schedule_a_week_at_a_time.sql`, `supabase/tests/here-days-boundary.sql`, `supabase/tests/weekly-jobs-boundary.sql`.
 - Core later? With the schedule.
+
+## 2027-01-01: Payments from Wise find their guest (Roux)
+- What: money into the community's Wise account is put on the right stay and marked as paid when it's clear whose it is; the rest waits on `/money` under "Who is this from?". Only reads. Off without a key.
+- Why only here: the list is on Protopia's Money page.
+- Files: `web/src/modules/m20-stays/wise/`, `web/src/modules/m20-stays/lib/` (`incoming.ts`, `names.ts`, `messages.ts`, `types.ts`), `web/src/modules/m20-stays/admin/` (`StayPage.tsx`, `StaysAdminPage.tsx`, `UnmatchedMoney.tsx`, `admin-server.ts`), `web/src/modules/money/` (`WhoPaid.tsx`, `who.ts`, `MoneyPage.tsx`, `money.css`), `web/src/app/money/page.tsx`, `web/src/app/api/money/wise/`, `web/src/app/api/stays/` (`daily/route.ts`, `admin/[id]/check/route.ts`, `admin/incoming/` gone), `web/worker.ts`, `core/types/supabase.ts`, `core/i18n/dict/es.json`, `instance/migrations/20270526900000_protopia_wise.sql`, `supabase/tests/wise-boundary.sql`.
+- Core later? Yes, with the stays: the connection and the matching aren't Protopia's own.

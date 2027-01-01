@@ -498,20 +498,21 @@ export const toTeam = {
     button: { label: 'Check payment', url },
     next: 'When you tap Checked, they get "You\'re coming!" by email.',
   }),
-  /** The Wise email reader found a payment with the stay's reference, or (byName) with a guest's name and no reference */
-  wiseReceived: (name: string, amount: string, ref: string, url: string, byName = false): StayEmail => (f = NO_FACTS) => ({
-    ...teamMsg(f, {
+  /** Money came in through Wise for this stay. `counted`: it was clear whose it is and is marked as paid; else an admin looks first */
+  wiseReceived: (name: string, amount: string, ref: string, url: string, how: 'code' | 'name' | 'sender', counted: boolean): StayEmail => (f = NO_FACTS) => {
+    const why = how === 'code' ? 'It carries the booking code.' : how === 'sender' ? 'It is from someone who paid for this stay before.' : 'The name and the amount fit this stay, and no other.'
+    return {
+      ...teamMsg(f, {
+        subject: `Wise received ${amount} for ${ref} (${name})`,
+        headline: counted ? `Paid: ${amount}` : `Wise received ${amount}`,
+        lines: [counted ? `${why} It is marked as paid. If that's wrong, press Undo on the Money page.` : `${why} Only an email says so yet: look at it, then tap Checked.`],
+        card: teamCard(f, undefined, { extra: [{ label: 'Wise received', value: amount, strong: true }] }),
+        button: { label: counted ? 'Open the stay' : 'Check payment', url },
+        next: counted ? '' : 'When you tap Checked, they get "You\'re coming!" by email.',
+      }),
       subject: `Wise received ${amount} for ${ref} (${name})`,
-      headline: `Wise received ${amount}`,
-      lines: [byName
-        ? "It has no reference: it was matched by the guest's name. Make sure it's theirs, then tap Checked."
-        : "It matches the stay's reference. Look at it, then tap Checked."],
-      card: teamCard(f, undefined, { extra: [{ label: 'Wise received', value: amount, strong: true }] }),
-      button: { label: 'Check payment', url },
-      next: 'When you tap Checked, they get "You\'re coming!" by email.',
-    }),
-    subject: `Wise received ${amount} for ${ref} (${name})`,
-  }),
+    }
+  },
   cancelled: (name: string, s: S, url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
     subject: `${name} cancelled their stay of ${day(when(f, s).checkIn)}`,
     headline: `${name} cancelled their stay`,

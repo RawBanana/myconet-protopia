@@ -1,5 +1,8 @@
 # The Wise payments reader (stays, step 7)
 
+Since 1 January 2027 Wise can be read directly (`../wise/README.md`), which is better: this reader is only needed where that isn't possible. Its payments
+go through the same matching and count once. An email alone never marks anything as paid.
+
 Today Wise emails the community's inbox when money arrives, and someone has to look. This reader makes each
 payment show on its stay ("Wise received $500") without anyone reading the inbox. **It never decides anything:** an
 admin still taps Checked on the stay (Admin › Stays). Proposal: "Coming to Protopia" › Payments.
@@ -11,7 +14,7 @@ The team inbox ──filter: only Wise's "you received"──▶ payments Gmail 
             POST /api/stays/payments/incoming  (x-stays-key = STAYS_PAYMENTS_SECRET)
                                                         │
           a stay's reference (STAY-4821) found? ──yes──▶ the stay: "Wise received $500", source wise-email
-                                                 └─no───▶ Admin › Stays › Today: "Money with no stay found"
+                                                 └─no───▶ /money: "Who is this from?"
 ```
 
 ## What it reads and sends

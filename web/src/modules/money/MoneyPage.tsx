@@ -12,11 +12,12 @@ import { fmtDate, plural } from '@/core/lib/format'
 import { InOut, LeftOver } from './Charts'
 import Dialogs, { editOf, type Open } from './Dialogs'
 import { addMonths, byKind, cash, catLabel, items, monthOf, months, range, sum, toUsd, usd, VIEWS, type Dir, type Item, type Kind, type Money, type Repeat, type Stay, type StayState, type View } from './lib'
+import WhoPaid, { type Board } from './WhoPaid'
 import './money.css'
 
 const LINES_SHOWN = 12
 
-export default function MoneyPage({ money: m }: { money: Money }) {
+export default function MoneyPage({ money: m, board, connected }: { money: Money; board: Board | null; connected: boolean }) {
   const router = useRouter()
   const now = monthOf(m.today)
   const [view, setView] = useState<View>('around'), [picked, setPicked] = useState(now), [whole, setWhole] = useState(false)
@@ -38,6 +39,8 @@ export default function MoneyPage({ money: m }: { money: Money }) {
     <div className="v4-page v4-page--wide mny">
       <PageHeader title="Money" subtitle="What comes in and goes out each month, and what’s already known for the months ahead. Only admins see this page."
         actions={<><Button variant="secondary" icon="plus" onClick={() => add('in')}>Money in</Button><Button icon="plus" onClick={() => add('out')}>Money out</Button></>} />
+
+      {board && <WhoPaid board={board} connected={connected} />}
 
       <section aria-labelledby="mny-month">
         <div className="mny-head">
@@ -155,7 +158,6 @@ function Missing({ m, every, onRate }: { m: Money; every: Item[]; onRate: () => 
         {(Object.keys(WHY) as (keyof typeof WHY)[]).map(k => { const xs = m.stays.filter(s => s.state === k); return xs.length > 0 && <Gap key={k} title={WHY[k][0]} n={plural(xs.length, 'stay')} text={WHY[k][1]} stays={xs} /> })}
         {left.length > 0 && <Gap title="Left without paying it all" n={plural(left.length, 'stay')} text="By what was agreed and recorded. It isn’t in what’s expected." stays={left} owed />}
         {m.to_check.claimed > 0 && <Gap title="Said to be paid" n={plural(m.to_check.claimed, 'payment')} text="A guest said they paid and nobody has checked it. It counts once an admin does." href="/admin/people" go="Check them" />}
-        {m.to_check.unmatched > 0 && <Gap title="Money with no stay found" n={plural(m.to_check.unmatched, 'payment')} text="It came in through Wise and waits for someone to say whose it is." href="/admin/people" go="Match them" />}
         {m.shopping.bought === 0 && !every.some(x => x.kind === 'shopping' && x.on >= monthAgo) ? <Gap title="Shopping" text="Nothing was marked as bought in the last 30 days. Put the price or the receipt there and it counts here by itself." href="/shopping" go="Open Shopping" />
           : m.shopping.unpriced > 0 && <Gap title="Shopping without a price" n={plural(m.shopping.unpriced, 'thing')} text="Bought in the last 30 days." href="/shopping" go="Open Shopping" />}
         {m.accounts_unpriced > 0 && <Gap title="Accounts without a cost" n={plural(m.accounts_unpriced, 'account')} text="Websites and services nobody has said the price of." href="/admin/accounts" go="Open Accounts" />}

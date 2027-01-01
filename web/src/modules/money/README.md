@@ -12,4 +12,5 @@
 - **The day of a payment:** `stay_payments.paid_on`, else when the guest said so or Wise saw it, else the day it was written down ("Day not sure").
 - **Targets** count from their month until the next one (`money_targets`), for money in.
 - Taken out entries are kept (`removed_at`) and never counted.
+- **"Who is this from?"** (`WhoPaid.tsx`, `who.ts`): payments from Wise nobody is matched to yet, and the ones matched lately, with Undo. Shown once Wise is connected (`../m20-stays/wise/README.md`).
 - Checks: `lib.test.ts`, `supabase/tests/money-boundary.sql` (needs the community's migrations).

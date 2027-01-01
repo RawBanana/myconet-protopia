@@ -133,8 +133,8 @@ export interface StayPaymentRow {
   id: string
   stay_id: string
   kind: 'deposit' | 'balance' | 'full'
-  /** The guest's "I paid", an admin recording money received, or the Wise email reader (later) */
-  source: 'guest' | 'manual' | 'wise-email'
+  /** The guest's "I paid", an admin recording money received, Wise itself, or only Wise's email */
+  source: 'guest' | 'manual' | 'wise-email' | 'wise'
   /** How it was paid, when an admin recorded it by hand (Sonia, 8 Dec); null for older payments and "I paid" */
   method?: PayMethod | null
   amount: number | null
@@ -146,6 +146,8 @@ export interface StayPaymentRow {
   checked_by: string | null
   checked_at: string | null
   created_at: string
+  /** The day the money came in, when it is known */
+  paid_on?: string | null
 }
 
 export type StayEventKind =

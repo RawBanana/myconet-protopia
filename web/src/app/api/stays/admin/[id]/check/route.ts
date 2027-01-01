@@ -23,6 +23,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let payment = b.payment
   if (!payment && Number(b.record) > 0) {
     if (!isPayMethod(b.method)) return NextResponse.json({ error: 'How was it paid? Choose Wise, Cash, Card, Bank transfer or Other.' }, { status: 400 })
+    // What came in through Wise is here by itself: writing it down too would count it twice
+    if (b.method === 'wise') {
+      const { data: twin } = await gate.mine.from('stay_payments').select('id').eq('stay_id', id).eq('amount', Number(b.record)).not('wise_seen', 'is', null).not('checked_at', 'is', null).gt('wise_seen_at', new Date(Date.now() - 14 * 86_400_000).toISOString()).limit(1)
+      if (twin?.length) return NextResponse.json({ error: 'This payment is here already: it came in from Wise by itself. If they paid the same amount another way, pick how.' }, { status: 409 })
+    }
     const { data: paid } = await gate.mine.from('stay_payments').select('id').eq('stay_id', id).not('checked_at', 'is', null).limit(1)
     const r = await gate.mine.from('stay_payments').insert({ stay_id: id, kind: paid?.length ? 'balance' : 'deposit', source: 'manual', method: b.method, amount: Number(b.record), currency: before.currency }).select('id').single()
     if (r.error) return NextResponse.json({ error: r.error.message }, { status: 400 })

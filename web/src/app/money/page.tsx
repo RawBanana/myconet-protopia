@@ -5,6 +5,8 @@ import { isAdmin } from '@/core/lib/roles'
 import { createClient } from '@/core/lib/supabase/server'
 import MoneyPage from '@/modules/money/MoneyPage'
 import { readMoney } from '@/modules/money/lib'
+import { readBoard } from '@/modules/money/who'
+import { wiseOn } from '@/modules/m20-stays/wise/server'
 
 export const metadata = { title: 'Money' }
 export const dynamic = 'force-dynamic'
@@ -14,7 +16,7 @@ export default async function Page() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/auth/login?next=/money')
-  const [{ data: me }, { data, error }] = await Promise.all([supabase.from('user_profiles').select('role').eq('id', user.id).maybeSingle(), (supabase as unknown as SupabaseClient).rpc('money_now')])
+  const [{ data: me }, { data, error }, { data: wise }] = await Promise.all([supabase.from('user_profiles').select('role').eq('id', user.id).maybeSingle(), (supabase as unknown as SupabaseClient).rpc('money_now'), (supabase as unknown as SupabaseClient).rpc('wise_board')])
   if (!isAdmin(me?.role ?? '')) redirect('/dashboard')
   const money = error ? null : readMoney(data)
   if (!money) {
@@ -25,5 +27,5 @@ export default async function Page() {
       </div>
     )
   }
-  return <MoneyPage money={money} />
+  return <MoneyPage money={money} board={readBoard(wise)} connected={wiseOn()} />
 }
