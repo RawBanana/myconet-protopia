@@ -95,12 +95,43 @@ insert into public.whatsapp_auto_settings (id, test_mode) values (true, false) o
 -- The sweep itself only runs by day: here at any hour
 do $$ begin execute replace(pg_get_functiondef('private.guest_step_sweep()'::regprocedure), 'not between ''10:00'' and ''20:00''', 'is null'); end $$;
 select tests.ok('no template and they haven''t written: not sent', private.guest_step_sweep() = 0);
-insert into public.whatsapp_messages (direction, contact_phone, body) values ('inbound', '50688880001', 'hola');
+insert into public.whatsapp_messages (direction, status, source, contact_phone, message_type, body) values ('inbound', 'received', 'customer', '50688880001', 'text', 'hola');
 select tests.ok('they wrote: sent', private.guest_step_sweep() = 1 and tests.sent() = '50688880001:text:Hi Mia, the rules');
 select tests.ok('once only', private.guest_step_sweep() = 0);
 select tests.ok('ticked by itself', tests.st('b1', 'own:house_rules') = 'done');
 update public.whatsapp_messages set status = 'failed' where direction = 'outbound';
 select tests.ok('not delivered: open again, and not sent twice', tests.st('b1', 'own:house_rules') = 'open' and private.guest_step_sweep() = 0);
+
+-- Closing by themselves (20270517900000_protopia_guest_steps_close.sql)
+insert into public.stays (id, check_in, check_out, stage, arrived_at, total_amount, hours_per_week, created_at) values
+  (tests.id('b5'), tests.d() - 5, tests.d() + 20, 'on_site', now() - interval '5 days', null, 20, now() - interval '30 days'),
+  (tests.id('b6'), tests.d() - 5, null, 'on_site', now() - interval '5 days', null, 20, now() - interval '30 days');
+insert into public.stay_people (id, stay_id, is_booker, first_name) values (tests.id('c5'), tests.id('b5'), true, 'Zed'), (tests.id('c6'), tests.id('b6'), true, 'Yan');
+select tests.ok('here: the steps for before they came are closed', tests.st('b5', 'own:call') is null and tests.st('b5', 'host') is null and tests.st('b5', 'getting_here') is null);
+select tests.ok('here: the others stay', tests.st('b5', 'own:walk') = 'late' and tests.st('b5', 'agreements') = 'late' and tests.st('b5', 'own:week') = 'open' and tests.st('b5', 'own:ride') = 'open');
+select tests.ok('here without a last day: the same', tests.st('b6', 'own:call') is null and tests.st('b6', 'own:walk') = 'late');
+select tests.ok('not here yet: the call is still asked for', tests.st('b1', 'own:call') is not null);
+select tests.me('0a'); set local role authenticated;
+select public.guest_step_mark(tests.id('b5'), tests.step('own:walk'), 'done');
+reset role;
+update public.stays set stage = 'left', check_out = tests.d() - 1 where id = tests.id('b5');
+set local role authenticated;
+select tests.ok('left: nobody is asked any more', not public.guest_today() @> '[{"names":"Zed","how":"person"}]' and tests.st('b5', 'own:ride') is null and tests.st('b5', 'own:hours') is null and tests.st('b5', 'agreements') is null);
+select tests.ok('left: what was done stays', tests.st('b5', 'own:walk') = 'done');
+select tests.ok('left: a step for after they leave stays', tests.st('b5', 'thanks') is not null);
+select tests.ok('left without a price: nothing about money', tests.st('b5', 'paid') is null);
+reset role;
+update public.stays set total_amount = 300 where id = tests.id('b5');
+update public.guest_steps set since = tests.d() where key = 'paid';
+set local role authenticated;
+select tests.ok('left and still owing: on Today', tests.st('b5', 'paid') = 'late' and public.guest_today() @> '[{"names":"Zed","title":"Everything paid"}]');
+reset role;
+insert into public.stay_payments (stay_id, kind, amount, checked_at) values (tests.id('b5'), 'full', 300, now());
+set local role authenticated;
+select tests.ok('paid: gone from Today', tests.st('b5', 'paid') = 'done' and not public.guest_today() @> '[{"names":"Zed","title":"Everything paid"}]');
+reset role;
+update public.stays set stage = 'on_site', check_out = tests.d() + 3 where id = tests.id('b5');
+select tests.ok('back to here: their steps are back', tests.st('b5', 'own:ride') = 'open');
 
 select case when pass then 'ok   ' else 'FAIL ' end || label from tests.results order by n;
 select count(*) filter (where pass) || ' of ' || count(*) || ' passed' from tests.results;

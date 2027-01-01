@@ -8,3 +8,4 @@ The database keeps it and decides who sees what (`instance/migrations/2027040690
 - `GuestTurns.tsx`: "For our guests" on Today. Yours; the hosting team also sees what nobody has and what didn't happen by itself.
 - To add an automatic step: a `when` in `private.guest_step_check` and a row in `guest_steps` with that key.
 - A step counts from the day it was set, so guests already here don't get a list of old things.
+- Steps close by themselves once someone has left, and the ones for before they come once their arrival is confirmed (`instance/migrations/20270517900000_protopia_guest_steps_close.sql`).
