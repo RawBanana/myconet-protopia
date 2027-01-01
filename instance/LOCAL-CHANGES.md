@@ -538,3 +538,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: part of Today's "Needs the team".
 - Files: `web/src/modules/ties/` (`DayQuestions.tsx`, `ties.ts`), `web/src/modules/m00-dashboard/` (`NeedsTeam.tsx`, `TodayV4.tsx`), `web/src/modules/m20-stays/admin/` (`stage-moves.ts`, `ComingGoingList.tsx`), `core/i18n/dict/es.json`, `instance/migrations/20270518900000_protopia_arrived_and_left.sql`, `supabase/tests/arrived-and-left-boundary.sql`.
 - Core later? Could be.
+
+## 2027-01-01: Money in and out each month (Roux)
+- What: `/money`, for admins: what came in and went out, what is agreed or planned for the months ahead, a monthly target, and what isn't known. Costs no other page has are entered there.
+- Why only here: builds on Protopia's shopping, laundry and accounts.
+- Files: `web/src/modules/money/`, `web/src/app/money/`, `core/lib/nav.ts`, `core/lib/places.ts`, `core/components/shell/` (`MenuV4.tsx`, `TopBarSearch.tsx`), `core/components/v4/` (`icons.ts`, `icon-meanings.ts`), `design/icons.md`, `core/i18n/dict/es.json`, `instance/migrations/20270520900000_protopia_money.sql`, `supabase/tests/money-boundary.sql`.
+- Core later? Could be, with the stays.

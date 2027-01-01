@@ -15,7 +15,7 @@ export const BOOKING_REQUESTS = STAYS_ON ? { href: '/admin/bookings/rooms', wher
 export type MenuIcon =
   | 'home' | 'book' | 'users' | 'calendar' | 'circles' | 'pin' | 'map'
   | 'board' | 'handshake' | 'chat' | 'scale' | 'inbox' | 'box' | 'shield' | 'bed' | 'drop' | 'list'
-  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon' | 'image' | 'lights'
+  | 'sprout' | 'clock' | 'brain' | 'mic' | 'help' | 'cart' | 'flag' | 'info' | 'moon' | 'image' | 'lights' | 'coins'
 
 export interface MenuItem {
   key: string
@@ -72,6 +72,8 @@ export function menuGroups(communityName: string): MenuGroup[] {
       { key: 'lights', name: 'Traffic lights', href: '/lights', icon: 'lights', admin: true },
       // Who comes and leaves, where they came from and which link brought them (modules/growth; Roux, 31 Dec 2026). Team only
       { key: 'growth', name: 'Growth', href: '/growth', icon: 'sprout', admin: true },
+      // What comes in and goes out each month, and the months ahead (modules/money; Roux, 1 Jan 2027). Admins only (MenuV4)
+      { key: 'money', name: 'Money', href: '/money', icon: 'coins', admin: true },
       { key: 'operations', name: 'Operations', href: '/operations', icon: 'board' },
       ...(moduleOn('meetings') ? [{ key: 'meetings', name: 'Meetings', href: '/meetings', icon: 'mic' as const, joiningUp: true }] : []),
       // Posters, photos, clips and logos in folders (modules/marketing; Roux, 29 Dec 2026)

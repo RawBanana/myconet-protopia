@@ -43,6 +43,7 @@ export const ICON_MEANING: Record<IconName, { means: string; verdict: 'keep' | '
   "alert": { means: "Needs attention: a warning, late, a concern", verdict: 'keep' },
   "unlock": { means: "Opens for your role", verdict: 'keep' },
   "lights": { means: "Traffic lights (menu): how each part is doing", verdict: 'keep' },
+  "coins": { means: "Money (menu): what comes in and goes out", verdict: 'keep' },
   "flag": { means: "Your next step (menu rail) / where we are now", verdict: 'keep' },
   "eye": { means: "You can see it (preview)", verdict: 'move a use' },
   "party": { means: "Done! A celebration", verdict: 'keep' },
