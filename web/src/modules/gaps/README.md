@@ -1,6 +1,6 @@
 # Data gaps
 
-What the portal doesn't know yet (Roux, 23 Dec 2026): missing emails, WhatsApp numbers, diets, leaving dates, event and project leads.
+What the portal doesn't know yet (Roux, 23 Dec 2026): missing emails, WhatsApp numbers, diets, birthdays (`modules/birthdays`), leaving dates, event and project leads.
 
 - Page: `/data-gaps` (admins and the hospitality lead). Today shows the team who to ask in person (people here now, `hereLine`, opens the page on them) and how many there are, as lines in "Needs the team"; it's one of the daily pages in the menu. Today also asks everyone one quick question about themselves. Profiles show red badges.
 - Everything is dealt with on the page (Roux, 28 Dec 2026): `ToSort` (what WhatsApp couldn't place: the likely next thing is its first button, guessed in `sort.ts`, saved only when someone presses Save), then the gaps, most urgent first, then `SavedLately`, folded, with Change and Undo. Every save shows an Undo for 12 seconds. `instance/migrations/20270405900000_protopia_data_gaps_in_place.sql`: `whatsapp_capture_sort`, `data_gap_change`, `data_gap_questions`.

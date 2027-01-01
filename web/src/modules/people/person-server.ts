@@ -4,6 +4,7 @@ import { legsOf, type Leg } from '@/modules/m20-stays/lib/rooms'
 import type { Db } from '@/core/types/database'
 import { loadBoard, type LaundryRow, type PeopleAccess } from './board-server'
 import type { BoardPerson } from './lenses'
+import { loadBirthday, type Birthday } from '@/modules/birthdays/birthdays'
 
 /**
  * One person, everything in one place (/people/<id>): their row from Who's who, every stay, their tasks, laundry, roles,
@@ -29,6 +30,7 @@ export interface PersonRecord {
   tasks: PersonTask[]
   laundry: LaundryRow[]
   gaps: { id: string; label: string }[]
+  birthday: Birthday | null
 }
 
 export async function loadPerson(supabase: Db, access: PeopleAccess, id: string): Promise<PersonRecord | null> {
@@ -36,13 +38,14 @@ export async function loadPerson(supabase: Db, access: PeopleAccess, id: string)
   const isProfile = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)
   const none = Promise.resolve({ data: null })
   // What hangs on the profile doesn't wait for the board
-  const [board, prof, real, tasks, gaps] = await Promise.all([
+  const [board, prof, real, tasks, gaps, birthday] = await Promise.all([
     loadBoard(supabase, access),
     isProfile ? supabase.from('user_profiles').select('role, created_at').eq('id', id).maybeSingle() : none,
     isProfile ? db.from('profile_real_names').select('first_name, last_name').eq('profile_id', id).maybeSingle() : none,
     isProfile ? supabase.from('deliverables').select('id, title, status, due_date, project_id').or(`assignee_id.eq.${id},people.cs.{${id}}`).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(30) : none,
     // The questions still open about them; nothing until the data gaps change is applied
     isProfile ? db.from('data_gaps').select('*').eq('profile_id', id).limit(20) : none,
+    loadBirthday(supabase, isProfile ? { profile: id } : { person: id.replace(/^s-/, '') }),
   ])
   const person = board.people.find(p => p.id === id)
   if (!person || !board.stays) return null
@@ -65,6 +68,7 @@ export async function loadPerson(supabase: Db, access: PeopleAccess, id: string)
     with: person.stayId ? people.filter(p => p.stay_id === person.stayId && !mine.includes(p)).map(p => ({ name: [p.first_name, p.last_name].filter(Boolean).join(' '), href: p.is_child ? null : `/people/${p.profile_id ?? `s-${p.id}`}`, child: p.is_child })) : [],
     tasks: (tasks.data ?? []).map(t => ({ id: t.id, title: t.title, status: t.status, due: t.due_date, projectId: t.project_id })),
     laundry,
+    birthday,
     gaps: openGaps(gaps.data as Record<string, unknown>[] | null),
   }
 }

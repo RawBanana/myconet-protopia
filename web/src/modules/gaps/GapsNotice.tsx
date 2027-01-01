@@ -31,10 +31,11 @@ export default function GapsNotice({ gaps, userId }: { gaps: GapRow[]; userId: s
       <small>A quick question for you</small>
       <b>{ownQuestion(own.kind)}</b>
       <AnswerField key={own.id} id={own.id} kind={own.kind} label={ownQuestion(own.kind)} />
+      {own.kind === 'birthday' && <small>Only the team sees it. To show it to everyone, tick that in <Link href="/profile/edit" prefetch={false}>your profile</Link>.</small>}
     </section>
   )
 }
-const ORDER: GapKind[] = ['email', 'leaving', 'diet', 'phone']
+const ORDER: GapKind[] = ['email', 'leaving', 'diet', 'phone', 'birthday']
 
 /** What is missing about one person, in red beside their name: for the team, and on your own profile (answered on the Dashboard) */
 export function GapBadges({ gaps, profileId, own }: { gaps: GapRow[]; profileId: string | null; own?: boolean }) {
