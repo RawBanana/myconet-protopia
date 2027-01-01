@@ -53,6 +53,11 @@ test('stay type rules and people from the form', async () => {
     { profile_id: 'a', stay_type: 'team', in_rota: null, max_per_week: 3, board_name: 'Sam', light: null, sections: null, avoid_duties: null })
   assert.deepEqual(cleanPerson({ profile_id: 'g', light: true, sections: ['meal', 'meal', 'x'], avoid_duties: [' Lunch ', 'Lunch', ''] }),
     { profile_id: 'g', stay_type: null, in_rota: null, max_per_week: null, board_name: null, light: true, sections: ['meal'], avoid_duties: ['Lunch'] })
+  const days = (v: unknown) => (cleanPerson({ profile_id: 'a', here_days: v }) as { here_days?: number[] | null }).here_days
+  assert.deepEqual(days([5, 1, 2, 3, 4, 4, 9]), [1, 2, 3, 4, 5])
+  assert.equal(days([1, 2, 3, 4, 5, 6, 7]), null)
+  assert.equal(days([]), null)
+  assert.ok(!('here_days' in (cleanPerson({ profile_id: 'a' }) as object)))
 })
 
 test('diets as a line', async () => {
@@ -89,4 +94,33 @@ test('someone here for part of the week gives part of their hours', async () => 
   assert.deepEqual(personWeek({ profile_id: 'a', name: 'Hana', hours: 21, given: 13.5 }, days, site, []), { days: 7, hours: 21, given: 13.5, over: 0 })
   assert.deepEqual(personWeek({ profile_id: 'a', name: 'Hana', hours: 21 }, days, site, off), { days: 5, hours: 15, given: 0, over: 0 })
   assert.deepEqual(personWeek({ profile_id: 'b', name: 'Ivy', hours: 20, given: 7.5 }, days, site, off), { days: 2, hours: 5.7, given: 7.5, over: 1.8 })
+})
+
+test('a job for the week: who can take what', async () => {
+  const { weekJob } = await import('./store.ts')
+  const d = { id: 'g', name: 'Chickens', section: 'role', times: null, note: null, days: [1, 3, 5, 7], per_day: 2, cover: 1, auto_fill: false, sort: 1, active: true, skills: [], weekly_from: '2027-01-04' } as const
+  const duty = { ...d, days: [...d.days], skills: [] }
+  const slot = (day: string, name: string, source: 'regular' | 'auto' | 'hand') => ({ id: day + name, day, duty_id: 'g', profile_id: name, name, source })
+  const reg = (o = {}) => ({ id: 'r', duty_id: 'g', profile_id: 'mia', name: 'Mia', days: [1, 3], starts_on: '2027-01-04', ends_on: '2027-01-11', note: null, signed_up: true, ...o })
+  assert.equal(weekJob(duty, '2026-12-28', '2027-01-01', [], [], {}, 'mia'), null)
+  assert.equal(weekJob({ ...duty, weekly_from: null }, '2027-01-04', '2027-01-01', [], [], {}, 'mia'), null)
+  const slots = [slot('2027-01-04', 'mia', 'regular'), slot('2027-01-04', 'tom', 'hand'), slot('2027-01-06', 'mia', 'regular'), slot('2027-01-08', 'lee', 'auto')]
+  assert.deepEqual(weekJob(duty, '2027-01-04', '2027-01-01', slots, [reg()], {}, 'mia'), { mine: true, open: ['2027-01-06', '2027-01-08', '2027-01-10'] })
+  assert.deepEqual(weekJob(duty, '2027-01-04', '2027-01-09', slots, [reg()], {}, 'tom'), { mine: false, open: ['2027-01-10'] })
+  assert.equal(weekJob(duty, '2027-01-04', '2027-01-01', slots, [reg({ signed_up: false, starts_on: null, ends_on: null })], {}, 'mia')!.mine, false)
+  assert.equal(weekJob(duty, '2027-01-11', '2027-01-01', [], [reg()], {}, 'mia')!.mine, false)
+})
+
+test('a job for the week changes hands on the days that are left', async () => {
+  const { swapWeek } = await import('./store.ts')
+  const duty = { id: 'g', name: 'Chickens', section: 'role' as const, times: null, note: null, days: [1, 3, 5, 7], per_day: 2, cover: 1, auto_fill: false, sort: 1, active: true, skills: [], weekly_from: '2027-01-04' }
+  const on = (n: number, ...names: string[]) => names.map(name => ({ id: n + name, day: `2027-01-${String(3 + n).padStart(2, '0')}`, duty_id: 'g', profile_id: name, name, source: 'auto' as const }))
+  const slots = [...on(1, 'Mia', 'Lee'), ...on(3, 'Mia', 'Nora'), ...on(5, 'Mia', 'Nora'), ...on(7, 'Nora')]
+  const all = () => ['Mia', 'Lee', 'Nora', 'Tom']
+  const go = (day: string, names: string[], free = all as (d: string) => string[], today = '2027-01-01') => swapWeek(duty, '2027-01-04', today, day, names, slots, {}, free).map(c => `${c.day.slice(8)} ${c.names.join('+')}`)
+  assert.deepEqual(go('2027-01-06', ['Tom', 'Nora']), ['04 Tom+Lee', '06 Tom+Nora', '08 Tom+Nora'])
+  assert.deepEqual(go('2027-01-06', ['Tom', 'Nora'], all, '2027-01-06'), ['06 Tom+Nora', '08 Tom+Nora'])
+  assert.deepEqual(go('2027-01-06', ['Tom', 'Nora'], d => d === '2027-01-08' ? ['Nora'] : all()), ['04 Tom+Lee', '06 Tom+Nora'])
+  assert.deepEqual(go('2027-01-06', ['Nora']), ['04 Lee', '06 Nora', '08 Nora'])
+  assert.deepEqual(go('2027-01-10', ['Nora', 'Tom']), ['10 Nora+Tom'])
 })

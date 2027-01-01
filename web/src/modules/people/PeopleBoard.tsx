@@ -124,7 +124,7 @@ const two = (main: React.ReactNode, sub?: React.ReactNode, late = false) => <spa
 /** One cell; null draws a dash (we know of nothing), which is different from "Not told us yet" (nobody has asked) */
 function cell(c: Column, p: BoardPerson, today: string): React.ReactNode {
   switch (c) {
-    case 'where': return p.away ? <span className="ppl-tag">Away</span> : p.status ? <StatusPill status={p.status as Status} /> : p.where === 'here' ? <StatusPill status="on_site" /> : p.where === 'coming' ? <span className="ppl-tag">Coming</span> : null
+    case 'where': return p.away || p.where === 'away' ? <span className="ppl-tag">Away</span> : p.status ? <StatusPill status={p.status as Status} /> : p.where === 'here' ? <StatusPill status="on_site" /> : p.where === 'coming' ? <span className="ppl-tag">Coming</span> : null
     case 'type': return p.where === 'none' && !p.stayId ? null : p.type
     case 'bed': return p.bed ? <b className="ppl-bed">{p.bed}</b> : p.where === 'coming' ? <span className="ppl-late">No bed yet</span> : null
     case 'dates': { const w = whenWords(p, today); return w.main ? two(w.main, w.sub, w.late) : null }
@@ -132,7 +132,7 @@ function cell(c: Column, p: BoardPerson, today: string): React.ReactNode {
     case 'contact': {
       if (!p.contact) return null
       const wa = p.contact.noWhatsapp ? null : whatsappLink(p.contact.phone)
-      if (!p.contact.phone && !p.contact.email) return p.where === 'here' || p.where === 'coming' ? <span className="ppl-late">No contact</span> : null
+      if (!p.contact.phone && !p.contact.email) return ['here', 'away', 'coming'].includes(p.where) ? <span className="ppl-late">No contact</span> : null
       return <span className="ppl-acts">
         {wa && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${p.name}`} title={p.contact.phone ?? ''}><Icon name="chat" size={16} /></a>}
         {p.contact.phone && !wa && <a href={`tel:${p.contact.phone}`} aria-label={`Call ${p.name}`} title={p.contact.phone}><Icon name="phone" size={16} /></a>}

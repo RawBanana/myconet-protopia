@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inOrder, LENSES, lensesFor, matches, ownerOf, staleStay, whereOf, type BoardPerson } from './lenses.ts'
+import { inOrder, LENSES, lensesFor, matches, ownerOf, staleStay, whereOf, whereToday, type BoardPerson } from './lenses.ts'
 
 const T = '2026-12-23'
 const P = (o: Partial<BoardPerson> = {}): BoardPerson => ({
-  id: 'x', profileId: 'x', username: null, name: 'Ana', avatar: null, where: 'here', status: null, away: false, type: null, bed: null, from: null, to: null,
+  id: 'x', profileId: 'x', username: null, name: 'Ana', avatar: null, where: 'here', status: null, away: false, back: null, type: null, bed: null, from: null, to: null,
   ongoing: false, stayId: 's', stays: 1, children: 0, circles: [], food: null, duties: null, rota: null, off: null, laundry: null, money: null, contact: null, next: null, nextOn: null, ...o,
 })
 const ask = (lens: string, q: string) => LENSES.find(l => l.key === lens)!.questions.find(x => x.key === q)!
@@ -20,6 +20,15 @@ test('where: the team’s word, then the dates', () => {
   assert.equal(whereOf(s('fully_paid', '2026-12-01', T), null, T), 'left')
   assert.equal(whereOf(s('new', '2026-12-20', '2026-12-30'), null, T), 'asking')
   assert.equal(whereOf(s('not_coming', '2026-12-20', '2026-12-30'), null, T), 'none')
+})
+
+test('away today: not here, whatever the stay says; only the schedule’s word counts', () => {
+  assert.equal(whereToday('here', { here: false }), 'away')
+  assert.equal(whereToday('here', { here: true }), 'here')
+  assert.equal(whereToday('here', undefined), 'here')
+  assert.equal(whereToday('coming', { here: false }), 'coming')
+  const away = P({ where: 'away', back: '2026-12-28' })
+  assert.deepEqual(['here', 'eating', 'free'].map((q, i) => ask(['hosting', 'kitchen', 'schedule'][i], q).who(away, T)), [false, false, false])
 })
 
 test('kitchen: children eat, people away don’t', () => {

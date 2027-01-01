@@ -7,7 +7,8 @@
  * database doesn't give them (money, phone, laundry) is null here and its lens isn't offered.
  */
 
-export type Where = 'here' | 'coming' | 'asking' | 'left' | 'none'
+/** away: has a place here, but isn't here today (time away, or not one of their weekdays) */
+export type Where = 'here' | 'away' | 'coming' | 'asking' | 'left' | 'none'
 
 export interface BoardDuty { day: string; name: string; section: 'meal' | 'crew' | 'role'; dutyId?: string }
 
@@ -23,6 +24,8 @@ export interface BoardPerson {
   status: string | null
   /** The team's word over the bookings (presence) */
   away: boolean
+  /** Away today: their next day here, when it's within a month */
+  back: string | null
   /** "Volunteer", "Guest", "Team"… */
   type: string | null
   /** The bed's short name (D1-1), else the room's name */
@@ -129,14 +132,14 @@ export const LENSES: Lens[] = [
     { key: 'nototal', label: 'Here with no price agreed', who: p => p.where === 'here' && !!p.stayId && !!p.money && !p.money.elsewhere && p.money.total === null },
   ] },
 ]
-function owes(p: BoardPerson) { return ['here', 'coming'].includes(p.where) && (p.money?.due ?? 0) > 0 }
+function owes(p: BoardPerson) { return ['here', 'away', 'coming'].includes(p.where) && (p.money?.due ?? 0) > 0 }
 
 /** The lenses there is something to see through: a lens whose data the viewer may not read isn't offered */
 export const lensesFor = (people: BoardPerson[], allowed: Partial<Record<LensKey, boolean>>): Lens[] =>
   LENSES.filter(l => allowed[l.key] && (!l.needs || !people.length || people.some(p => p[l.needs!] !== null)))
 
-export const WHERE_LABEL: Record<Where, string> = { here: 'Here now', coming: 'Coming', asking: 'Asking', left: 'Left', none: 'No stay' }
-export const WHERES: Where[] = ['here', 'coming', 'asking', 'left', 'none']
+export const WHERE_LABEL: Record<Where, string> = { here: 'Here now', away: 'Away today', coming: 'Coming', asking: 'Asking', left: 'Left', none: 'No stay' }
+export const WHERES: Where[] = ['here', 'away', 'coming', 'asking', 'left', 'none']
 
 /** Here first (who leaves soonest on top), then who comes next, then who asks, then who left last */
 export function inOrder(a: BoardPerson, b: BoardPerson): number {
@@ -157,6 +160,9 @@ export function matches(p: BoardPerson, q: string): boolean {
 
 const BOOKED = ['confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
 const ASKING = ['lead', 'new', 'talking', 'call_booked', 'waiting_list']
+/** Here by their stay or the team's word, but not today: the schedule knows who is away and who is only here some weekdays */
+export const whereToday = (where: Where, on: { here?: boolean } | undefined): Where => (where === 'here' && on?.here === false ? 'away' : where)
+
 /**
  * Where someone is, one answer for every page: the team's word first (presence), then the dates of a booked stay, as
  * the database's private.on_site_now() counts them. A stay still at On site after its last night stays "here" until

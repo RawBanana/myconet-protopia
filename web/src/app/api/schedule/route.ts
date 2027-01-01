@@ -3,7 +3,7 @@ import { scheduleApi } from '@/modules/schedule/gate'
 import { readVoice } from '@/modules/schedule/voice'
 import {
   buildWeek, asHours, saveHoursBasis, savePersonHours, cleanCrewWeek, setCrewWeek, readWeekPlan, cleanDuty, addMyAway, cancelMyAway, cleanPerson, cleanTypeRule, savePerson, saveTypeRule, setOngoing, deleteDayOff, deleteDuty, mondaysBetween, saveDayOff, deleteRegular, isDay, mondayOf, profileForName, publishWeek, readDuties,
-  readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, splitNames, weekDays,
+  readOnSite, readRegulars, readSettings, readWeek, saveDuty, saveRegular, saveSettings, setCell, signUp, splitNames, weekDays,
 } from '@/modules/schedule/store'
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -14,10 +14,12 @@ const fail = (e: unknown, status = 500) =>
  * GET /api/schedule?week=YYYY-MM-DD: one week (its Monday), its slots and who is on site each day. Anyone signed in.
  * POST /api/schedule { action: 'my_away', from, to, note } or { action: 'my_away_cancel', id }: anyone signed in says
  * they'll be away (not on site: off the schedule, not counted for meals), or takes it back.
+ * POST /api/schedule { action: 'sign_up', week, duty_id, on }: anyone here takes a job for the week, or gives it back.
  * POST /api/schedule { action, … }: the team (admins, the hospitality lead) changes it:
  *   build { week }                 fill the week again from who is on site (a published week only from today on)
  *   publish { week, published }    publish it (or take it back to draft)
  *   cell { day, duty_id, names }   who does that duty that day, by hand ("Lewis, Marius, Sebas"; empty clears it)
+ *   job_week { duty_id, cells: [{ day, names }] }   a job for the week changes hands on several days at once
  *   duty { duty }                  add or change a duty (a row of the board)
  *   duty_delete { id }
  *   regular { duty_id, name, days }   a standing assignment
@@ -49,7 +51,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>
-  const own = b.action === 'my_away' || b.action === 'my_away_cancel'
+  const own = b.action === 'my_away' || b.action === 'my_away_cancel' || b.action === 'sign_up'
   const who = await scheduleApi({ team: !own })
   if (who instanceof NextResponse) return who
   try {
@@ -63,6 +65,13 @@ export async function POST(req: NextRequest) {
       if (typeof b.id !== 'string') return fail('Which one?', 400)
       await cancelMyAway(who.db, b.id)
       return NextResponse.json({ ok: true }, { headers: noStore })
+    }
+    if (b.action === 'sign_up') {
+      if (!isDay(b.week) || typeof b.duty_id !== 'string') return fail('Which job, and which week?', 400)
+      const monday = mondayOf(b.week)
+      await signUp(who.db, monday, b.duty_id, b.on !== false)
+      const [{ slots }, regulars] = await Promise.all([readWeek(who.db, monday), readRegulars(who.db, mondayOf(who.today))])
+      return NextResponse.json({ slots, regulars }, { headers: noStore })
     }
     switch (b.action) {
       case 'voice': {
@@ -111,6 +120,13 @@ export async function POST(req: NextRequest) {
         const { slots } = await readWeek(who.db, mondayOf(b.day))
         return NextResponse.json({ slots }, { headers: noStore })
       }
+      case 'job_week': {
+        const cells = (Array.isArray(b.cells) ? b.cells : []).slice(0, 7) as { day?: unknown; names?: unknown }[]
+        if (typeof b.duty_id !== 'string' || !cells.length || cells.some(c => !isDay(c.day) || !Array.isArray(c.names))) return fail('Which job, and who?', 400)
+        for (const c of cells) await setCell(who.db, c.day as string, b.duty_id, (c.names as unknown[]).map(String))
+        const { slots } = await readWeek(who.db, mondayOf(cells[0].day as string))
+        return NextResponse.json({ slots }, { headers: noStore })
+      }
       case 'duty': {
         const d = cleanDuty((b.duty ?? {}) as Record<string, unknown>)
         if (typeof d === 'string') return fail(d, 400)
@@ -131,7 +147,7 @@ export async function POST(req: NextRequest) {
       case 'regular_delete': {
         if (typeof b.id !== 'string') return fail('Which one?', 400)
         await deleteRegular(who.db, b.id)
-        return NextResponse.json({ ok: true, regulars: await readRegulars(who.db) }, { headers: noStore })
+        return NextResponse.json({ ok: true, regulars: await readRegulars(who.db, mondayOf(who.today)) }, { headers: noStore })
       }
       case 'settings': {
         const s = (b.settings ?? {}) as Record<string, unknown>

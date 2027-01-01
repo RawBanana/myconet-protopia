@@ -1,4 +1,4 @@
--- Here only on some weekdays, and away (instance/migrations/20270523900000_protopia_here_days.sql), proven on a local Postgres
+-- Here only on some weekdays, and away (instance/migrations/20270523900000_protopia_here_days.sql and 20270524900000_protopia_here_and_weekly_jobs.sql), proven on a local Postgres
 -- with every core and Protopia migration and made-up people. In one transaction that is rolled back.
 \set ON_ERROR_STOP 1
 begin;
@@ -38,7 +38,14 @@ update public.schedule_people set here_days = array[extract(isodow from tests.d(
 insert into public.schedule_days_off (profile_id, name, kind, starts_on, ends_on) values (tests.id('02'), 'Mia', 'away', tests.d(), tests.d());
 set local role authenticated;
 select tests.ok('on site now: not on another day, nor while away', (select count(*) from public.people_on_site() where id in (tests.id('01'), tests.id('02'))) = 0 and (select on_site from public.tier_counts()) = 1);
+-- Everyone with a stay, also who is away, for the team's settings and the People page; the brain counts like the kitchen
+select tests.ok('people on: without all, only who is here', (select count(*) from public.schedule_people_on(tests.d())) = 1);
+select tests.ok('people on, all: away with their next day here and their weekdays', (select count(*) from public.schedule_people_on(tests.d(), true)) = 3
+  and (select not p.here and p.back = tests.d() + 1 and p.here_days is not null from public.schedule_people_on(tests.d(), true) p where p.profile_id = tests.id('01'))
+  and (select not p.here and p.back = tests.d() + 1 and p.here_days is null from public.schedule_people_on(tests.d(), true) p where p.profile_id = tests.id('02'))
+  and (select p.here and p.back is null from public.schedule_people_on(tests.d(), true) p where p.profile_id = tests.id('0a')));
 reset role;
+select tests.ok('the brain counts one person on site', private.brain_value('people_on_site') = 1);
 select tests.ok('what they may open stays', (select count(*) from private.on_site_now() where profile_id in (tests.id('01'), tests.id('02'))) = 2);
 
 select case when pass then 'ok   ' else 'FAIL ' end || label from tests.results order by n;

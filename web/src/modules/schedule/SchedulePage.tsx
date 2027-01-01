@@ -7,10 +7,11 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  addDays, cleanHereDays, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, isWeekly, swapWeek, weekDays, weekJob, mondayOf,
   type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview,
 } from './store'
 import { DayView, DutyName } from './DayView'
+import { SignUp } from './SignUp'
 import { LastWeek, PlanWeek } from './PlanWeek'
 import { VoiceBox } from './VoiceBox'
 import type { VoiceChange } from './voice'
@@ -36,7 +37,7 @@ async function call(body: unknown): Promise<{ ok: boolean; data: Record<string, 
 const PARTS = [{ key: 'week', label: 'The week' }, { key: 'plan', label: 'Plan it' }, { key: 'people', label: 'People and days off' }, { key: 'setup', label: 'Set up' }] as const
 
 export default function SchedulePage(props: {
-  team: boolean; today: string; thisWeek: string; week: string; settings: Settings
+  me: string; team: boolean; today: string; thisWeek: string; week: string; settings: Settings
   duties: Duty[]; regulars: Regular[]; slots: Slot[]; status: Week['status'] | null; onSite: Here[]; weeks: Week[]; daysOff: DayOff[]; rules: TypeRule[]; people: PersonOn[]; heads: Headcount[]; food: FoodNeed[]; myAway: DayOff[]; sizes: Record<string, number>; plan: WeekPlan | null; review: WeekReview | null; initialError: string
 }) {
   const { team, today, thisWeek, week, onSite } = props
@@ -80,14 +81,28 @@ export default function SchedulePage(props: {
     setBusy('')
     if (!ok) { setError(String(data.error ?? 'Something went wrong.')); return null }
     if (Array.isArray(data.slots)) setSlots(data.slots as Slot[])
+    if (Array.isArray(data.regulars)) setRegulars(data.regulars as Regular[])
     if (typeof data.status === 'string') setStatus(data.status as Week['status'])
     return data
+  }
+
+  const freeOn = (day: string) => hereOn(day).filter(h => !isOff(daysOff, day, h.name, h.profile_id)).map(h => h.name)
+  /** A cell set by hand; a job for the week changes on all its days that are left */
+  const saveCell = async (duty: Duty, day: string, names: string[]) => !!(isWeekly(duty, week) && day >= today
+    ? await act('cell', { action: 'job_week', duty_id: duty.id, cells: swapWeek(duty, week, today, day, names, slots, sizes, freeOn) })
+    : await act('cell', { action: 'cell', day, duty_id: duty.id, names }))
+
+  // A job for the week with days nobody has: who's here that week can take them with one tap
+  const hereThisWeek = onSite.some(h => h.profile_id === props.me)
+  const signUpFor = (duty: Duty) => {
+    const job = weekJob(duty, week, today, slots, regulars, sizes, props.me)
+    return job && <SignUp job={job} duty={duty} here={hereThisWeek} busy={busy} onChange={on => void act('sign' + duty.id, { action: 'sign_up', week, duty_id: duty.id, on })} />
   }
 
   return (
     <div className={`v4-page sched${loadingWeek ? ' is-loading' : ''}`} aria-busy={loadingWeek || undefined}>
       <PageHeader title="Schedule"
-        subtitle={team ? 'Who cooks, cleans and holds which role each day.' : <>Who cooks, cleans and holds which role each day. Next week is up every {publishDay}. Want to change something? Raise it in person with the team.</>} />
+        subtitle={team ? 'Who cooks, cleans and holds which role each day.' : <>Who cooks, cleans and holds which role each day. Next week is up every {publishDay}. Roles are for a whole week, someone else each week. Want to change something? Raise it in person with the team.</>} />
       {error && <p className="v4-hint" style={{ color: 'var(--rv-bad, #b91c1c)' }}>{error}</p>}
 
       {/* The team's own parts, one at a time instead of eight sections under each other (Roux, 28 Dec 2026) */}
@@ -150,12 +165,12 @@ export default function SchedulePage(props: {
             router.refresh()
           }} />
       )}
-      {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are.</p>}
+      {team && status === 'published' && <p className="v4-hint">A published week is only filled again from today on; cells you set by hand stay as they are. Changing a role changes it for the rest of the week.</p>}
 
       {!active.length ? <EmptyState icon="calendar" title="No duties yet" text={team ? 'Add the board’s rows under Set up: meals, crews and roles.' : 'The team hasn’t set up the schedule yet.'} /> : (
         <>
-        <DayView team={team} days={days} today={today} duties={active} regulars={regulars} slots={slots} sizes={sizes} onSite={onSite} daysOff={daysOff} heads={props.heads}
-          busy={!!busy} onSave={async (day, dutyId, names) => !!(await act('cell', { action: 'cell', day, duty_id: dutyId, names }))} />
+        <DayView team={team} week={week} signUp={signUpFor} days={days} today={today} duties={active} regulars={regulars} slots={slots} sizes={sizes} onSite={onSite} daysOff={daysOff} heads={props.heads}
+          busy={!!busy} onSave={async (day, dutyId, names) => saveCell(active.find(d => d.id === dutyId)!, day, names)} />
         <div className="sched-scroll sched-week">
           <table className="sched-grid">
             <thead>
@@ -174,13 +189,14 @@ export default function SchedulePage(props: {
                     const regs = regulars.filter(r => r.duty_id === duty.id)
                     const seats = seatsOf(duty, sizes)
                     // a crew put on by name shows its open seats once it has a size for the week
-                    const counted = duty.auto_fill || sizes[duty.id] != null
+                    const counted = duty.auto_fill || sizes[duty.id] != null || isWeekly(duty, week)
                     return (
                       <tr key={duty.id}>
                         <th className="sched-duty">
                           <b>{sec === 'role' ? `${n + 1}. ` : ''}<DutyName name={duty.name} /></b>
                           {duty.times && <span>{duty.times}</span>}
                           {!duty.days.length && regs.length > 0 && <span>{regs.map(r => r.name).join(', ')}</span>}
+                          {signUpFor(duty)}
                         </th>
                         {days.map((day, i) => {
                           const runs = duty.days.includes(i + 1)
@@ -189,12 +205,12 @@ export default function SchedulePage(props: {
                           return (
                             <td key={day} className={[runs ? '' : 'is-off', day === today ? 'is-today' : '', here.length < seats && runs && counted ? 'is-short' : ''].join(' ')}>
                               {open ? (
-                                <CellEditor initial={here.map(s => s.name)} seats={counted ? Math.max(seats, 1) : 1} names={hereOn(day).filter(h => !isOff(daysOff, day, h.name, h.profile_id)).map(h => h.name)}
+                                <CellEditor initial={here.map(s => s.name)} seats={counted ? Math.max(seats, 1) : 1} names={freeOn(day)}
                                   onCancel={() => setEditing(null)}
-                                  onSave={async names => { if (await act('cell', { action: 'cell', day, duty_id: duty.id, names })) setEditing(null) }} />
+                                  onSave={async names => { if (await saveCell(duty, day, names)) setEditing(null) }} />
                               ) : (
                                 <button type="button" className="sched-cell" disabled={!team}
-                                  title={team ? 'Change who does this' : undefined}
+                                  title={team ? isWeekly(duty, week) ? 'Change who has this job for the week' : 'Change who does this' : undefined}
                                   onClick={() => team && setEditing({ day, duty: duty.id })}>
                                   {here.map(s => <span key={s.id} className={`sched-name is-${s.source}`}>{s.name}</span>)}
                                   {runs && counted && Array.from({ length: Math.max(0, seats - here.length) }, (_, k) => (
@@ -354,13 +370,14 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
       light: 'light' in change ? change.light ?? null : p.own_light,
       sections: 'sections' in change ? change.sections ?? null : p.own_sections,
       avoid_duties: 'avoid_duties' in change ? change.avoid_duties ?? null : p.avoid_duties.length ? p.avoid_duties : null,
+      ...('here_days' in change ? { here_days: change.here_days ?? null } : {}),
     }
     const { ok, data } = await call({ action: 'person', person: next })
     if (!ok) return onError(String(data.error ?? 'Could not save it.'))
     setPeople(ps => ps.map(x => x.profile_id !== p.profile_id ? x : {
       ...x, board_name: next.board_name, own_in_rota: next.in_rota, own_max: next.max_per_week,
       own_light: next.light, light: next.light ?? x.light, own_sections: next.sections, sections: next.sections ?? x.sections,
-      avoid_duties: next.avoid_duties ?? [],
+      avoid_duties: next.avoid_duties ?? [], here_days: 'here_days' in next ? next.here_days ?? null : x.here_days,
       stay_type: next.stay_type ?? x.stay_type, type_set: next.stay_type ? 'person' : x.type_set === 'person' ? 'guessed' : x.type_set,
     }))
     setSaved(`${p.name} saved. Drafts follow tonight, or press Fill again.`)
@@ -393,14 +410,15 @@ function PeopleAndTypes({ rules: initialRules, people: initialPeople, rotaDuties
         </table>
       </div>
 
-      <p className="v4-hint">Everyone on site, their stay type and their own exceptions. A type set here wins over the stay’s.</p>
+      <p className="v4-hint">Everyone staying here, also who is away today, with their stay type and their own exceptions. A type set here wins over the stay’s. <b>Here on</b>: for someone who is only here some weekdays, such as staff from Monday to Friday. The other days they get no turns and the kitchen doesn’t count them.</p>
       <div className="sched-scroll sched-stack">
         <table className="sched-table">
-          <thead><tr><th>Person</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Light rota</th><th>Most a week</th><th>Meals</th><th>Crew</th><th>Only if nobody else</th><th>Name on the board</th></tr></thead>
+          <thead><tr><th>Person</th><th>Here on</th><th>Ongoing</th><th>Stay type</th><th>On the rota</th><th>Light rota</th><th>Most a week</th><th>Meals</th><th>Crew</th><th>Only if nobody else</th><th>Name on the board</th></tr></thead>
           <tbody>
             {people.map(p => (
               <tr key={p.profile_id}>
-                <td><b>{p.name}</b>{p.until && <small> {p.ongoing ? 'latest' : 'until'} {fmtDate(p.until, 'day')}</small>}</td>
+                <td><b>{p.name}</b>{p.until && <small> {p.ongoing ? 'latest' : 'until'} {fmtDate(p.until, 'day')}</small>}{!p.here && <small> · not here today{p.back ? `, back ${fmtDate(p.back, 'day')}` : ''}</small>}</td>
+                <td data-label="Here on"><DayPicker days={p.here_days ?? EVERY_DAY} onChange={d => savePerson(p, { here_days: cleanHereDays(d) })} /></td>
                 <td data-label="Ongoing">{p.has_stay
                   ? <input type="checkbox" checked={p.ongoing} title="No fixed end: the stay’s check-out is the latest they’d leave"
                       onChange={async e => {
@@ -532,7 +550,7 @@ function CellEditor({ initial, seats, names, onSave, onCancel }: { initial: stri
 
 // ── The team: the board's rows, standing assignments and when it publishes ──
 
-const BLANK: Omit<Duty, 'id'> = { name: '', section: 'role', times: '', note: '', days: [1, 2, 3, 4, 5, 6, 7], per_day: 1, cover: 1, auto_fill: false, sort: 100, active: true, skills: [] }
+const BLANK: Omit<Duty, 'id'> = { name: '', section: 'role', times: '', note: '', days: [1, 2, 3, 4, 5, 6, 7], per_day: 1, cover: 1, auto_fill: false, sort: 100, active: true, skills: [], weekly_from: null }
 
 function TeamSetup({ duties, regulars, settings, onDuties, onRegulars, onSettings, onError }: {
   duties: Duty[]; regulars: Regular[]; settings: Settings
@@ -552,8 +570,8 @@ function TeamSetup({ duties, regulars, settings, onDuties, onRegulars, onSetting
           <div key={d.id} className={`sched-dutyrow${d.active ? '' : ' is-inactive'}`}>
             <div className="sched-dutyhead" onClick={() => setOpen(open === d.id ? null : d.id)}>
               <b>{d.name}</b>
-              <span>{SECTION_LABEL[d.section]} · {daysLabel(d.days)} · {d.auto_fill ? `rota, ${d.per_day} a day` : 'regulars only'}{d.active ? '' : ' · hidden'}</span>
-              <span className="sched-regs">{regulars.filter(r => r.duty_id === d.id).map(r => `${r.name} (${daysLabel(r.days)})`).join(' · ')}</span>
+              <span>{SECTION_LABEL[d.section]} · {daysLabel(d.days)} · {d.auto_fill ? `rota, ${d.per_day} a day` : 'regulars only'}{d.weekly_from ? ' · one person a week' : ''}{d.active ? '' : ' · hidden'}</span>
+              <span className="sched-regs">{regulars.filter(r => r.duty_id === d.id).map(r => `${r.name} (${daysLabel(r.days)}${r.signed_up && r.starts_on ? `, signed up for the week of ${fmtDate(mondayOf(r.starts_on), 'day')}` : ''})`).join(' · ')}</span>
             </div>
             {open === d.id && (
               <>
@@ -575,12 +593,14 @@ function TeamSetup({ duties, regulars, settings, onDuties, onRegulars, onSetting
   )
 }
 
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
+
 function DayPicker({ days, onChange }: { days: number[]; onChange: (d: number[]) => void }) {
   return (
     <span className="sched-days">
       {DAY_SHORT.map((label, i) => {
         const d = i + 1, on = days.includes(d)
-        return <button key={d} type="button" className={on ? 'is-on' : undefined}
+        return <button key={d} type="button" className={on ? 'is-on' : undefined} aria-pressed={on}
           onClick={() => onChange(on ? days.filter(x => x !== d) : [...days, d].sort())}>{label}</button>
       })}
     </span>
@@ -617,6 +637,7 @@ function DutyForm({ initial, onSaved, onDeleted, onError }: {
       <label>Times or how often <input value={d.times ?? ''} onChange={e => set('times', e.target.value)} maxLength={60} placeholder="Start 16h · Ready 18h" /></label>
       <label>Days <DayPicker days={d.days} onChange={v => set('days', v)} /> <small>None: as needed</small></label>
       <label className="sched-check"><input type="checkbox" checked={d.auto_fill} onChange={e => set('auto_fill', e.target.checked)} /> Fill from who’s on site (rota)</label>
+      <label className="sched-check"><input type="checkbox" checked={!!d.weekly_from} onChange={e => set('weekly_from', e.target.checked ? initial.weekly_from ?? mondayOf(new Date().toISOString().slice(0, 10)) : null)} /> One person for the whole week, someone else each week</label>
       <label>People a day <input type="number" min={0} max={20} value={d.per_day} onChange={e => set('per_day', Number(e.target.value))} /></label>
       <label>Stand-ins for each regular who’s off <input type="number" min={0} max={10} value={d.cover} onChange={e => set('cover', Number(e.target.value))} /></label>
       <label>Order <input type="number" value={d.sort} onChange={e => set('sort', Number(e.target.value))} /></label>
@@ -656,7 +677,7 @@ function Regulars({ duty, regulars, onAdd, onRemove, onError }: {
       {regulars.map(r => (
         <div key={r.id} className="sched-regular">
           {r.name} · {daysLabel(r.days)}{r.profile_id ? '' : ' · no portal profile: always counted'}
-          {' '}<Button size="sm" variant="quiet" onClick={() => remove(r.id)}>Remove</Button>
+          {r.signed_up && r.starts_on ? ` · signed up for the week of ${fmtDate(mondayOf(r.starts_on), 'day')}` : ''}{' '}<Button size="sm" variant="quiet" onClick={() => remove(r.id)}>Remove</Button>
         </div>
       ))}
       <div className="sched-regular">

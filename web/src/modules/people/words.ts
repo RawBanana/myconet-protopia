@@ -11,7 +11,7 @@ export const dietWords = (f: NonNullable<BoardPerson['food']>): string =>
 const d = (x: string) => fmtDate(x.slice(0, 10), 'day', { yearIfOther: true })
 
 /** "Leaves 28 Dec · 5 days", "Arrives tomorrow · to 4 Jan", "No end date" */
-export function whenWords(p: Pick<BoardPerson, 'where' | 'from' | 'to' | 'ongoing' | 'stayId' | 'away'>, today: string): { main: string; sub: string | null; late?: boolean } {
+export function whenWords(p: Pick<BoardPerson, 'where' | 'from' | 'to' | 'ongoing' | 'stayId' | 'away' | 'back'>, today: string): { main: string; sub: string | null; late?: boolean } {
   const near = (n: number | null) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : null)
   if (p.where === 'here') {
     if (p.ongoing || !p.to) return { main: 'No end date', sub: p.to ? `at the latest ${d(p.to)}` : null }
@@ -19,6 +19,7 @@ export function whenWords(p: Pick<BoardPerson, 'where' | 'from' | 'to' | 'ongoin
     if (n < 0) return { main: `Was leaving ${d(p.to)}`, sub: 'Still here?', late: true }
     return { main: `Leaves ${near(n) ?? d(p.to)}`, sub: n > 1 ? `${n} days left` : null }
   }
+  if (p.where === 'away') return { main: p.back ? `Back ${near(daysTo(p.back, today)) ?? d(p.back)}` : 'Away', sub: p.to && !p.ongoing ? `leaves ${d(p.to)}` : null }
   if (p.where === 'coming') {
     if (!p.from) return { main: 'No dates yet', sub: null }
     return { main: `Arrives ${near(daysTo(p.from, today)) ?? d(p.from)}`, sub: p.to ? `to ${d(p.to)}` : null }

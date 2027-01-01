@@ -28,8 +28,12 @@ export interface Duty {
   sort: number
   active: boolean
   skills: string[]
+  /** The Monday from which one person has this job for a whole week, someone else each week (null: day by day) */
+  weekly_from: string | null
 }
-export interface Regular { id: string; duty_id: string; profile_id: string | null; name: string; days: number[]; starts_on: string | null; ends_on: string | null; note: string | null }
+export interface Regular { id: string; duty_id: string; profile_id: string | null; name: string; days: number[]; starts_on: string | null; ends_on: string | null; note: string | null
+  /** They took the job for a week themselves */
+  signed_up: boolean }
 export interface Slot { id: string; day: string; duty_id: string; profile_id: string | null; name: string; source: 'regular' | 'auto' | 'hand' }
 export interface Week { week_start: string; status: 'draft' | 'published'; built_at: string | null; published_at: string | null }
 export interface Settings { is_on: boolean; publish_dow: number; weeks_ahead: number }
@@ -75,7 +79,7 @@ export function splitNames(text: string): string[] {
   return [...new Set(text.split(/[,\n&+]|\band\b/i).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length > 0 && s.length <= 60))]
 }
 
-const DUTY_COLUMNS = 'id, name, section, times, note, days, per_day, cover, auto_fill, sort, active, skills'
+const DUTY_COLUMNS = 'id, name, section, times, note, days, per_day, cover, auto_fill, sort, active, skills, weekly_from'
 
 export async function readSettings(db: SupabaseClient): Promise<Settings> {
   const { data, error } = await db.from('schedule_settings').select('is_on, publish_dow, weeks_ahead').eq('id', true).maybeSingle()
@@ -89,8 +93,11 @@ export async function readDuties(db: SupabaseClient): Promise<Duty[]> {
   return (data ?? []) as Duty[]
 }
 
-export async function readRegulars(db: SupabaseClient): Promise<Regular[]> {
-  const { data, error } = await db.from('schedule_regulars').select('id, duty_id, profile_id, name, days, starts_on, ends_on, note').order('created_at')
+const REGULAR_COLUMNS = 'id, duty_id, profile_id, name, days, starts_on, ends_on, note, signed_up'
+
+/** From this week on: a week's sign-up that is over isn't read */
+export async function readRegulars(db: SupabaseClient, from: string): Promise<Regular[]> {
+  const { data, error } = await db.from('schedule_regulars').select(REGULAR_COLUMNS).or(`ends_on.is.null,ends_on.gt.${from}`).order('created_at')
   if (error) throw new Error(storeError(error))
   return (data ?? []) as Regular[]
 }
@@ -132,7 +139,57 @@ export const publishWeek = (db: SupabaseClient, monday: string, published: boole
 export const setCell = (db: SupabaseClient, day: string, dutyId: string, names: string[]) =>
   rpc(db, 'schedule_set_cell', { p_day: day, p_duty: dutyId, p_names: names })
 
-export interface DutyInput { id?: string; name: string; section: Section; times: string | null; note: string | null; days: number[]; per_day: number; cover: number; auto_fill: boolean; sort: number; active: boolean; skills: string[] }
+/** The person who asks takes a job for that week, on the days still open, or gives it back (the database decides) */
+export const signUp = (db: SupabaseClient, monday: string, dutyId: string, on: boolean) =>
+  rpc(db, 'schedule_sign_up', { p_duty: dutyId, p_week: monday, p_on: on }) as Promise<number>
+
+/** From that week on one person has it for the whole week, not day by day */
+export const isWeekly = (d: Pick<Duty, 'weekly_from'>, week: string) => !!d.weekly_from && week >= d.weekly_from
+
+/**
+ * A change in one cell of a job for the week, carried through the days that are left: who comes off is replaced by who
+ * goes on, where they were; someone extra goes where there's a place. Nobody is put on a day they aren't free (`free`).
+ */
+export function swapWeek(d: Duty, week: string, today: string, day: string, names: string[], slots: Slot[], sizes: Record<string, number>, free: (day: string) => string[]): { day: string; names: string[] }[] {
+  const on = (x: string) => slots.filter(s => s.duty_id === d.id && s.day === x).map(s => s.name)
+  const before = on(day), off = before.filter(n => !names.includes(n)), add = names.filter(n => !before.includes(n))
+  const out: { day: string; names: string[] }[] = []
+  weekDays(week).forEach((x, i) => {
+    if (x === day) return void out.push({ day: x, names })
+    if (x < today || !d.days.includes(i + 1)) return
+    const now = on(x), can = free(x), next: string[] = []
+    for (const n of now) {
+      const k = off.indexOf(n)
+      if (k < 0) next.push(n)
+      // Who takes over isn't free that day: it stays as it is
+      else if (add[k] && !can.includes(add[k])) next.push(n)
+      else if (add[k]) next.push(add[k])
+    }
+    for (const n of add.slice(off.length)) if (can.includes(n) && next.length < seatsOf(d, sizes)) next.push(n)
+    const list = [...new Set(next)]
+    if (list.length !== now.length || list.some(n => !now.includes(n))) out.push({ day: x, names: list })
+  })
+  return out
+}
+
+export interface WeekJob {
+  /** The sign-up is mine */
+  mine: boolean
+  /** Days from today on with a place nobody has */
+  open: string[]
+}
+
+/** A job for the week, as one person sees it; null when this duty goes day by day that week */
+export function weekJob(d: Duty, week: string, today: string, slots: Slot[], regulars: Regular[], sizes: Record<string, number>, me: string): WeekJob | null {
+  if (!isWeekly(d, week)) return null
+  const days = weekDays(week)
+  return {
+    mine: days[6] >= today && regulars.some(r => r.duty_id === d.id && r.signed_up && r.profile_id === me && !!r.starts_on && r.starts_on <= days[6] && (!r.ends_on || (r.ends_on > days[0] && r.ends_on > today))),
+    open: days.filter((day, i) => day >= today && d.days.includes(i + 1) && slots.filter(s => s.day === day && s.duty_id === d.id).length < seatsOf(d, sizes)),
+  }
+}
+
+export interface DutyInput { id?: string; name: string; section: Section; times: string | null; note: string | null; days: number[]; per_day: number; cover: number; auto_fill: boolean; sort: number; active: boolean; skills: string[]; weekly_from?: string | null }
 
 export function cleanDuty(b: Record<string, unknown>): DutyInput | string {
   const name = String(b.name ?? '').trim()
@@ -150,6 +207,7 @@ export function cleanDuty(b: Record<string, unknown>): DutyInput | string {
     auto_fill: !!b.auto_fill, active: b.active === undefined ? true : !!b.active,
     sort: Number.isFinite(Number(b.sort)) ? Math.round(Number(b.sort)) : 100,
     skills: Array.isArray(b.skills) ? b.skills.map(s => String(s).trim().toLowerCase()).filter(Boolean).slice(0, 10) : [],
+    ...(b.weekly_from === undefined ? {} : { weekly_from: isDay(b.weekly_from) ? mondayOf(b.weekly_from) : null }),
   }
 }
 
@@ -168,7 +226,7 @@ export async function deleteDuty(db: SupabaseClient, id: string): Promise<void> 
 
 export async function saveRegular(db: SupabaseClient, r: { duty_id: string; name: string; days: number[]; profile_id: string | null }, by: string): Promise<Regular> {
   const { data, error } = await db.from('schedule_regulars').insert({ ...r, updated_by: by })
-    .select('id, duty_id, profile_id, name, days, starts_on, ends_on, note').single()
+    .select(REGULAR_COLUMNS).single()
   if (error) throw new Error(storeError(error))
   return data as Regular
 }
@@ -248,6 +306,10 @@ export interface PersonOn {
   sections: Section[]; own_sections: Section[] | null
   /** Duties (by name) they get only when nobody else can */
   avoid_duties: string[]
+  /** Here on that day. False: away, or not one of their weekdays; `back` is their next day here, if it's within a month */
+  here: boolean; back: string | null
+  /** Weekdays they're here, 1 Monday to 7 Sunday (staff from Monday to Friday); null: every day */
+  here_days: number[] | null
 }
 
 export async function readTypeRules(db: SupabaseClient): Promise<TypeRule[]> {
@@ -262,8 +324,9 @@ export async function saveTypeRule(db: SupabaseClient, r: TypeRule, by: string):
   if (error) throw new Error(storeError(error))
 }
 
+/** Everyone with a stay that day, also who is away (here: false), so anyone's settings can be changed any day */
 export async function readPeopleOn(db: SupabaseClient, day: string): Promise<PersonOn[]> {
-  const { data, error } = await db.rpc('schedule_people_on', { p_day: day })
+  const { data, error } = await db.rpc('schedule_people_on', { p_day: day, p_all: true })
   if (error) throw new Error(storeError(error))
   return (data ?? []) as PersonOn[]
 }
@@ -271,6 +334,8 @@ export async function readPeopleOn(db: SupabaseClient, day: string): Promise<Per
 export interface PersonRule {
   profile_id: string; stay_type: StayType | null; in_rota: boolean | null; max_per_week: number | null; board_name: string | null
   light: boolean | null; sections: Section[] | null; avoid_duties: string[] | null
+  /** Left out: their weekdays stay as they are */
+  here_days?: number[] | null
 }
 
 export async function savePerson(db: SupabaseClient, p: PersonRule, by: string): Promise<void> {
@@ -297,6 +362,12 @@ const avoidList = (v: unknown): string[] | null => {
   return list.length ? list : null
 }
 
+/** No day or all seven is every day: null */
+export const cleanHereDays = (v: unknown): number[] | null => {
+  const days = Array.isArray(v) ? [...new Set(v.map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7))].sort() : []
+  return days.length && days.length < 7 ? days : null
+}
+
 export function cleanPerson(b: Record<string, unknown>): PersonRule | string {
   if (typeof b.profile_id !== 'string' || !b.profile_id) return 'Who?'
   const board = String(b.board_name ?? '').trim()
@@ -307,6 +378,7 @@ export function cleanPerson(b: Record<string, unknown>): PersonRule | string {
     light: b.light === true ? true : b.light === false ? false : null,
     sections: Array.isArray(b.sections) ? [...new Set(b.sections.filter((x): x is Section => x === 'meal' || x === 'crew' || x === 'role'))] : null,
     avoid_duties: avoidList(b.avoid_duties),
+    ...('here_days' in b ? { here_days: cleanHereDays(b.here_days) } : {}),
   }
 }
 
