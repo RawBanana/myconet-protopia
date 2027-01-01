@@ -42,6 +42,7 @@ approved files, for the team.
 
 - **What they are about** is worked out on each load (`plan/lib.ts › topics`, `plan`) from public events, standing sessions, our own confirmed programs and the steps of the order of
   events that have a `post_reason`. Nothing of that is stored, so it moves with the program. A retreat of someone else's is never named, and while one has the whole place nobody is invited to come by.
+  That counts from its entry in the year, from a calendar event with "No other guests on these days", and while nobody has decided it yet. Our own meetings aren't suggested.
 - **Chosen ones** (`marketing_plan`) stay. `topic_mark` keeps the days and hours they were planned with; when those no longer match, the post says "The plan changed" and is not handed over.
 - **The yes** (`marketing_plan_yes`) is an admin's, for one post or the week at once, for the file and words as they were on the page. Changing the words takes it back.
   Films and posts from people also need "Everyone who can be recognised said yes".

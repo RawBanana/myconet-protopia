@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CHECK_COLUMNS, path, type Check, type Measure, type PathStep, type Step } from '@/modules/brain/lib'
+import { closedByEvent } from '@/modules/m20-stays/lib/closed-days'
 import { COMMUNITY_TZ } from '@/modules/m14-events/lib/calendar'
 import { COLUMNS as SESSION_COLUMNS } from '@/modules/regular/lib'
 import { ASSET_SELECT, FOLDER_SELECT, type Asset, type Folder } from '../assets'
@@ -20,7 +21,7 @@ export function onOurClock(at: string | number | Date): string {
 export async function loadPlan(client: unknown, from: string, to: string, team: boolean, order?: Promise<{ steps: PathStep[] }>): Promise<Ctx | null> {
   const db = client as SupabaseClient
   const none = Promise.resolve({ data: null, error: null })
-  const [slots, rows, assets, folders, posts, events, sessions, years, steps, checks, now, results] = await Promise.all([
+  const [slots, rows, assets, folders, posts, events, closing, sessions, years, steps, checks, now, results] = await Promise.all([
     db.from('marketing_slots').select(SLOT_COLUMNS),
     // A week more on both sides, so nothing is suggested that was just there
     db.from('marketing_plan').select(PLAN_COLUMNS).gte('day', plus(from, -8)).lte('day', plus(to, 8)),
@@ -29,6 +30,7 @@ export async function loadPlan(client: unknown, from: string, to: string, team: 
     db.from('marketing_posts').select(`${POST_SELECT}, plan_id`).neq('state', 'cancelled').order('post_at', { ascending: false }).limit(1000),
     // Only what anyone may see: a post is for everyone
     db.from('events').select('id, title, starts_at, ends_at, all_day').eq('is_public', true).neq('kind', 'task').gte('starts_at', `${plus(from, -1)}T00:00:00Z`).lt('starts_at', `${plus(to, 6)}T00:00:00Z`).order('starts_at').limit(1000),
+    db.from('events').select('starts_at, ends_at').eq('closes_stays', true),
     db.from('regular_sessions').select(SESSION_COLUMNS).eq('status', 'regular').eq('is_public', true),
     // whole_place of somebody else's retreat only closes the day; its name is never suggested for a post
     team ? db.from('year_items').select('id, title, status, layer, starts_on, ends_on, whole_place').in('status', ['held', 'confirmed']).gte('ends_on', from).lte('starts_on', plus(to, 60)) : none,
@@ -52,7 +54,10 @@ export async function loadPlan(client: unknown, from: string, to: string, team: 
       sessions: (sessions.data ?? []) as unknown as PlanSession[],
       years: ((years.data ?? []) as { id: string; title: string; status: string; layer: string; starts_on: string; ends_on: string; whole_place: boolean | null }[])
         // Dates that are only held aren't announced
-        .map((y): PlanYear => ({ id: y.id, title: y.title, status: y.status, starts_on: y.starts_on, ends_on: y.ends_on, ours: y.layer === 'flagship' && y.status === 'confirmed', whole: y.whole_place === true })),
+        .map((y): PlanYear => ({ id: y.id, title: y.title, status: y.status, starts_on: y.starts_on, ends_on: y.ends_on, ours: y.layer === 'flagship' && y.status === 'confirmed',
+          // A group from outside where nobody has decided yet: until then nobody is invited on its days
+          whole: y.whole_place === true || (y.layer === 'outside' && y.whole_place === null) })),
+      shut: (closing.data ?? []).map(e => closedByEvent(e, COMMUNITY_TZ)),
       noYears: !team,
       steps: inOrder.filter(s => s.layer !== 'goal').map((s): PlanStep => ({ id: s.id, title: s.title, state: s.state, post_reason: reasonOf.get(s.id) ?? null })),
     },

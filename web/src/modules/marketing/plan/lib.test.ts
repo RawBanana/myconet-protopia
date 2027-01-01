@@ -36,6 +36,9 @@ test('three posts a day in the order of the day, filled from what goes on', () =
   assert.equal(items[2].topic?.title, 'Co-work')
   assert.equal(stand(items[0], NOW), 'ask'); assert.equal(stand(items[1], NOW), 'file')
 })
+test('the two made by people are never about the same that day, when there is something else', () => {
+  for (const d of weekOf(MON)) { const i = of(ctx(), d); assert.ok(i.film.topic?.id !== i.people.topic?.id || topics(program(), d).length < 2, d) }
+})
 test('silence isn’t filmed', () => {
   assert.equal(of(ctx({ program: program({ sessions: [session('m', 'Silent meditation', [1], '06:00')] }) })).film.topic, null)
 })
@@ -58,6 +61,17 @@ test('while the whole place is taken nobody is asked to come by', () => {
   const p = program({ events: [event('e', 'Open fire', MON)], years: [year('z', 'Retreat', MON, '2027-01-10', { ours: false, whole: true })] })
   assert.ok(closed(p, MON)); assert.deepEqual(topics(p, MON), [])
   assert.equal(of(ctx({ program: p })).auto.topic, null)
+})
+test('days a calendar event keeps for itself are closed too, and its name isn’t used the days before', () => {
+  const p = program({ events: [event('e', 'Quiet group', '2027-01-06')], shut: [{ from: '2027-01-06', to: '2027-01-08' }] })
+  assert.deepEqual(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map(d => closed(p, d)), [false, true, true, false])
+  assert.ok(!topics(p, MON).some(t => t.kind === 'event'))
+  const beside = program({ events: [event('e', 'Quiet group', '2027-01-06')], years: [year('z', 'Quiet group', '2027-01-06', '2027-01-07', { ours: false })] })
+  assert.ok(!topics(beside, MON).some(t => t.title === 'Quiet group'))
+})
+test('our own meetings aren’t for everyone', () => {
+  const p = program({ sessions: [session('m', 'Daily meeting', [1], '08:45'), session('s', 'Morning sync', [1], '08:45')], events: [event('e', 'Lunch w. Circle Leads', MON)] })
+  assert.deepEqual(topics(p, MON), [])
 })
 test('an event is special when it isn’t every week’s', () => {
   const p = program({ events: [event('1', 'NATURAL BUILDING', MON), event('2', 'Cacao walk', '2027-01-06'), ...[4, 5, 6].map(n => event(`s${n}`, 'Sync', `2027-01-0${n}`))] })

@@ -21,7 +21,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const [{ data: me }, accepted] = await Promise.all([supabase.from('user_profiles').select('role').eq('id', user.id).maybeSingle(), supabase.rpc('can_add_finds')])
   const role = me?.role ?? 'explorer', team = isMarketingTeam(role)
   if (accepted.data !== true) return <div className="v4-page">{title}<EmptyState icon="calendar" title="For the community" text="It opens once you have a stay, a role or a task here." /></div>
-  const [ctx, people] = await Promise.all([loadPlan(supabase, monday, plus(monday, 6), team), supabase.from('user_profiles').select('id, first_name, username').order('first_name')])
+  const [ctx, people] = await Promise.all([loadPlan(supabase, monday, plus(monday, 6), team), supabase.from('user_profiles').select('id, first_name, username').eq('approved', true).order('first_name')])
   if (!ctx) return <div className="v4-page">{title}<EmptyState icon="calendar" title="Not ready yet" text="Try again in a few minutes." /></div>
   return (
     <PlanView key={monday} monday={monday} now={now} items={plan(weekOf(monday), ctx)} ctx={ctx} team={team} admin={isAdmin(role)} userId={user.id} postiz={postizOn()}

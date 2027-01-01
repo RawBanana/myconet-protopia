@@ -30,6 +30,8 @@ export interface PlanSession { id: string; name: string; kind: string; days: num
 export interface PlanYear { id: string; title: string; status: string; starts_on: string; ends_on: string; ours: boolean; whole: boolean }
 export interface PlanStep { id: string; title: string; state: string; post_reason: string | null }
 export interface Program { events: PlanEvent[]; sessions: PlanSession[]; years: PlanYear[]; steps: PlanStep[]
+  /** Days a calendar event keeps for itself ("No other guests on these days"): the first, and the first one free again */
+  shut?: { from: string; to: string }[]
   /** Who isn't on the team can't read the year: a program missing from it says nothing then */
   noYears?: boolean }
 
@@ -63,7 +65,9 @@ export const markOf = {
 }
 
 /** The whole place is someone else's that day: nobody is asked to come by */
-export const closed = (p: Program, day: string) => p.years.some(y => y.whole && y.starts_on <= day && y.ends_on >= day)
+export const closed = (p: Program, day: string) => p.years.some(y => y.whole && y.starts_on <= day && y.ends_on >= day) || !!p.shut?.some(s => s.from <= day && s.to > day)
+/** Ours to sit in, not to tell everyone about */
+const INSIDE = /\bmeetings?\b|\bsync\b|circle leads?\b/i
 /** A session of two weeks or more can't be told apart from here, so it is never promised for a day */
 const runs = (s: PlanSession, day: string) => s.every_weeks === 1 && s.days.includes(weekday(day)) && (!s.starts_on || s.starts_on <= day) && (!s.ends_on || s.ends_on >= day)
 
@@ -95,6 +99,8 @@ const MILESTONES = [30, 21, 14, 7, 3, 1, 0]
 export function topics(p: Program, day: string): (Topic & { score: number; reason?: string })[] {
   const out: (Topic & { score: number; reason?: string })[] = []
   const shut = closed(p, day)
+  // Someone else's retreat is often on the calendar too, and stays unnamed there as well
+  const theirs = new Set(p.years.filter(y => !y.ours).map(y => plain(y.title)))
   for (const y of p.years) {
     if (!y.ours) continue
     const n = between(day, y.starts_on)
@@ -104,10 +110,10 @@ export function topics(p: Program, day: string): (Topic & { score: number; reaso
   if (!shut) {
     for (const e of special(p)) {
       const n = between(day, e.day)
-      if (n < 0 || n > 3) continue
+      if (n < 0 || n > 3 || INSIDE.test(e.title) || theirs.has(plain(e.title)) || closed(p, e.day)) continue
       out.push({ kind: 'event', id: e.id, title: e.title, mark: markOf.event(e), why: n ? { k: 'soon', n } : { k: 'today' }, score: [70, 78, 80, 60][n], ...(n === 0 && e.at ? { from: e.at } : {}) })
     }
-    for (const s of p.sessions) if (s.kind !== 'food' && runs(s, day)) {
+    for (const s of p.sessions) if (s.kind !== 'food' && !INSIDE.test(s.name) && runs(s, day)) {
       // What happens once or twice a week says more about a day than what is there every day
       out.push({ kind: 'session', id: s.id, title: s.name, mark: markOf.session(s), why: { k: 'weekly' }, score: 36 - s.days.length * 2, from: hm(s.starts_at) })
     }
@@ -208,7 +214,7 @@ export function plan(days: string[], c: Ctx): Item[] {
       out.push({ ...base, ...topicOf(row, c.program), asset, suggested: false })
       continue
     }
-    const all = topics(c.program, day).map(t => ({ t, score: t.score - (near(key(t), day, slot.id !== 'auto') <= 2 ? 100 : near(key(t), day, slot.id !== 'auto') <= 6 ? 30 : 0) }))
+    const all = topics(c.program, day).map(t => ({ t, score: t.score - again(near(key(t), day, slot.id !== 'auto')) }))
     let topic: Topic | null = null, file: Asset | null = null
     if (slot.id === 'auto') {
       let best = -Infinity
@@ -229,6 +235,8 @@ export function plan(days: string[], c: Ctx): Item[] {
   }
   return out
 }
+/** The same again counts against it: that day most, then the days around it, then the week */
+const again = (days: number) => days === 0 ? 200 : days <= 2 ? 100 : days <= 6 ? 30 : 0
 /** Nobody films people sitting in silence */
 const QUIET = /silen|meditat/i
 const minus = (at: string, min: number) => { const t = Math.max(0, +at.slice(0, 2) * 60 + +at.slice(3, 5) - min); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
