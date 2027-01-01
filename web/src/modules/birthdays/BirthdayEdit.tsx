@@ -1,9 +1,9 @@
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
+import { useServerState } from '@/core/lib/use-server-state'
 import BirthdayInput from './BirthdayInput'
 import { birthdayText, readBirthday, type Birthday } from './birthdays'
 
@@ -18,8 +18,8 @@ export async function saveBirthday(who: { profileId: string | null; personId: st
 
 /** One line of a person's Contact card for the team: their birthday, changed where it stands */
 export default function BirthdayEdit({ who, birthday }: { who: { profileId: string | null; personId: string | null }; birthday: Birthday | null }) {
-  const router = useRouter()
-  const now = birthday ? birthdayText(birthday.day, birthday.month) : ''
+  // Shown as saved at once; the save itself has the page read again (LiveRefresh)
+  const [now, setNow] = useServerState(birthday ? birthdayText(birthday.day, birthday.month) : '')
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -28,8 +28,8 @@ export default function BirthdayEdit({ who, birthday }: { who: { profileId: stri
     const wrong = await saveBirthday(who, text)
     setBusy(false)
     if (wrong) return setError(wrong)
+    setNow(text)
     setDraft(null)
-    router.refresh()
   }
   return (
     <>
