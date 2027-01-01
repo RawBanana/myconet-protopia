@@ -48,6 +48,7 @@
 .pln-what .pln-words { color: var(--ink-2, #3a3f4a); }
 .pln-step { display: flex; gap: 6px; align-items: flex-start; }
 .pln-step svg { flex: none; margin-top: 1px; }
+.pln-what .pln-tip { color: var(--ink); font-weight: 550; }
 .pln-post__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 .pln-post__foot small { font-size: 12.5px; color: var(--ink-3); }
 .pln-post.is-off { opacity: .7; }

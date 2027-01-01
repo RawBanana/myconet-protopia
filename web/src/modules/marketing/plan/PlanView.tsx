@@ -34,6 +34,9 @@ export function WhyLine({ why }: { why: Why }) {
   return null
 }
 
+/** What someone wrote beside a post, such as what it has to wait for: read before it goes */
+const noted = (list: Item[]) => list.filter(i => i.row?.note).map(i => `${fmtDate(i.day, 'weekday')}, ${i.topic?.title ?? i.slot.name}: ${i.row!.note}`)
+
 /** One after the other: each is a file to hand over and a post per place */
 async function send(ids: string[]): Promise<string> {
   const wrong = new Set<string>()
@@ -91,8 +94,8 @@ export default function PlanView({ monday, now, items, ctx, people, ...me }: { m
           {(today < monday || today > sunday) && <Link className="pln-now" href="/marketing/plan" prefetch={false}>This week</Link>}
         </span>
         <span className="pln-count" role="status"><b>{ready.length} of {counted.length}</b> posts ready</span>
-        {me.admin && asks.length > 0 && <Button icon="check" disabled={busy} onClick={() => { if (window.confirm(`Say yes to ${plural(asks.length, 'post')}, as they are here?${me.postiz ? ' They go into the schedule at their times.' : ''}`)) void yes(asks) }}>{busy ? 'Saving…' : `Say yes to ${plural(asks.length, 'post')}`}</Button>}
-        {me.team && me.postiz && waiting.length > 0 && <Button variant="secondary" icon="calendar" disabled={busy} onClick={() => hand(waiting)}>{busy ? 'Sending to Postiz…' : `Put ${plural(waiting.length, 'approved post')} in the schedule`}</Button>}
+        {me.admin && asks.length > 0 && <Button icon="check" disabled={busy} onClick={() => { if (window.confirm(`Say yes to ${plural(asks.length, 'post')}, as they are here?${me.postiz ? ' They go into the schedule at their times.' : ''}${noted(asks).map(n => `\n\n${n}`).join('')}`)) void yes(asks) }}>{busy ? 'Saving…' : `Say yes to ${plural(asks.length, 'post')}`}</Button>}
+        {me.team && me.postiz && waiting.length > 0 && <Button variant="secondary" icon="calendar" disabled={busy} onClick={() => { if (window.confirm([`Put ${plural(waiting.length, 'approved post')} in the schedule?`, ...noted(waiting)].join('\n\n'))) void hand(waiting) }}>{busy ? 'Sending to Postiz…' : `Put ${plural(waiting.length, 'approved post')} in the schedule`}</Button>}
       </div>
       {error && <p className="v4-error-box" role="alert">{error}</p>}
       {!me.postiz && me.team && <p className="pln-note"><Icon name="info" size={20} /><span>Our channels aren’t connected to the portal yet, so approved posts wait here.</span></p>}
@@ -131,6 +134,7 @@ function PostTile({ i, at, src, maker, step, onOpen }: { i: Item; at: Stand; src
           <b>{i.topic?.title ?? i.asset?.name ?? (i.slot.id === 'people' ? 'A moment from the day' : 'Nothing chosen yet')}</b>
           {i.suggested && i.topic && <small>{i.slot.id === 'auto' ? <WhyLine why={i.topic.why} /> : <>To capture at {i.topic.from}</>}</small>}
           {i.asset?.caption && <small className="pln-words" translate="no">{i.asset.caption}</small>}
+          {i.row?.note && at !== 'posted' && <small className="pln-step pln-tip"><Icon name="info" size={16} />{i.row.note}</small>}
           {step && <small className="pln-step"><Icon name="flag" size={16} />{step}</small>}
         </span>
       </span>}
