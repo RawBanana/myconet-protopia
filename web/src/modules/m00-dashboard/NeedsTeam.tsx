@@ -7,26 +7,28 @@ import { HERE_HREF, hereLine } from '@/modules/gaps/store'
 import { filesLine } from '@/modules/chat/lib'
 import { questionsLine } from '@/modules/whatsapp/ai/topics'
 import StillComing from '@/modules/ties/StillComing'
-import { asksLine, heldLine, type StillComing as Arrival, type Ties } from '@/modules/ties/ties'
+import DayQuestions from '@/modules/ties/DayQuestions'
+import { asksLine, heldLine, type DayQuestion, type StillComing as Arrival, type Ties } from '@/modules/ties/ties'
 import '@/modules/ties/ties.css'
 
 /**
  * On Today, for whoever runs the place: everything that waits for the team in one box, most urgent first (Roux, 28 Dec
- * 2026). An arrival is answered right here; the rest opens where it's settled. Who gets which line: the database decides
+ * 2026). Who arrived, who left and who still comes is answered right here; the rest opens where it's settled. Who gets which line: the database decides
  * for arrivals and what's left behind, `gaps` is empty for anyone who doesn't look after people's details.
  * Who is here now comes before the rest: someone can walk over and ask them (Roux, 29 Dec).
  * Something new that needs the team is a line here, never a box of its own.
  */
-export default function NeedsTeam({ gaps, questions, files, ties, arrivals, today }: { gaps: GapRow[]; /** What guests asked that has no answer; admins only */ questions?: { confirm: number; team: number }; /** How full the chat's photos are; admins only */ files?: number | null; ties: Ties; arrivals: Arrival[]; today: string }) {
+export default function NeedsTeam({ gaps, questions, files, ties, days, arrivals, today }: { gaps: GapRow[]; /** What guests asked that has no answer; admins only */ questions?: { confirm: number; team: number }; /** How full the chat's photos are; admins only */ files?: number | null; ties: Ties; /** Has someone arrived, has someone left */ days: DayQuestion[]; arrivals: Arrival[]; today: string }) {
   const held = heldLine(ties.leaving)
   const here = hereLine(gaps)
   const asked = questions && questionsLine(questions)
   const full = filesLine(files)
-  if (!arrivals.length && !held && !ties.asks && !gaps.length && !asked && !full) return null
+  if (!days.length && !arrivals.length && !held && !ties.asks && !gaps.length && !asked && !full) return null
   return (
     <section aria-label="Needs the team" className="tdy-needs">
       <SectionHead title="Needs the team" />
       <ul className="tie-list">
+        <DayQuestions rows={days} today={today} />
         <StillComing rows={arrivals} today={today} />
         {here && <Line icon="users" href={HERE_HREF} title={here.title} line={<>
           {/* A name and what to ask apart, so the second can be in the reader's language */}

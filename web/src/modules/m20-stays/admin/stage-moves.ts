@@ -10,6 +10,8 @@ export function stageChoices(stay: StayRow, events: StayEventRow[], access: Stay
   // Only the moves that make sense from here (Sonia's QA pass: someone on site was offered all 12). Approved, Deposit
   // paid and Fully paid come from Approve and from checking payments, never from this list
   const stages = [stay.stage, ...(NEXT_STAGES[stay.stage] ?? []).filter(s => canMoveStage(stay.stage, s, access) && (s !== 'on_site' || !stay.check_in || stay.check_in <= today))]
+  // Departed by mistake (Left is one tap on Today): back On site while it's fresh. An earlier last day stays as it was cut
+  if (stay.stage === 'left' && access.admin && stay.check_out && stay.check_out >= today) stages.push('on_site')
   // On site by mistake (Arrived is one tap on a phone): "Not arrived yet" puts back the status it had before, from the
   // stay's log (Ready to arrive if the log doesn't say)
   const backTo: Stage | null = stay.stage === 'on_site' && canMoveStage('on_site', 'arriving', access)
