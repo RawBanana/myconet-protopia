@@ -178,8 +178,8 @@ is checked: **"You're coming!"**, "Pay the rest" while a balance is due, and the
 - **Routes**: `/api/stays/link/<token>/finish` (answers, stay, agree, posted; room and hours for links already open), `/paid` (multipart, source
   `guest`), `/account` (sets a password on a placeholder only, then `stays_promote`), and for admins
   `/api/stays/admin/<id>/check` (Checked, or record money received and check it: source `manual`; sends "You're
-  coming!" the first time). **Payment is tracked by hand**: an admin taps Checked. The Wise email reader comes later
-  and adds its payments with source `wise-email` (and `wise_seen`); Checked stays the admin's.
+  coming!" the first time). An admin taps Checked, or, once Wise is connected, a payment that
+  is clearly theirs is checked by itself (source `wise`, `wise/README.md`). The Wise email reader alone never checks anything.
 - **Daily jobs** (`/api/stays/daily`, POST with `x-stays-key` = the `STAYS_DAILY_SECRET` secret). With
   `"stays": { "dailyHour": 6 }` in instance config the Worker calls it itself: `scripts/instance.mjs` points wrangler at
   `web/worker.ts` (OpenNext's handler plus `scheduled`) and adds an hourly Cron Trigger; the job runs at that hour in
@@ -396,12 +396,10 @@ stay (`pay_link`, `balance_link`), books the room for the booker on those nights
 room and nights are flagged to admins (`lib/overlaps.ts`).
 
 **References**: made by the database (`private.new_stay_ref`), unique, `<prefix>-<4 digits>` (5 once they run out).
-Guests are asked to write their **full name** in Wise's reference (easy to remember); the code is a bonus. The payments
-reader (`lib/incoming.ts`) matches by the code when there is one, otherwise by name (`findByName`): a stay that can still
-receive money (Confirmed, Deposit paid, Ready to arrive, Staying) with a guest whose first and last name are in the
-reference (accents and case ignored), or else the sender's name. Several fit: the amount (deposit, whole stay or the
-rest) decides. Still unclear: it waits in "money with no stay found" for an admin. The team's email says when it was
-matched by name, and nothing is ever marked Checked by itself.
+Guests are asked to write their **full name** in Wise's reference (easy to remember); the code is a bonus. Payments
+from Wise (`wise/`) are matched by the code when there is one, otherwise by a guest's first and last name (accents and case
+ignored) with an amount that fits, or by a sender an admin matched before. Still unclear: it waits under "Who is this from?" on
+`/money`. The team's email says how it was matched.
 
 **Deposit** (`lib/deal.ts`): `deposit.max` or `deposit.percent` of the total, whichever is less ($500 or 50%).
 

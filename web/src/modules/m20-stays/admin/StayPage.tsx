@@ -682,9 +682,9 @@ function Payments({ d, access, busy, run, error }: { d: StayDetail; access: Stay
         {d.payments.map(p => (
           <li key={p.id}>
             <b>{money(p.amount, p.currency)} {p.kind === 'balance' ? 'the rest' : p.kind === 'full' ? 'whole stay' : 'deposit'}</b>
-            <small>{[p.source === 'manual' ? `recorded by the team${p.method ? `, paid by ${PAY_METHOD_LABEL[p.method].toLowerCase()}` : ''}` : p.source === 'wise-email' ? 'from a Wise email' : null, p.claimed_at && `says paid ${dayAt(p.claimed_at)}`, p.wise_seen ? `Wise: ${money(Number(p.wise_seen.amount), String(p.wise_seen.currency ?? p.currency))} ${p.wise_seen.reference ?? ''}` : null].filter(Boolean).join(' · ')}</small>
+            <small>{[p.source === 'manual' ? `recorded by the team${p.method ? `, paid by ${PAY_METHOD_LABEL[p.method].toLowerCase()}` : ''}` : p.source === 'wise-email' ? 'from a Wise email' : p.source === 'wise' ? 'from Wise' : null, p.claimed_at && `says paid ${dayAt(p.claimed_at)}`, p.wise_seen ? `Wise: ${money(Number(p.wise_seen.amount), String(p.wise_seen.currency ?? p.currency))} ${p.wise_seen.reference ?? ''}` : null].filter(Boolean).join(' · ')}</small>
             {p.screenshot_path && <Button size="sm" variant="quiet" onClick={() => open(p.screenshot_path!)}>Screenshot</Button>}
-            {p.checked_at ? <Result tone="good">Checked {dayAt(p.checked_at)}</Result>
+            {p.checked_at ? <Result tone="good">{p.wise_seen && !p.checked_by ? 'Paid, seen in Wise' : 'Checked'} {dayAt(p.checked_at)}</Result>
               : access.admin ? <Button size="sm" disabled={!!busy} onClick={() => run('check', () => fetch(`/api/stays/admin/${d.stay.id}/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payment: p.id }) }))}>Mark as checked</Button>
               : <Result tone="attention">To check</Result>}
           </li>

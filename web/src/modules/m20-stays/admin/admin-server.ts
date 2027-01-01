@@ -63,7 +63,7 @@ export async function loadStays(supabase: Db): Promise<StaysData> {
     supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role'),
     supabase.from('stay_payments').select('*').order('created_at'),
     supabase.from('booking_items').select('id, name, tags, is_active, stay_prices, capacity').eq('category', 'accommodation').order('name'),
-    supabase.from('stay_incoming_payments').select('id, received_at, created_at, amount, currency, sender, reference').is('stay_id', null).is('set_aside_at', null).order('created_at').limit(50),
+    supabase.from('stay_incoming_payments').select('id, received_at, created_at, amount, currency, sender, reference').is('stay_id', null).is('set_aside_at', null).is('returned_at', null).order('created_at').limit(50),
     // Empty until the stay_charges migration is applied (the read errors and gives no rows)
     supabase.from('stay_charges').select('*').order('created_at'),
     // Empty until 20270330900000_protopia_stay_rooms.sql is applied

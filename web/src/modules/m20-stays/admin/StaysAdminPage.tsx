@@ -148,7 +148,7 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
         {data.unmatched.length > 0 && (
           <section className="ct-sec">
             <h2 className="sty-h2">Money with no stay found <span className="sty-n">{data.unmatched.length}</span></h2>
-            <UnmatchedMoney rows={data.unmatched} admin={gate.access.admin} />
+            <UnmatchedMoney rows={data.unmatched} />
           </section>
         )}
         {/* Applications to review (a strip), then Contacts (the grid); clicking either opens the person's side panel */}
@@ -160,7 +160,7 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
           empty={{ title: 'No payment to check', text: 'A guest\'s "I paid" and money Wise reports for a stay wait here for an admin.' }} />
         <section className="ct-sec">
           <h2 className="sty-h2">Money with no stay found <span className="sty-n">{data.unmatched.length}</span></h2>
-          {data.unmatched.length ? <UnmatchedMoney rows={data.unmatched} admin={gate.access.admin} /> : <p className="sty-quiet">Every payment Wise reported has its stay.</p>}
+          {data.unmatched.length ? <UnmatchedMoney rows={data.unmatched} /> : <p className="sty-quiet">Every payment Wise reported has its stay.</p>}
         </section>
         <ActionList rows={rows.filter(r => r.stay?.stage === 'confirmed' && !r.toCheck)} {...ctx} title="Deposits due" sortByUrgency={false} />
         <ActionList rows={rows.filter(r => r.stay && ['deposit_paid', 'arriving', 'on_site'].includes(r.stay.stage) && (r.stay.due ?? 0) > 0 && !r.toCheck)} {...ctx} title="Balances due" sortByUrgency={false} />

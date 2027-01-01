@@ -2891,7 +2891,13 @@ export type Database = {
           amount: number | null
           created_at: string
           currency: string | null
+          before: Json | null
+          by_hand: boolean
+          how: string | null
           id: string
+          matched_at: string | null
+          returned_at: string | null
+          seen: Json
           matched_by: string | null
           message_id: string
           payment_id: string | null
@@ -2908,7 +2914,13 @@ export type Database = {
           amount?: number | null
           created_at?: string
           currency?: string | null
+          before?: Json | null
+          by_hand?: boolean
+          how?: string | null
           id?: string
+          matched_at?: string | null
+          returned_at?: string | null
+          seen?: Json
           matched_by?: string | null
           message_id: string
           payment_id?: string | null
@@ -2924,7 +2936,13 @@ export type Database = {
           amount?: number | null
           created_at?: string
           currency?: string | null
+          before?: Json | null
+          by_hand?: boolean
+          how?: string | null
           id?: string
+          matched_at?: string | null
+          returned_at?: string | null
+          seen?: Json
           matched_by?: string | null
           message_id?: string
           payment_id?: string | null
