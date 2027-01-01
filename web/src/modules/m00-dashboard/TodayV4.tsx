@@ -21,7 +21,7 @@ import { countWaiting } from '@/modules/whatsapp/ai/topics-server'
 import type { Db } from '@/core/types/database'
 import Comings from '@/modules/ties/Comings'
 import TiesNotices from '@/modules/ties/TiesNotices'
-import { loadStillComing, loadTies } from '@/modules/ties/ties'
+import { loadDayQuestions, loadStillComing, loadTies } from '@/modules/ties/ties'
 import GuestTurns from '@/modules/guest-steps/GuestTurns'
 import { loadGuestTurns } from '@/modules/guest-steps/lib'
 import LightsStrip from '@/modules/lights/LightsStrip'
@@ -50,7 +50,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
   const isMember = roleAtLeast(role, 'member')
   const isLead = roleAtLeast(role, 'circle_lead') || role === 'admin'
   const myStayP = STAYS_ON ? loadMyStay(supabase, userId) : Promise.resolve(null)
-  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, stillComing, guestTurns, lights, questions, files] = await Promise.all([
+  const [mine, menu, myStay, gaps, tier, onSite, tierCounts, circles, proposals, ties, days, stillComing, guestTurns, lights, questions, files] = await Promise.all([
     loadMyDay(supabase, userId, today),
     myStayP.then(stay => loadMenuState(supabase, userId, role, stay)),
     myStayP,
@@ -61,6 +61,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
     loadCircleRows(supabase),
     isMember ? loadToVote(supabase, userId) : [],
     loadTies(supabase),
+    STAYS_ON ? loadDayQuestions(supabase) : [],
     STAYS_ON ? loadStillComing(supabase) : [],
     STAYS_ON ? loadGuestTurns(supabase) : [],
     isLead ? loadLights(supabase) : null,
@@ -116,7 +117,7 @@ export default async function TodayV4({ supabase, userId, role, firstName, commu
         <div>
           {next && !waiting && <NextStep title={next.title} text={next.line} href={next.href} />}
           <GapsNotice gaps={gaps} userId={userId} />
-          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} questions={questions} files={files} ties={ties} arrivals={stillComing} today={today} />
+          <NeedsTeam gaps={menu.counts.staysTeam || role === 'admin' ? gaps : []} questions={questions} files={files} ties={ties} days={days} arrivals={stillComing} today={today} />
           <Comings comings={ties.comings} today={today} />
 
           <SectionHead title={nextEvent ? 'Next event' : 'On today'} action={{ href: '/calendar', label: 'Calendar →' }} />

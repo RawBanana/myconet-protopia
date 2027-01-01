@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * when they leave, and what in the portal has stopped. The database decides who sees what (public.ties_now and
  * public.handover_board, 20270321900000_protopia_ties.sql); this file only reads and words it.
  */
-export interface Coming { stay: string; way: 'in' | 'out'; day: string; names: string; host: string | null; mine: boolean }
+export interface Coming { stay: string; way: 'in' | 'out'; day: string; names: string; /** The team confirmed they're here */ here?: boolean; host: string | null; mine: boolean }
 export interface Leaving { id: string; name: string; me: boolean; leaves_on: string; gone: boolean; n: number }
 export interface Stopped { key: string; means: string; since: string }
 export interface Ties { comings: Coming[]; leaving: Leaving[]; asks: number; broken: Stopped[] }
@@ -24,6 +24,25 @@ export function stillComingLine(c: StillComing, today: string): string {
   const days = Math.round((Date.parse(c.day) - Date.parse(today)) / 86400000)
   const when = days === 1 ? 'tomorrow' : `in ${days} days`
   return [`Arrives ${when}`, c.place, c.ref].filter(Boolean).join(' · ')
+}
+
+/** Has someone arrived (`in`) or left (`out`)? Until the team answers; then your own answer for an hour, with Undo (`done`).
+ *  public.day_questions, 20270518900000. `came` false: nobody confirmed they ever came */
+export interface DayQuestion { stay: string; ref: string; kind: 'in' | 'out'; day: string; names: string; many: boolean; place: string | null; came: boolean; done: 'arrived' | 'left' | null }
+
+/** Never throws: empty for anyone who doesn't host guests, and before the migration */
+export async function loadDayQuestions(db: unknown): Promise<DayQuestion[]> {
+  const { data } = await (db as SupabaseClient).rpc('day_questions')
+  return Array.isArray(data) ? (data as DayQuestion[]) : []
+}
+
+/** "Arrival day is today · R4 · PROTO-1", "Last day was yesterday · R4" */
+export function dayQuestionLine(q: Pick<DayQuestion, 'kind' | 'day' | 'place' | 'ref'>, today: string): string {
+  const days = Math.round((Date.parse(today) - Date.parse(q.day)) / 86400000)
+  const when = q.kind === 'in'
+    ? days === 0 ? 'Arrival day is today' : days === 1 ? 'Arrival day was yesterday' : `Arrival day was ${days} days ago`
+    : days === 0 ? 'Last day is today' : days === 1 ? 'Last day was yesterday' : `Last day was ${days} days ago`
+  return [when, q.place, q.ref].filter(Boolean).join(' · ')
 }
 
 export type HoldKind = 'project' | 'step' | 'date' | 'big_task' | 'task' | 'role' | 'circle' | 'account'
@@ -45,8 +64,8 @@ export async function loadTies(db: unknown): Promise<Ties> {
 }
 
 /** "Arrives today", "Arrive Fri 1 Jan" for several people (their names come joined with "and") */
-export function comingWord(c: Pick<Coming, 'way' | 'day' | 'names'>, today: string): string {
-  if (c.way === 'in' && c.day < today) return 'Arrived'
+export function comingWord(c: Pick<Coming, 'way' | 'day' | 'names' | 'here'>, today: string): string {
+  if (c.way === 'in' && (c.here || c.day < today)) return 'Arrived'
   return (c.way === 'in' ? 'Arrive' : 'Leave') + (c.names.includes(' and ') ? '' : 's')
 }
 

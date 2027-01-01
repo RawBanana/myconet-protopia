@@ -44,6 +44,7 @@ function Row({ r, leaver, today, canOpen, canMove, onOpen, onArrived, busy, me }
           {r.late && <><b>Not marked arrived yet</b> · </>}
           {r.time && <><b>Arrives {r.time}</b> · </>}
           {[r.room ?? 'No room', r.nights ? `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : null].filter(Boolean).join(' · ')}
+          {leaver && r.stage === 'left' && <> · <b>Departed</b></>}
           {!leaver && r.stage === 'on_site' && <> · <b>{r.toConfirm ? 'Arrived? Not confirmed yet' : 'On site'}</b></>}
         </small>
         {(r.due || r.turnover !== undefined || r.stillShared || r.alsoOn || r.food.length > 0) && (

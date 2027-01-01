@@ -532,3 +532,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: builds on Protopia's leads and its posts through Postiz.
 - Files: `web/src/modules/growth/`, `web/src/app/growth/`, `web/src/app/go/`, `web/src/modules/marketing/` (`postiz-server.ts`, `postiz.ts`, `PostingPlan.tsx`), `web/src/modules/m20-stays/book/` and `app/api/stays/request/route.ts` (the link goes along), `web/src/modules/people/` (which link someone came by), `core/lib/nav.ts`, `core/lib/places.ts`, `web/scripts/instance.mjs`, `instance/config.jsonc`, `instance/migrations/20270509900000_protopia_growth.sql`, `supabase/tests/growth-boundary.sql`.
 - Core later? With the leads.
+
+## 2027-01-01: Has someone arrived, has someone left (Roux)
+- What: the team answers it on Today, one tap, with Undo.
+- Why only here: part of Today's "Needs the team".
+- Files: `web/src/modules/ties/` (`DayQuestions.tsx`, `ties.ts`), `web/src/modules/m00-dashboard/` (`NeedsTeam.tsx`, `TodayV4.tsx`), `web/src/modules/m20-stays/admin/` (`stage-moves.ts`, `ComingGoingList.tsx`), `core/i18n/dict/es.json`, `instance/migrations/20270518900000_protopia_arrived_and_left.sql`, `supabase/tests/arrived-and-left-boundary.sql`.
+- Core later? Could be.
