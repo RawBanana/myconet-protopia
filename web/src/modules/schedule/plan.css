@@ -1,0 +1,92 @@
+/* Plan it (PlanWeek.tsx): cards of one thing each, the same on a phone and a computer, wider where there's room */
+.plan { display: grid; gap: 28px; margin-top: 20px; max-width: 920px; }
+.plan > section { min-width: 0; }
+.plan ul { list-style: none; margin: 0; padding: 0; }
+.plan p { margin: 0; }
+.plan .v4-hint { margin-bottom: 10px; font-size: 13px; }
+.plan-card { border-radius: 20px; background: var(--surface, #fff); }
+.plan b { font-weight: 600; }
+.plan .plan-short { color: var(--red-ink, #ae3a35); }
+
+/* The hours as one bar: meals and cleaning, crews, free */
+.plan-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--ctl, #e3e8f4); }
+.plan-bar i { display: block; height: 100%; }
+.plan .is-meals { background: var(--ink, #111317); }
+.plan .is-crews { background: var(--ink-4, #9aa0ad); }
+.plan .is-free { background: transparent; }
+.plan .is-over { background: var(--red-ink, #ae3a35); }
+
+.plan-sum { padding: 18px; }
+.plan-sum__left { font-size: 18px; }
+.plan-sum__left b { font-size: 24px; letter-spacing: -.02em; }
+.plan-sum .plan-bar { height: 14px; margin: 12px 0 14px; }
+.plan-sum dl { display: grid; gap: 6px; margin: 0; font-size: 15px; }
+.plan-sum dl div { display: flex; justify-content: space-between; gap: 12px; }
+.plan-sum dt { color: var(--ink-2, #3a3f4a); }
+.plan-sum dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; }
+.plan .plan-note { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); font-size: 13px; }
+
+/* A choice in equal parts, big enough for a thumb */
+.plan-pick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.plan-pick button { min-height: 48px; padding: 4px 6px; border: 0; border-radius: 12px; background: var(--ctl, #e3e8f4); color: var(--ink, #111317); font: inherit; font-size: 15px; font-weight: 600; display: grid; place-content: center; justify-items: center; line-height: 1.2; cursor: pointer; }
+.plan-pick button small { font-size: 11px; font-weight: 500; color: var(--ink-3, #6b7180); }
+.plan-pick button.on { background: var(--ink, #111317); color: #fff; }
+.plan-pick button.on small { color: #fff; }
+.plan-pick button:disabled { cursor: default; opacity: .6; }
+.plan-pick button:focus-visible, .plan-person:focus-visible { outline: 2px solid var(--blue-ink, #2350b0); outline-offset: 2px; }
+
+.plan-crews { display: grid; gap: 10px; }
+.plan-crews > li { display: grid; gap: 12px; align-content: start; padding: 16px; }
+.plan-crew__head { display: flex; justify-content: space-between; gap: 12px; }
+.plan-crew__head > span:first-child { display: grid; }
+.plan-crew__head b { font-size: 18px; }
+.plan-crew__head span span { font-size: 13px; color: var(--ink-3, #6b7180); }
+.plan-crew__hours { font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-crew__for { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.plan-crew__for > span { white-space: nowrap; }
+.plan-crew__for select { flex: 1; min-width: 0; height: 44px; padding: 0 32px 0 12px; border-radius: 12px; font: inherit; font-size: 15px; }
+
+.plan-days, .plan-people, .plan-last { padding: 4px 16px !important; }
+.plan-days > li, .plan-people > li, .plan-last > li { border-bottom: 1px solid var(--rule-soft, #eceef3); }
+.plan li:last-child { border-bottom: 0; }
+.plan-days > li { display: grid; grid-template-columns: 82px minmax(0, 1fr) 84px; align-items: center; gap: 4px 12px; padding: 12px 0; font-size: 15px; }
+.plan-days__day { white-space: nowrap; color: var(--ink-3, #6b7180); font-size: 13px; }
+.plan-days__day b { color: var(--ink, #111317); font-size: 15px; }
+.plan-days__left { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-days__who { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.plan-days__who b { color: var(--ink, #111317); }
+
+.plan-person { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 6px 12px; width: 100%; min-height: 60px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.plan-person .plan-bar { grid-column: 1 / -1; grid-row: 2; height: 6px; }
+.plan-person__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 13px; color: var(--ink-3, #6b7180); }
+.plan-person__who b { font-size: 15px; color: var(--ink, #111317); }
+.plan-person__h { font-size: 13px; color: var(--ink-3, #6b7180); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-person__h b { font-size: 15px; color: var(--ink, #111317); }
+.plan-person__h small { display: block; font-size: 13px; }
+.plan-person .v4-icon { color: var(--ink-3, #6b7180); transition: transform .15s; }
+.is-open .plan-person .v4-icon { transform: rotate(90deg); }
+.plan-person__edit { display: grid; gap: 6px; padding: 4px 0 16px; }
+.plan-person__edit label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.plan-person__edit input { width: 96px; height: 44px; padding: 0 12px; border-radius: 12px; font: inherit; font-size: 16px; text-align: right; }
+.plan .plan-person__edit .v4-hint { margin: 0; }
+.plan .sched-link { justify-self: start; min-height: 44px; padding: 0; font-size: 13px; }
+
+.plan-basis { display: grid; gap: 10px; margin-top: 10px; padding: 16px; font-size: 15px; }
+.plan .plan-basis .v4-hint { margin: 0; }
+
+.plan-last > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 2px 12px; align-items: baseline; padding: 10px 0; font-size: 13px; color: var(--ink-3, #6b7180); font-variant-numeric: tabular-nums; }
+.plan-last > li > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.plan-last b { font-size: 15px; color: var(--ink, #111317); }
+.plan-last > li > span:last-child { text-align: right; }
+
+@media (min-width: 960px) {
+  .plan-crews { grid-template-columns: 1fr 1fr; }
+  .plan-sum dl { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  .plan-days > li { grid-template-columns: 82px 220px 84px minmax(0, 1fr); gap: 12px 16px; }
+  .plan-days__who { grid-column: auto; }
+  .plan-person { grid-template-columns: minmax(0, 1fr) 220px 110px 16px; min-height: 52px; }
+  .plan-person .plan-bar { grid-column: 2; grid-row: 1; }
+  .plan-person__edit label { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .plan-person .v4-icon { transition: none; } }

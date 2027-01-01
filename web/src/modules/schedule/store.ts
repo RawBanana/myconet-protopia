@@ -408,6 +408,29 @@ export function crewHours(c: Pick<PlanCrew, 'hours' | 'days'>, size: number): nu
   return Math.round(size * c.days.length * c.hours * 10) / 10
 }
 
+const h1 = (n: number) => Math.round(n * 10) / 10
+
+/** A week's hours, each of them once: what people can give, what the meals and the cleaning take, what the crews take
+ *  (also a crew at its usual number), and what's left; below zero is too much. In all and for each day */
+export interface PlanHours { give: number; meals: number; crews: number; left: number }
+export function planHours(plan: Pick<WeekPlan, 'days' | 'crews'>): PlanHours & { days: PlanHours[] } {
+  const days = plan.days.map((d, i) => {
+    const give = Number(d.hours), meals = Number(d.essential)
+    const crews = plan.crews.reduce((t, c) => t + (c.days.includes(i + 1) ? (c.size ?? c.per_day) * Number(c.hours) : 0), 0)
+    return { give: h1(give), meals: h1(meals), crews: h1(crews), left: h1(give - meals - crews) }
+  })
+  const sum = (k: keyof PlanHours) => h1(days.reduce((t, d) => t + d[k], 0))
+  return { give: sum('give'), meals: sum('meals'), crews: sum('crews'), left: sum('left'), days }
+}
+
+/** Someone's week: the days they're here and not off, and the hours that makes (a day is a seventh of their full week) */
+export function personWeek(p: Pick<PlanPerson, 'profile_id' | 'name' | 'hours' | 'given'>, days: string[], onSite: Here[], off: DayOff[]) {
+  const mine = onSite.filter(h => h.profile_id === p.profile_id || h.name.toLowerCase() === p.name.toLowerCase())
+  const here = days.filter(d => mine.some(h => h.day === d) && !isOff(off, d, p.name, p.profile_id))
+  const hours = h1(Number(p.hours) * here.length / 7), given = h1(Number(p.given ?? 0))
+  return { days: here.length, hours, given, over: Math.max(0, h1(given - hours)) }
+}
+
 /** Crew sizes set for one week, by duty (anyone signed in reads them, so open seats show on the board) */
 export async function readCrewSizes(db: SupabaseClient, monday: string): Promise<Record<string, number>> {
   const { data, error } = await db.from('schedule_crew_weeks').select('duty_id, size').eq('week_start', monday)

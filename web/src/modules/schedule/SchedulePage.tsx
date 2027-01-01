@@ -7,10 +7,11 @@ import { useRouter } from 'next/navigation'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Result, SectionHead } from '@/core/components/v4'
 import { fmtDate } from '@/core/lib/format'
 import {
-  addDays, crewHours, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
-  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview, type PlanCrew, type HoursBasis,
+  addDays, DAY_SHORT, daysLabel, seatsOf, dietLine, dietWords, isOff, SECTION_LABEL, STAY_TYPE_LABEL, STAY_TYPES, weekDays,
+  type DayOff, type Duty, type FoodNeed, type Headcount, type PersonOn, type PersonRule, type StayType, type TypeRule, type Here, type Regular, type Section, type Settings, type Slot, type Week, type WeekPlan, type WeekReview,
 } from './store'
 import { DayView, DutyName } from './DayView'
+import { LastWeek, PlanWeek } from './PlanWeek'
 import { VoiceBox } from './VoiceBox'
 import type { VoiceChange } from './voice'
 import './schedule.css'
@@ -259,7 +260,7 @@ export default function SchedulePage(props: {
       </>}
 
       {team && part === 'plan' && !plan && <p className="v4-hint">This week can’t be planned yet.</p>}
-      {team && part === 'plan' && plan && <PlanWeek plan={plan} busy={busy} onSize={async (c, size, step) => {
+      {team && part === 'plan' && plan && <PlanWeek key={week} plan={plan} onSite={onSite} daysOff={daysOff} busy={busy} onSize={async (c, size, step) => {
         const data = await act('crew' + c.duty_id, { action: 'crew_week', week, duty_id: c.duty_id, size, step_id: step, note: c.note })
         if (!data) return
         if (data.plan) setPlan(data.plan as WeekPlan)
@@ -285,124 +286,6 @@ export default function SchedulePage(props: {
 }
 
 /** Anyone: "I'll be away" (a holiday, Carnival). Off the schedule and not counted for meals those days */
-const HOURS_FROM: Record<string, string> = { person: 'set for them', stay: 'from the stay', type: 'from the type', none: 'not set' }
-const STEP_STATE: Record<string, string> = { now: 'now', next: 'next', running: 'going', later: 'later' }
-
-/**
- * Plan the week: who's here, the hands and hours left after the meals and the cleaning, who comes and goes, and how
- * big each crew is this week (0 to 3 for a push, e.g. the garden crew for one week), pointed at a step in the order of
- * events. The suggestion shares the hours left by where each step is (now counts most); one click takes it.
- */
-function PlanWeek({ plan, busy, onSize, onHours, onBasis }: { plan: WeekPlan; busy: string; onSize: (c: PlanCrew, size: number | null, step: string | null) => void; onHours: (profileId: string, hours: number | null) => void; onBasis: (b: HoursBasis) => void }) {
-  const days = plan.days
-  const moves = days.flatMap(d => [...d.arriving.map(n => `${n} arrives ${fmtDate(d.day, 'day')}`), ...d.leaving.map(n => `${n} leaves ${fmtDate(d.day, 'day')}`)])
-  const planned = plan.crews.reduce((t, c) => t + (c.size ? crewHours(c, c.size) : 0), 0)
-  const free = days.reduce((t, d) => t + Number(d.free), 0)
-  return (
-    <section className="sched-plan">
-      <SectionHead title="Plan the week" />
-      <p className="v4-hint">
-        Hours left after the meals and the cleaning: about <b>{plan.free_a_day}</b> a day, <b>{Math.round(free)}</b> this week.
-        {planned > 0 && <> Crews below take <b>{Math.round(planned)}</b> of them.</>}
-        {plan.status === 'published' && ' This week is published: a new size shows as open seats to fill by name.'}
-      </p>
-      {plan.people.length > 0 && (
-        <details className="sched-hours" open>
-          <summary>Hours a week from {plan.people.length} people on the rota ({Math.round(plan.people.reduce((t, p) => t + Number(p.hours), 0))} in all)</summary>
-          <p className="v4-hint">
-            The rota gives nobody more meal and crew hours than this, and never cooking and cleaning on the same day.{' '}
-            <label>Plan people at{' '}
-              <select value={plan.hours_basis ?? 'fuller'} disabled={!!busy} onChange={e => onBasis(e.target.value as HoursBasis)}>
-                <option value="fuller">the fuller hours: their stay type’s, even if they signed up for less (they can ask for less)</option>
-                <option value="signed_up">the hours they signed up for</option>
-              </select>
-            </label>. A number set for someone below wins. A day gets a seventh.
-          </p>
-          <ul>
-            {plan.people.map(p => (
-              <li key={p.profile_id}>
-                <span>{p.name}</span> <span className="sched-muted">{STAY_TYPE_LABEL[p.type] ?? p.type} · {HOURS_FROM[p.source]}
-                  {p.signed_up != null && Number(p.signed_up) !== Number(p.hours) && <> · signed up for {Number(p.signed_up)}</>}
-                  {p.given != null && <> · {Number(p.given)} h on the board</>}</span>{' '}
-                <input type="number" min={0} max={60} step={0.5} defaultValue={Number(p.hours)} disabled={!!busy} aria-label={`${p.name}: hours a week`}
-                  onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== Number(p.hours)) onHours(p.profile_id, v) }} /> h
-                {p.signed_up != null && Number(p.signed_up) < Number(p.hours) && (
-                  <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, Number(p.signed_up))}>use {Number(p.signed_up)}</button>
-                )}
-                {p.source === 'person' && <button type="button" className="sched-link" disabled={!!busy} onClick={() => onHours(p.profile_id, null)}>back to the default</button>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <div className="sched-scroll">
-        <table className="sched-grid sched-plan-days">
-          <thead><tr><th className="sched-duty" />{days.map((d, i) => <th key={d.day}>{DAY_SHORT[i]}<span>{fmtDate(d.day, 'day')}</span></th>)}</tr></thead>
-          <tbody>
-            <tr><th className="sched-duty"><b>Here</b><span>on the rota</span></th>{days.map(d => <td key={d.day}><b>{d.here}</b> <span>{d.hands} on rota</span></td>)}</tr>
-            <tr><th className="sched-duty"><b>Hours</b><span>meals and cleaning / left</span></th>{days.map(d => <td key={d.day} className={Number(d.free) <= 0 ? 'is-short' : undefined}><span>{Number(d.essential)} h</span> <b>{Number(d.free)} h left</b></td>)}</tr>
-          </tbody>
-        </table>
-      </div>
-      {moves.length > 0 && <p className="v4-hint">Coming and going: {moves.join(' · ')}</p>}
-      {!plan.crews.length ? <p className="v4-hint">No crews to point yet. Add one under Set up (section Crew, not filled from the rota), or the living brain proposes one for the step that is now.</p> : (
-        <ul className="sched-crews">
-          {plan.crews.map(c => {
-            const size = c.size ?? c.per_day
-            return (
-              <li key={c.duty_id}>
-                <div>
-                  <b>{c.name}</b> <span className="sched-muted">{daysLabel(c.days)} · {c.hours} h a seat</span>
-                  <div className="sched-crew-for">
-                    For{' '}
-                    <select value={c.step_id ?? ''} disabled={!!busy} onChange={e => onSize(c, size, e.target.value || null)}>
-                      <option value="">nothing in particular</option>
-                      {plan.steps.map(s => <option key={s.id} value={s.id}>{s.title}{STEP_STATE[s.state] ? ` (${STEP_STATE[s.state]})` : ''}</option>)}
-                    </select>
-                    {c.project && <span className="sched-muted"> · project: {c.project}</span>}
-                  </div>
-                </div>
-                <div className="sched-crew-size">
-                  {[0, 1, 2, 3].map(n => (
-                    <Chip key={n} on={size === n} onClick={() => !busy && onSize(c, n, c.step_id)}>{n}</Chip>
-                  ))}
-                  <span className="sched-muted">{crewHours(c, size)} h</span>
-                  {c.suggested !== size && (
-                    <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => onSize(c, c.suggested, c.step_id)}>
-                      Use {c.suggested} (suggested)
-                    </Button>
-                  )}
-                  {c.size != null && <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => onSize(c, null, null)}>Usual ({c.per_day})</Button>}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/** Last week: hours each meal and crew got, and what moved on the project a crew worked for */
-function LastWeek({ review }: { review: WeekReview }) {
-  if (!review.crews.length) return null
-  return (
-    <section className="sched-plan">
-      <SectionHead title={`The week before (from ${fmtDate(review.week, 'day')})`} />
-      <table className="sched-review">
-        <thead><tr><th>Duty</th><th>Seats filled</th><th>Hours</th><th>For</th><th>Tasks done</th></tr></thead>
-        <tbody>
-          {review.crews.map(r => (
-            <tr key={r.duty_id} className={r.filled < r.seats ? 'is-short' : undefined}>
-              <td>{r.name}</td><td>{r.filled} of {r.seats}</td><td>{Number(r.hours)}</td>
-              <td>{r.step ?? r.project ?? ''}</td><td>{r.tasks_done ?? ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  )
-}
 
 function MyAway({ initial, today, onError, onChange }: { initial: DayOff[]; today: string; onError: (e: string) => void; onChange: () => void }) {
   const [list, setList] = useState(initial)
