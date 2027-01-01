@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { fromWall } from '@/modules/m14-events/lib/calendar'
-import { cancel, channels, check, postizOn, Said, schedule, whoAsks } from '@/modules/marketing/postiz-server'
+import { cancel, channels, check, postizOn, Said, schedule, schedulePlanned, whoAsks } from '@/modules/marketing/postiz-server'
 
 const noStore = { 'Cache-Control': 'no-store' }
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: noStore })
@@ -24,6 +24,7 @@ export const GET = () => run('team', channels)
 
 /**
  * POST { action: 'schedule', asset, channel, at: "2027-01-06T08:00" (the community's clock), story?, ai? } | { action: 'cancel', id }
+ * | { action: 'plan', id } (a post of the posting plan, to all its places)
  * for the team; { action: 'check' } asks Postiz what became of what waits, for anyone in the community.
  */
 export async function POST(req: NextRequest) {
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
   const text = (k: string) => (typeof b?.[k] === 'string' ? b[k] as string : '')
   if (b?.action === 'check') return run('in', check)
   if (b?.action === 'cancel') return run('team', () => cancel(text('id')))
+  if (b?.action === 'plan') return run('team', by => schedulePlanned(by, text('id')))
   if (b?.action === 'schedule') return run('team', by => {
     const at = fromWall(text('at'))
     if (Number.isNaN(at.getTime())) throw new Said('Choose a day and a time.')

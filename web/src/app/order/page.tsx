@@ -5,6 +5,7 @@ import { SIGNAL_COLUMNS, type Signal } from '@/modules/brain/lib'
 import OrderClient, { type Dated } from '@/modules/brain/OrderClient'
 import { communityToday, dayFrom, loadOrder } from '@/modules/brain/order-server'
 import { CHOICE_COLUMNS, SESSION_COLUMNS, type Chosen, type Session } from '@/modules/brain/session'
+import { orderPosts } from '@/modules/marketing/plan/order'
 import { readPicks } from '@/modules/brain/who'
 
 export const metadata = { title: 'Order of events' }
@@ -19,13 +20,15 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
   const q = await searchParams
   const today = communityToday()
   const day = dayFrom(q.on, today)
-  const [order, open, answered, dates, sessions] = await Promise.all([
-    loadOrder(who.db, day),
+  const loading = loadOrder(who.db, day)
+  const [order, open, answered, dates, sessions, posts] = await Promise.all([
+    loading,
     who.db.from('brain_signals').select(SIGNAL_COLUMNS).eq('status', 'open').order('created_at', { ascending: false }).limit(60),
     who.db.from('brain_signals').select(SIGNAL_COLUMNS).in('status', ['yes', 'no']).order('decided_at', { ascending: false }).limit(15),
     who.db.from('year_items').select('id, title, status, starts_on, ends_on').in('status', ['held', 'confirmed']).gte('ends_on', today).order('starts_on').limit(5),
     // No rows until its database file is run (20270303900000): the page works without
     who.db.from('brain_sessions').select(`${SESSION_COLUMNS}, brain_choices(${CHOICE_COLUMNS}, undone_at)`).order('started_at', { ascending: false }).limit(8),
+    orderPosts(who.db, loading),
   ])
   if (order.missing) {
     return (
@@ -41,7 +44,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
       me={who.id} admin={who.admin} today={today} world={order.world} open={order.open} first={{ picks: readPicks(typeof q.who === 'string' ? q.who : undefined), here: q.here === '1' }}
       sessions={held} chosen={held.flatMap(s => s.brain_choices).filter(c => !c.undone_at).sort((a, b) => b.decided_at.localeCompare(a.decided_at))}
       work={order.work} dates={(dates.data ?? []) as Dated[]} projects={order.projects} steps={order.steps}
-      measures={order.measures} signals={(open.data ?? []) as Signal[]} answered={(answered.data ?? []) as Signal[]}
+      measures={order.measures} posts={posts} signals={(open.data ?? []) as Signal[]} answered={(answered.data ?? []) as Signal[]}
     />
   )
 }

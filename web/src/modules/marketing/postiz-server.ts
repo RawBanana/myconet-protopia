@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
@@ -5,6 +6,9 @@ import { GROWTH } from '@/modules/growth/config'
 import { pageIn, shortUrl, withLink } from '@/modules/growth/lib'
 import { linkForPost } from '@/modules/growth/server'
 import { endingOf, isMarketingTeam, type Asset } from './assets'
+import { fromWall } from '@/modules/m14-events/lib/calendar'
+import { goesTo, placeOf, plan, PLATFORM_NAMES, type PlanRow } from './plan/lib'
+import { loadPlan } from './plan/server'
 import { channelsOf, longest, platformLabel, readPost, settingsFor, UNSURE, whyNot, wordsFor, type Channel, type Choice } from './postiz'
 
 /** The key is the server secret POSTIZ_API_KEY (Postiz › Settings). Without it nothing about posting shows */
@@ -36,7 +40,7 @@ export async function channels(): Promise<Channel[]> {
   return channelsOf(await ask('/integrations'), COMMUNITY_NAME)
 }
 
-export async function schedule(by: string, assetId: string, channelId: string, at: Date, choice: Choice) {
+export async function schedule(by: string, assetId: string, channelId: string, at: Date, choice: Choice, planId?: string) {
   if (!(at.getTime() > Date.now() + 4 * 60_000)) throw new Said('Choose a time at least five minutes from now.')
   if (at.getTime() > Date.now() + 366 * 86_400_000) throw new Said('That is more than a year away.')
   const db = createServiceClient()
@@ -52,7 +56,7 @@ export async function schedule(by: string, assetId: string, channelId: string, a
   if (no) throw new Said(no)
 
   // Written down first, so a second tap finds it; the database checks once more that it is approved
-  const { data: row, error } = await db.from('marketing_posts').insert({ asset_id: a.id, channel_id: channel.id, channel_name: channel.name, platform: channel.platform, post_at: at.toISOString(), created_by: by }).select('id').single()
+  const { data: row, error } = await db.from('marketing_posts').insert({ asset_id: a.id, channel_id: channel.id, channel_name: channel.name, platform: channel.platform, post_at: at.toISOString(), created_by: by, ...(planId && ({ plan_id: planId } as object)) }).select('id').single()
   if (error) throw new Said(error.code === '23505' ? 'It’s already in the schedule for that channel and time.' : error.code === 'P0001' ? error.message : 'It couldn’t be written down. Try again.')
   let sent = false
   try {
@@ -83,6 +87,36 @@ export async function schedule(by: string, assetId: string, channelId: string, a
     await db.from('marketing_posts').update({ state: 'error', error: why }).eq('id', row.id)
     throw new Said(why)
   }
+}
+
+/**
+ * A post of the plan an admin said yes to, into the schedule of each of its places. What it is about is read once more: when
+ * that moved or is off, nobody said yes to that. A place that has it already is left alone, so a second try only adds what is missing
+ */
+export async function schedulePlanned(by: string, id: string) {
+  const db = createServiceClient()
+  const { data: found } = await (db as unknown as SupabaseClient).from('marketing_plan').select('*').eq('id', id).maybeSingle()
+  const row = found as PlanRow | null
+  if (!row || row.state !== 'yes' || !row.asset_id) throw new Said('An admin says yes to it first.')
+  const ctx = await loadPlan(db, row.day, row.day, true)
+  const item = ctx && plan([row.day], ctx).find(i => i.row?.id === id)
+  if (!item?.asset) throw new Said('It isn’t in the plan any more.')
+  if (item.changed) throw new Said(`“${item.topic?.title}” changed since it was planned. Look at it again.`)
+  const at = fromWall(`${item.day}T${item.at}`), list = await channels()
+  const has = new Set(item.posts.filter(p => p.state !== 'error' || p.error === UNSURE).map(p => p.channel_id))
+  const wrong: string[] = []
+  let went = item.posts.length > 0 ? has.size : 0
+  for (const place of goesTo(item)) {
+    const channel = list.find(c => placeOf(c.platform) === place)
+    if (!channel) { wrong.push(`${PLATFORM_NAMES[place]} isn’t connected yet.`); continue }
+    if (has.has(channel.id)) continue
+    try { await schedule(by, item.asset.id, channel.id, at, { story: false, ai: false }, id); went++ } catch (e) {
+      if (!(e instanceof Said)) throw e
+      wrong.push(`${PLATFORM_NAMES[place]}: ${e.message}`)
+    }
+  }
+  // One place not connected doesn't hold up the others
+  if (!went || wrong.some(w => w.includes(': '))) throw new Said(wrong.join(' ') || 'None of its places takes this file.')
 }
 
 export async function cancel(id: string) {
