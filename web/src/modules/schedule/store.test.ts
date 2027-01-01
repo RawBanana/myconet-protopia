@@ -70,3 +70,23 @@ test('a crew is sized for one week, 0 to 6, on its Monday', () => {
   assert.equal(seatsOf({ id: 'g', per_day: 0 }, { g: 3 }), 3)
   assert.equal(seatsOf({ id: 'c', per_day: 2 }, { g: 3 }), 2)
 })
+
+test('the week’s hours add up, with crews at their usual number counted', async () => {
+  const { planHours } = await import('./store.ts')
+  const day = (day: string, hours: number, essential: number) => ({ day, here: 9, hands: 5, hours, essential, free: Math.max(hours - essential, 0), arriving: [], leaving: [] })
+  const crew = (size: number | null, per_day: number, days: number[]) => ({ duty_id: 'c', name: 'C', size, per_day, hours: 3, days, note: null, step_id: null, step: null, state: null, initiative_id: null, project: null, suggested: 1 })
+  const t = planHours({ days: [day('2027-01-04', 20, 10), day('2027-01-05', 12.5, 10)], crews: [crew(null, 2, [1, 2]), crew(0, 2, [1, 2]), crew(1, 0, [1]), crew(2, 0, [])] })
+  assert.deepEqual([t.give, t.meals, t.crews, t.left], [32.5, 20, 15, -2.5])
+  assert.deepEqual(t.days.map(d => d.left), [1, -3.5])
+})
+
+test('someone here for part of the week gives part of their hours', async () => {
+  const { personWeek } = await import('./store.ts')
+  const days = weekDays('2027-01-04')
+  const here = (id: string, name: string, n: number) => days.slice(0, n).map(day => ({ day, profile_id: id, name, until: null }))
+  const site = [...here('a', 'Hana', 7), ...here('b', 'Ivy', 2)]
+  const off = [{ id: '1', profile_id: 'a', name: 'Hana', kind: 'off' as const, starts_on: '2027-01-08', ends_on: '2027-01-09', note: null }]
+  assert.deepEqual(personWeek({ profile_id: 'a', name: 'Hana', hours: 21, given: 13.5 }, days, site, []), { days: 7, hours: 21, given: 13.5, over: 0 })
+  assert.deepEqual(personWeek({ profile_id: 'a', name: 'Hana', hours: 21 }, days, site, off), { days: 5, hours: 15, given: 0, over: 0 })
+  assert.deepEqual(personWeek({ profile_id: 'b', name: 'Ivy', hours: 20, given: 7.5 }, days, site, off), { days: 2, hours: 5.7, given: 7.5, over: 1.8 })
+})
