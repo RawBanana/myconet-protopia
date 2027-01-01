@@ -55,6 +55,7 @@ Changes marked **Done here** are in this branch and only show with `"designRevie
 | `alert` | Needs attention: a warning, late, a concern | 19 | m04-blueprint/BlueprintClient×5, m15-bookings/ItemModal×2, m09-governance/GovernanceClient×2, home/HomeClient×2, app/LandingClient, m04-blueprint/AboutV4, m14-events/CalendarFeedsModal, m14-events/PhotoImportModal, m18-meetings/MeetingDetail, m07-ops/DeliverablesTab, m07-ops/OpsClient, m07-ops/ProjectDetailClient | keep |  |
 | `unlock` | Opens for your role | 1 | m09-governance/GovernanceClient | keep | One use (old Governance banner). |
 | `lights` | Traffic lights (menu): how each part is doing | 2 | menu (Traffic lights), app/lights/page | keep |  |
+| `coins` | Money (menu): what comes in and goes out | 2 | menu (Money), app/money/page | keep |  |
 | `flag` | Your next step (menu rail) / where we are now | 6 | m04-blueprint/AboutV4×2, home/lib/at-a-glance, app/LandingClient, shell/MenuV4, m05-join/JoinClient | keep |  |
 | `eye` | You can see it (preview) | 3 | m04-blueprint/AboutV4, m09-governance/GovernanceClient, home/HomeV4 | keep, move a use | Also "Our vision" on About. Vision is fine as an eye but then preview needs another. |
 | `party` | Done! A celebration | 4 | m06-agreements/NewProjectModal, m06-agreements/AgreementsClient, home/HomeClient, m05-join/JoinClient | keep |  |

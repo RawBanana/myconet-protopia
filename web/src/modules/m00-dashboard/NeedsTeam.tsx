@@ -6,6 +6,8 @@ import { gapsLine, type GapRow } from '@/modules/gaps/GapsNotice'
 import { HERE_HREF, hereLine } from '@/modules/gaps/store'
 import { filesLine } from '@/modules/chat/lib'
 import { questionsLine } from '@/modules/whatsapp/ai/topics'
+import BirthdayLines from '@/modules/birthdays/BirthdayLines'
+import type { Upcoming } from '@/modules/birthdays/birthdays'
 import StillComing from '@/modules/ties/StillComing'
 import DayQuestions from '@/modules/ties/DayQuestions'
 import { asksLine, heldLine, type DayQuestion, type StillComing as Arrival, type Ties } from '@/modules/ties/ties'
@@ -18,18 +20,19 @@ import '@/modules/ties/ties.css'
  * Who is here now comes before the rest: someone can walk over and ask them (Roux, 29 Dec).
  * Something new that needs the team is a line here, never a box of its own.
  */
-export default function NeedsTeam({ gaps, questions, files, ties, days, arrivals, today }: { gaps: GapRow[]; /** What guests asked that has no answer; admins only */ questions?: { confirm: number; team: number }; /** How full the chat's photos are; admins only */ files?: number | null; ties: Ties; /** Has someone arrived, has someone left */ days: DayQuestion[]; arrivals: Arrival[]; today: string }) {
+export default function NeedsTeam({ gaps, questions, files, ties, days, arrivals, birthdays, today }: { gaps: GapRow[]; /** What guests asked that has no answer; admins only */ questions?: { confirm: number; team: number }; /** How full the chat's photos are; admins only */ files?: number | null; ties: Ties; /** Has someone arrived, has someone left */ days: DayQuestion[]; arrivals: Arrival[]; /** In the next 7 days; empty for anyone who isn't on the team */ birthdays: Upcoming[]; today: string }) {
   const held = heldLine(ties.leaving)
   const here = hereLine(gaps)
   const asked = questions && questionsLine(questions)
   const full = filesLine(files)
-  if (!days.length && !arrivals.length && !held && !ties.asks && !gaps.length && !asked && !full) return null
+  if (!days.length && !arrivals.length && !birthdays.length && !held && !ties.asks && !gaps.length && !asked && !full) return null
   return (
     <section aria-label="Needs the team" className="tdy-needs">
       <SectionHead title="Needs the team" />
       <ul className="tie-list">
         <DayQuestions rows={days} today={today} />
         <StillComing rows={arrivals} today={today} />
+        <BirthdayLines team rows={birthdays} today={today} />
         {here && <Line icon="users" href={HERE_HREF} title={here.title} line={<>
           {/* A name and what to ask apart, so the second can be in the reader's language */}
           {here.who.map((p, i) => <Fragment key={i}>{i > 0 && ' · '}<span translate="no">{p.about}</span>: <span>{p.asks}</span></Fragment>)}

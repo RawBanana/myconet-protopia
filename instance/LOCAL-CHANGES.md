@@ -15,6 +15,10 @@ it's moved into core or undone. Core releases and deploys go in `instance/log/` 
 _No local changes yet: as of 2026-11-16 everything outside `instance/` matches core v4.18.1._
 - Instance: `"design": "v4"` in instance/config.jsonc — Sonia's v4 look on for Protopia (Oscar, 2026-11-19).
 
+## 2027-01-01 — Birthdays (Claude, for Roux)
+- What: a birthday (day and month) on each person, asked for as a data gap, and a heads-up on Today from a week before. How: `web/src/modules/birthdays/README.md`.
+- Files: `web/src/modules/birthdays/`, `web/src/modules/gaps/`, `web/src/modules/m00-dashboard/` (`NeedsTeam.tsx`, `TodayV4.tsx`), `web/src/modules/m01-network/ProfileSections.tsx`, `web/src/modules/people/` (`PersonCards.tsx`, `PersonPage.tsx`, `person-server.ts`), `web/src/core/i18n/dict/`, `web/scripts/i18n-lists.json`, `instance/migrations/20270521900000_protopia_birthdays.sql`, `instance/migrations/20270522900000_protopia_birthdays_asked_in_portal.sql`, `supabase/tests/birthdays-boundary.sql`.
+
 ## 2026-12-31 — Leads with a timeline (Claude, for Roux)
 - What: everyone new becomes a lead by themselves, and someone's page has one timeline of everything with them. How: `web/src/modules/people/README.md`.
 - Files: `web/src/modules/people/`, `web/src/app/people/`, `web/src/modules/inbox/` (`Inbox.tsx`, `PersonPanel.tsx`), `web/src/app/admin/inbox/page.tsx`, `web/src/modules/m20-stays/admin/AddPerson.tsx`, `web/src/core/components/LiveRefresh.tsx`, `web/src/core/lib/places.ts`, `instance/config.jsonc`, `instance/migrations/20270507900000_protopia_leads.sql`, `instance/migrations/20270511900000_protopia_leads_list_faster.sql`, `supabase/tests/leads-boundary.sql`.
@@ -538,3 +542,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: part of Today's "Needs the team".
 - Files: `web/src/modules/ties/` (`DayQuestions.tsx`, `ties.ts`), `web/src/modules/m00-dashboard/` (`NeedsTeam.tsx`, `TodayV4.tsx`), `web/src/modules/m20-stays/admin/` (`stage-moves.ts`, `ComingGoingList.tsx`), `core/i18n/dict/es.json`, `instance/migrations/20270518900000_protopia_arrived_and_left.sql`, `supabase/tests/arrived-and-left-boundary.sql`.
 - Core later? Could be.
+
+## 2027-01-01: Money in and out each month (Roux)
+- What: `/money`, for admins: what came in and went out, what is agreed or planned for the months ahead, a monthly target, and what isn't known. Costs no other page has are entered there.
+- Why only here: builds on Protopia's shopping, laundry and accounts.
+- Files: `web/src/modules/money/`, `web/src/app/money/`, `core/lib/nav.ts`, `core/lib/places.ts`, `core/components/shell/` (`MenuV4.tsx`, `TopBarSearch.tsx`), `core/components/v4/` (`icons.ts`, `icon-meanings.ts`), `design/icons.md`, `core/i18n/dict/es.json`, `instance/migrations/20270520900000_protopia_money.sql`, `supabase/tests/money-boundary.sql`.
+- Core later? Could be, with the stays.

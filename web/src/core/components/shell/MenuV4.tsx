@@ -240,8 +240,8 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   const stayInList = state.cta?.who === 'member' && !state.cta.stay
   // What this person can open. A visitor's home is About, so Today (which would send them there) isn't listed
   const sees = (i: MenuItem) => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
-    // The Inbox lets in admins only
-    && !(i.key === 'inbox' && !isAdmin(role))
+    // The Inbox and Money let in admins only
+    && !((i.key === 'inbox' || i.key === 'money') && !isAdmin(role))
     && !(i.key === 'stay' && !stayInList)
     // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
     && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)

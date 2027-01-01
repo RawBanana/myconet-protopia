@@ -87,7 +87,7 @@ export default function PersonPage({ r, timeline, lead, same, link }: { r: Perso
         </Card>}
 
         <Card icon="phone" title="Contact" link={{ href: '/admin/inbox', label: 'Inbox' }}>
-          <ContactEdit who={who} contact={p.contact ?? { phone: null, email: null, noWhatsapp: false }} />
+          <ContactEdit who={who} contact={p.contact ?? { phone: null, email: null, noWhatsapp: false }} birthday={r.birthday} />
         </Card>
 
         {/* Kept on a profile: a guest without one tells the kitchen on their stay */}

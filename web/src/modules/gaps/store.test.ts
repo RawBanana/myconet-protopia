@@ -45,6 +45,10 @@ test('Today says who to ask in person: only people here now, most to answer firs
   assert.deepEqual(hereLine([gap({ profile_id: 'a', about: 'Ada', kind: 'phone' })]), { title: 'Ask 1 person who is here now', who: [{ about: 'Ada', asks: 'WhatsApp number' }], more: 0 })
   assert.deepEqual(hereLine([gap({ profile_id: 'a', about: 'Ada', kind: 'phone' }), gap({ profile_id: 'c', kind: 'diet' }), gap({ profile_id: 'c' }), gap({ profile_id: 'i', about: 'Ivy', kind: 'leaving' })]),
     { title: 'Ask 3 people who are here now', who: [{ about: 'Cleo', asks: 'email address, what they eat' }, { about: 'Ada', asks: 'WhatsApp number' }], more: 1 })
+  // A birthday alone: asked on their own Today, unless they have no profile
+  assert.equal(hereLine([gap({ profile_id: 'a', kind: 'birthday' })]), null)
+  assert.equal(hereLine([gap({ kind: 'birthday' })])?.who[0].asks, 'birthday')
+  assert.equal(hereLine([gap({ profile_id: 'a', kind: 'birthday' }), gap({ profile_id: 'a', kind: 'diet' })])?.who[0].asks, 'what they eat, birthday')
 })
 
 test('several diets at once: everything stands alone, vegan replaces vegetarian, the order stays the same', () => {

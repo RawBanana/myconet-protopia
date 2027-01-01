@@ -92,10 +92,10 @@ export default function GapsPage(props: { gaps: Gap[]; settings: GapSettings | n
                       {x.status === 'check' && <p className="gap-said">“{x.answer}”{x.via === 'whatsapp' ? `, ${nameOf(x.answered_by)} on WhatsApp` : ''}</p>}
                     </div>
                     <AnswerField id={x.id} kind={x.kind} label={`${KIND_LABEL[x.kind]}, ${s.about}`} people={everyone} initial={x.status === 'check' ? x.answer ?? '' : ''}
-                      onSaved={() => { setGaps(all => all.filter(y => y.id !== x.id)); setLast({ said: `Saved for ${s.about}.`, undo: { action: 'undo', id: x.id } }) }} />
+                      onSaved={status => { setGaps(all => all.filter(y => y.id !== x.id)); setLast(status === 'skipped' ? { said: 'Taken off the list.', undo: { action: 'reopen', id: x.id } } : { said: `Saved for ${s.about}.`, undo: { action: 'undo', id: x.id } }) }} />
                     <div className="gap-acts">
                       {openLink(x) && <Link href={openLink(x)!.href} prefetch={false} className="v4-btn v4-btn--quiet v4-btn--sm"><span>{openLink(x)!.label}</span></Link>}
-                      {x.status !== 'asked' && people.length > 0 && <Button size="sm" variant="quiet" disabled={busy(x.id)} aria-busy={asking === x.id} icon={asking === x.id ? 'loader' : undefined} onClick={() => void ask(x.id)}>{asking === x.id ? 'Sending…' : 'Ask on WhatsApp'}</Button>}
+                      {x.status !== 'asked' && x.kind !== 'birthday' && people.length > 0 && <Button size="sm" variant="quiet" disabled={busy(x.id)} aria-busy={asking === x.id} icon={asking === x.id ? 'loader' : undefined} onClick={() => void ask(x.id)}>{asking === x.id ? 'Sending…' : 'Ask on WhatsApp'}</Button>}
                       <Button size="sm" variant="quiet" disabled={busy(x.id)} onClick={() => act({ action: 'skip', id: x.id }, 'Taken off the list.')}>Not needed</Button>
                     </div>
                     {failed(x.id) && <p className="gap-failed" role="alert">{failed(x.id)}</p>}

@@ -20,6 +20,8 @@ import { setDetails, undoAdd } from '@/modules/m20-stays/admin/rooms-client'
 import { StatusPill } from '@/modules/m20-stays/admin/StatusPill'
 import { dates } from '@/modules/m20-stays/lib/show'
 import { BOOKED, EARLY } from '@/modules/m20-stays/lib/stages'
+import BirthdayEdit from '@/modules/birthdays/BirthdayEdit'
+import type { Birthday } from '@/modules/birthdays/birthdays'
 import '@/modules/m20-stays/panel.css'
 import '@/modules/m20-stays/rooms.css'
 import type { BoardDuty, BoardPerson } from './lenses'
@@ -82,13 +84,14 @@ function AddDialog({ who, today, close, added }: { who: Who; today: string; clos
 
 const DIETS = [{ value: 'vegetarian', label: 'Vegetarian' }, { value: 'vegan', label: 'Vegan' }, { value: 'gluten_free', label: 'Gluten-free' }, { value: 'dairy_free', label: 'Dairy-free' }]
 
-export function ContactEdit({ who, contact }: { who: Who; contact: NonNullable<BoardPerson['contact']> }) {
+export function ContactEdit({ who, contact, birthday }: { who: Who; contact: NonNullable<BoardPerson['contact']>; birthday: Birthday | null }) {
   const router = useRouter()
   const save = (d: Parameters<typeof setDetails>[1]) => async () => { const r = await setDetails(who, d); if (r.ok) router.refresh(); return r.ok ? null : r.error }
   return (
     <dl className="pp-dl ppl-edits">
       <Inline label="Phone" kind="tel" value={contact.phone ?? ''} show={contact.phone ? `${contact.phone}${contact.noWhatsapp ? ' (no WhatsApp)' : ''}` : null} placeholder="Add, like +506 8888 0000" can save={v => save({ phone: v })()} />
       <Inline label="Email" kind="email" value={contact.email ?? ''} placeholder="Add" can save={v => save({ email: v })()} />
+      <BirthdayEdit who={who} birthday={birthday} />
     </dl>
   )
 }

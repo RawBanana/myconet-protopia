@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/core/components/v4'
 import { ComboBox } from '@/core/components/v4/ComboBox'
+import BirthdayInput from '@/modules/birthdays/BirthdayInput'
 import { DIETS, toggleDietWord, readDietAnswer, writeDietAnswer, dietReady, KIND_LABEL, LEADS, PLACEHOLDER, type GapKind, type Person } from './store'
 
 export async function gapCall(body: Record<string, unknown>): Promise<{ error?: string; status?: string; made?: string; label?: string }> {
@@ -18,6 +19,7 @@ const QUICK: Partial<Record<GapKind, { text: string; label: string }[]>> = {
   stay_price: [{ text: 'nothing', label: 'They don’t pay' }],
   stay_paid: [{ text: 'yes', label: 'Yes, it arrived' }, { text: 'no', label: 'Not yet' }],
   leaving: [{ text: 'no end date', label: 'No end date' }],
+  birthday: [{ text: 'rather not say', label: 'Rather not say' }],
   project_place: [{ text: 'now', label: 'With what we do now' }, { text: 'next', label: 'With what’s next' }, { text: 'not part of the order', label: 'Not part of the order' }],
 }
 
@@ -43,6 +45,7 @@ export function ValueInput({ kind, value, onChange, label, people, disabled, mor
       </div>
     )
   }
+  if (kind === 'birthday') return <BirthdayInput value={value} onChange={onChange} label={label} disabled={disabled} />
   if (LEADS.includes(kind) && people?.length) return (
     <ComboBox className="gap-who" options={people.map(p => ({ value: p.id, label: p.name }))} value={value} onChange={onChange} label="Choose a person" searchLabel="Search people" disabled={disabled} />
   )
@@ -55,7 +58,7 @@ export function ValueInput({ kind, value, onChange, label, people, disabled, mor
 export default function AnswerField({ id, kind, label, people, initial = '', change, onSaved, onCancel }: {
   id: string; kind: GapKind; label: string; people?: Person[]
   /** An answer that came in but couldn't be read, or the one to replace */
-  initial?: string; change?: boolean; onSaved?: () => void; onCancel?: () => void
+  initial?: string; change?: boolean; /** `status`: 'skipped' when the answer was that there is none, or that they'd rather not say */ onSaved?: (status?: string) => void; onCancel?: () => void
 }) {
   const router = useRouter()
   // A choice or a day can't start from free words
@@ -71,15 +74,17 @@ export default function AnswerField({ id, kind, label, people, initial = '', cha
     if (r.error) return setNote({ text: r.error, bad: true })
     if (r.status === 'check') setNote({ text: `I couldn’t read that as ${KIND_LABEL[kind].replace(/\?$/, '').toLowerCase()}. Try it another way.`, bad: true })
     else if (r.status === 'open') { setText(''); setNote({ text: 'Noted. It stays here, and we’ll ask again later.', bad: false }) }
-    else onSaved?.()
+    else onSaved?.(r.status)
     router.refresh()
   }
 
+  const quick = QUICK[kind]?.map(q => <Button key={q.text} size="sm" variant="secondary" disabled={busy} onClick={() => save(q.text)}>{q.label}</Button>)
   return (
     <form className="gap-answer" onSubmit={e => { e.preventDefault(); save(text) }}>
-      {QUICK[kind]?.map(q => <Button key={q.text} size="sm" variant="secondary" disabled={busy} onClick={() => save(q.text)}>{q.label}</Button>)}
+      {kind !== 'birthday' && quick}
       <ValueInput kind={kind} value={text} onChange={setText} label={label} people={people} disabled={busy} more />
       <Button size="sm" type="submit" disabled={busy || !text.trim() || (kind === 'diet' && !dietReady(readDietAnswer(text)))}>Save</Button>
+      {kind === 'birthday' && quick}
       {onCancel && <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>Cancel</Button>}
       {note && <small role={note.bad ? 'alert' : 'status'} className={note.bad ? undefined : 'gap-ok'}>{note.text}</small>}
     </form>
