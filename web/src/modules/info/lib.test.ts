@@ -10,13 +10,13 @@ test('the scheduleâ€™s names find their card; meals and duties without one donâ€
     'Kitchen cleaning crew': 'role-kitchen-cleaning-crew', 'Water refill / trash': 'role-water-refill', 'Sweeping overlord': 'role-sweeping-overlord',
     'Surface overlord': 'role-surface-overlord', 'Compost toilets: art house': 'role-compost-toilets', 'Shala + bathroom': 'role-yoga-shala',
     'Walkway sweeper': 'role-walkway-sweeper', 'Dorm bathroom lead': 'role-dorm-bathrooms', 'Garden gnome: chickens + compost': 'role-garden-gnome',
-    'Prepare rooms for guests': 'role-prepare-rooms', Dinner: null, 'Hospitality team': null, 'Garden crew': null, Kombucha: null,
+    'Feed the dog and cats': 'role-feed-animals', 'Prepare rooms for guests': 'role-prepare-rooms', Dinner: null, 'Hospitality team': null, 'Garden crew': null, Kombucha: null,
   }
   for (const [duty, card] of Object.entries(want)) assert.equal(cardFor(duty), card, duty)
 })
 
 test('every card has its page to print', () => {
-  for (const duty of ['Water refill', 'Walkway', 'Shala', 'Surface', 'Dorm bath', 'Garden gnome', 'Sweeping overlord', 'Compost toilets', 'Kitchen cleaning', 'Prepare rooms'])
+  for (const duty of ['Water refill', 'Walkway', 'Shala', 'Surface', 'Dorm bath', 'Garden gnome', 'Sweeping overlord', 'Compost toilets', 'Kitchen cleaning', 'Prepare rooms', 'Feed the dog and cats'])
     assert.ok(existsSync(new URL(`../../../public${cardPdf(cardFor(duty)!)}`, import.meta.url)), duty)
 })
 
