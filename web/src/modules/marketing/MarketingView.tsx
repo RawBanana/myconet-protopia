@@ -11,6 +11,7 @@ import { posting, when } from './PostingPlan'
 import { dueCheck, nextPost, type Post } from './postiz'
 import { ALL_BYTES, byName, finds, kindOf, reasons, sizeWords, STATUS_WORDS, USES, within, type Asset, type AssetStatus, type Folder } from './assets'
 import { tileIcon, useSigned } from './files'
+import PlanTabs from './plan/PlanTabs'
 import './marketing.css'
 
 export interface Props { folders: Folder[]; assets: Asset[]; posts: Post[]; postiz: boolean; team: boolean; userId: string; openFolder: string | null; openAsset: string | null }
@@ -67,6 +68,7 @@ export default function MarketingView({ folders, assets, posts, postiz, team, us
           <Button size="sm" variant="secondary" icon="folder" onClick={() => setFolderForm('new')}>New folder</Button>
           <Button size="sm" icon="upload" onClick={() => setAdding([])}>Add files</Button>
         </>} />
+      <PlanTabs at="assets" />
 
       <div className="mkt-bar">
         <input className="v4-input" type="search" aria-label="Find a file" placeholder={folder ? `Find in ${folder.name}` : 'Find a file'} value={typed} onChange={e => setTyped(e.target.value)} />

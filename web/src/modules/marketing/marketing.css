@@ -53,3 +53,7 @@
 .mkt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mkt-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .mkt-check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--ink); }
+
+/* Assets | Posting plan */
+.mkt-tabs { margin: 0 0 16px; }
+.mkt-tabs.v4-seg--links a { height: 40px; padding: 0 16px; font-size: 14px; }

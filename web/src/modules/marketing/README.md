@@ -36,4 +36,17 @@ approved files, for the team.
   there, posted (with its link), refused or taken off: it shows here, and the file becomes Posted, where and when.
 - A poll or question sticker on a story can't be sent through Postiz; it is added in Instagram itself.
 
+## Posting plan
+
+`/marketing/plan` (`plan/`), instance migration `20270519900000`. Three posts a day (`marketing_slots`: our assets, a film, someone here), each with an hour and places the team can change.
+
+- **What they are about** is worked out on each load (`plan/lib.ts › topics`, `plan`) from public events, standing sessions, our own confirmed programs and the steps of the order of
+  events that have a `post_reason`. Nothing of that is stored, so it moves with the program. A retreat of someone else's is never named, and while one has the whole place nobody is invited to come by.
+- **Chosen ones** (`marketing_plan`) stay. `topic_mark` keeps the days and hours they were planned with; when those no longer match, the post says "The plan changed" and is not handed over.
+- **The yes** (`marketing_plan_yes`) is an admin's, for one post or the week at once, for the file and words as they were on the page. Changing the words takes it back.
+  Films and posts from people also need "Everyone who can be recognised said yes".
+- **Handing over** (`postiz-server.ts › schedulePlanned`): checks the program once more, then one post per connected place.
+- **What came of it** (`marketing_results`): opened links and contacts per reason. From three posts a reason moves up or down in the suggestions (`learned`).
+- `/order` shows this week's posts and the step each helps (`plan/order.ts`).
+
 **Second brain:** not written there yet. Follow-up: a note per folder with the words and where each was posted.
