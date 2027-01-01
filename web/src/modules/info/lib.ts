@@ -12,7 +12,7 @@ type Page = Pick<PlaybookPage, 'slug' | 'section' | 'title' | 'summary' | 'body'
 const CARDS = 'role cards'
 export const isCard = (p: Pick<Page, 'section'>) => p.section.trim().toLowerCase() === CARDS
 
-/** The ten cards: their icon, and the words that name the same duty on the schedule. A card added later gets the general icon. */
+/** The cards: their icon, and the words that name the same duty on the schedule. A card added later gets the general icon. */
 const ROLE: Record<string, { icon: IconName; duty: RegExp }> = {
   'role-kitchen-cleaning-crew': { icon: 'bowl', duty: /kitchen clean|cleaning crew/ },
   'role-water-refill': { icon: 'drop', duty: /water refill/ },
@@ -24,6 +24,7 @@ const ROLE: Record<string, { icon: IconName; duty: RegExp }> = {
   'role-walkway-sweeper': { icon: 'tree', duty: /walkway/ },
   'role-dorm-bathrooms': { icon: 'shower', duty: /dorm bath/ },
   'role-garden-gnome': { icon: 'sprout', duty: /garden gnome|chickens?\b.*compost/ },
+  'role-feed-animals': { icon: 'paw', duty: /\b(dogs?|cats?)\b/ },
 }
 export const cardIcon = (slug: string): IconName => ROLE[slug]?.icon ?? 'tasks'
 /** The card as it hangs on the wall, to print */
