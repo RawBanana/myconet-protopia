@@ -10,7 +10,7 @@ import { stayAccess } from '@/modules/m20-stays/lib/server'
 import { todayKey } from '@/modules/m20-stays/lib/show'
 import type { StayAccess } from '@/modules/m20-stays/lib/types'
 import type { Db } from '@/core/types/database'
-import { inOrder, laundryOpen, ownerOf, staleStay, whereOf, type BoardDuty, type BoardPerson, type LensKey } from './lenses'
+import { inOrder, laundryOpen, ownerOf, staleStay, whereOf, whereToday, type BoardDuty, type BoardPerson, type LensKey } from './lenses'
 
 /**
  * People, the working view: one row per person with everything the portal knows about them. The person is their profile
@@ -133,7 +133,7 @@ async function kitchenBoard(supabase: Db, access: PeopleAccess, today: string): 
   const people = [...seen].map(([key, h]): BoardPerson => {
     const pid = h.profile_id, p = pid ? prof.get(pid) : undefined, now = h.day === today
     return {
-      id: pid ?? key, profileId: pid, username: p?.username ?? null, name: h.name, avatar: p?.avatar_url ?? null, where: now ? 'here' : 'coming', status: null, away: false,
+      id: pid ?? key, profileId: pid, username: p?.username ?? null, name: h.name, avatar: p?.avatar_url ?? null, where: now ? 'here' : 'coming', status: null, away: false, back: null,
       type: null, bed: null, from: now ? null : h.day, to: h.until, ongoing: !h.until, stayId: null, stays: 0, children: 0, circles: pid ? shared.circlesOf.get(pid) ?? [] : [],
       food: foodPart(shared, pid), duties: pid ? shared.dutiesOf.get(pid) ?? [] : [], rota: null, off: offPart(shared, pid), laundry: null, money: null, contact: null, next: null, nextOn: null,
     }
@@ -169,11 +169,11 @@ async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Pro
     const rota = pid ? shared.rotaOf.get(pid) : undefined
     const given = pid ? shared.contactOf.get(pid) : undefined
     const phone = r.phone ?? given?.phone ?? null
-    const where = whereOf(r.stay, r.presence?.kind ?? null, today)
+    const where = whereToday(whereOf(r.stay, r.presence?.kind ?? null, today), rota)
     const x = r.sheet
     const type = (rota?.stay_type as GuestType | undefined) ?? x?.guestType ?? null
     const p: BoardPerson = {
-      id: pid ?? `s-${r.personId}`, profileId: pid, username: (pid && username.get(pid)) || null, name: r.name, avatar: r.avatar, where, status: live ? r.stay!.status : null, away: r.presence?.kind === 'away',
+      id: pid ?? `s-${r.personId}`, profileId: pid, username: (pid && username.get(pid)) || null, name: r.name, avatar: r.avatar, where, status: live ? r.stay!.status : null, away: r.presence?.kind === 'away', back: where === 'away' ? rota?.back ?? null : null,
       type: type ? GUEST_TYPE_LABEL[type] ?? null : null, bed: place?.code ?? place?.name ?? null, from: s?.check_in ?? null, to: s?.check_out ?? (r.stay && !live ? null : rota?.until) ?? null,
       ongoing: rota?.ongoing ?? !!(s as { ongoing?: boolean } | undefined)?.ongoing, stayId: s?.id ?? null, stays: r.stays,
       children: s && r.stay?.isBooker ? kids.get(s.id) ?? 0 : 0, circles: pid ? shared.circlesOf.get(pid) ?? [] : [],
@@ -184,7 +184,7 @@ async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Pro
       money: live && r.stay && x && r.stay.isBooker ? { total: r.stay.total, paid: x.paid, due: x.elsewhere ? null : x.toBePaid, currency: r.stay.currency, elsewhere: x.elsewhere, estimate: x.estimate, toCheck: !!r.toCheck } : null,
       contact: { phone, email: given?.email ?? r.email, noWhatsapp: r.noWhatsapp }, next: r.nextStep, nextOn: r.nextStepOn,
     }
-    return { id: p.id, row: r, profileId: pid, phone: phoneDigits(phone), here: where === 'here', roomKeys: [place?.code, place?.name].filter(Boolean).map(n => roomKey(n!)), p }
+    return { id: p.id, row: r, profileId: pid, phone: phoneDigits(phone), here: where === 'here' || where === 'away', roomKeys: [place?.code, place?.name].filter(Boolean).map(n => roomKey(n!)), p }
   })
 
   const laundryOf = new Map<string, LaundryRow[]>(), loose: LaundryRow[] = []
@@ -198,6 +198,6 @@ async function teamBoard(supabase: Db, access: PeopleAccess, today: string): Pro
     if (!sum.last) sum.last = l.requested_at
   }
   return { people: rows.map(r => r.p).sort(inOrder), today, stays, laundryOf, loose: loose.filter(l => laundryOpen(l.status)),
-    panels: Object.fromEntries(rows.filter(r => r.p.where === 'here' || r.p.where === 'coming').map(r => [r.id, r.row])) }
+    panels: Object.fromEntries(rows.filter(r => ['here', 'away', 'coming'].includes(r.p.where)).map(r => [r.id, r.row])) }
 }
 

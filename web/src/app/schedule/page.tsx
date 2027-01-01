@@ -35,7 +35,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     const day = week > who.today ? week : who.today
     let d: Duty[], r: Regular[], w: Awaited<ReturnType<typeof readWeek>>, here: Here[], ws: Week[], off: DayOff[]
     ;[settings, d, r, w, here, ws, off, [rules, people], plan, review, sizes, heads, food, myAway] = await Promise.all([
-      set, readDuties(who.db), readRegulars(who.db), readWeek(who.db, week),
+      set, readDuties(who.db), readRegulars(who.db, week < thisWeek ? week : thisWeek), readWeek(who.db, week),
       readOnSite(who.db, week, weekDays(week)[6]), lastOf.then(last => readWeeks(who.db, addDays(thisWeek, -7), last)),
       lastOf.then(last => readDaysOff(who.db, who.team && who.today < week ? who.today : week, who.team ? addDays(last, 6) : weekDays(week)[6])),
       who.team ? Promise.all([readTypeRules(who.db), readPeopleOn(who.db, day)]).catch((): [TypeRule[], PersonOn[]] => [[], []]) : ([[], []] as [TypeRule[], PersonOn[]]),
@@ -51,6 +51,6 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     duties = d; regulars = r; slots = w.slots; status = w.week?.status ?? null; onSite = here; weeks = ws; daysOff = off
   } catch (e) { error = e instanceof Error ? e.message : 'Could not read the schedule.' }
 
-  return <SchedulePage team={who.team} today={who.today} thisWeek={thisWeek} week={week} settings={settings}
+  return <SchedulePage me={who.id} team={who.team} today={who.today} thisWeek={thisWeek} week={week} settings={settings}
     duties={duties} regulars={regulars} slots={slots} status={status} onSite={onSite} weeks={weeks} daysOff={daysOff} rules={rules} people={people} heads={heads} food={food} myAway={myAway} sizes={sizes} plan={plan} review={review} initialError={error} />
 }

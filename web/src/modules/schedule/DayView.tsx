@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { fmtDate } from '@/core/lib/format'
 import { Icon } from '@/core/components/v4'
 import { cardFor } from '@/modules/info/lib'
-import { DAY_SHORT, dietLine, isOff, seatsOf, SECTION_LABEL, type DayOff, type Duty, type Headcount, type Here, type Regular, type Section, type Slot } from './store'
+import { DAY_SHORT, dietLine, isOff, isWeekly, seatsOf, SECTION_LABEL, type DayOff, type Duty, type Headcount, type Here, type Regular, type Section, type Slot } from './store'
 
 const SECTIONS: Section[] = ['meal', 'crew', 'role']
 
@@ -14,8 +14,8 @@ const SECTIONS: Section[] = ['meal', 'crew', 'role']
  * columns don't fit a phone). Choosing a name saves it. It opens on today. Same rules as the grid's cell editor: who's
  * here that day and not off, and anyone already on it.
  */
-export function DayView({ team, days, today, duties, regulars, slots, sizes, onSite, daysOff, heads, busy, onSave }: {
-  team: boolean; days: string[]; today: string; duties: Duty[]; regulars: Regular[]; slots: Slot[]; sizes: Record<string, number>
+export function DayView({ team, week, signUp, days, today, duties, regulars, slots, sizes, onSite, daysOff, heads, busy, onSave }: {
+  team: boolean; week: string; signUp: (d: Duty) => React.ReactNode; days: string[]; today: string; duties: Duty[]; regulars: Regular[]; slots: Slot[]; sizes: Record<string, number>
   onSite: Here[]; daysOff: DayOff[]; heads: Headcount[]; busy: boolean; onSave: (day: string, dutyId: string, names: string[]) => Promise<boolean>
 }) {
   const [picked, setPicked] = useState('')
@@ -55,7 +55,7 @@ export function DayView({ team, days, today, duties, regulars, slots, sizes, onS
             <h3 className="sched-day__sec">{SECTION_LABEL[sec]}</h3>
             {rows.map(duty => {
               const runs = duty.days.includes(dow)
-              const counted = duty.auto_fill || sizes[duty.id] != null
+              const counted = duty.auto_fill || sizes[duty.id] != null || isWeekly(duty, week)
               const on = saving?.duty === duty.id ? saving.names : slots.filter(s => s.day === day && s.duty_id === duty.id).map(s => s.name)
               const open = runs && counted ? Math.max(0, seatsOf(duty, sizes) - on.length) : 0
               const seats = [...on, ...Array<string>(Math.max(open, extra === duty.id ? open + 1 : 0, team && !on.length ? 1 : 0)).fill('')]
@@ -80,6 +80,7 @@ export function DayView({ team, days, today, duties, regulars, slots, sizes, onS
                       {!on.length && !open && <span className="sched-muted">Nobody yet</span>}
                     </p>
                   )}
+                  {signUp(duty)}
                 </div>
               )
             })}

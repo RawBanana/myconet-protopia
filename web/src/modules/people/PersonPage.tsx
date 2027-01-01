@@ -63,7 +63,7 @@ export default function PersonPage({ r, timeline, lead, same, link }: { r: Perso
           <div className="ppl-does"><LeadCloses lead={lead} /></div>
         </Card>}
         <Card icon="bed" title={r.stays.length > 1 ? `${r.stays.length} stays` : 'Stay'} link={{ href: '/admin/bookings', label: 'Bookings' }}>
-          <StayList who={who} stays={r.stays} today={today} admin={r.admin} here={p.where === 'here'} />
+          <StayList who={who} stays={r.stays} today={today} admin={r.admin} here={p.where === 'here' || p.where === 'away'} />
           {r.with.length > 0 && <p>With {r.with.map((w, i) => <span key={i}>{i > 0 && ', '}{w.href ? <Link href={w.href}>{w.name}</Link> : w.name}{w.child ? ' (child)' : ''}</span>)}</p>}
         </Card>
 

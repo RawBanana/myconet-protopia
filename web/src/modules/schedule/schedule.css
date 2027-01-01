@@ -12,6 +12,10 @@
 .sched-grid .sched-duty { width: 16%; min-width: 150px; position: sticky; left: 0; background: var(--rv-bg, #fff); z-index: 1; }
 .sched-duty b { display: block; }
 .sched-duty span { display: block; font-size: 12px; font-weight: 400; color: var(--rv-muted, #6b7280); }
+.sched-signup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 13px; }
+.sched-signup > :is(b, span) { display: inline; font-size: 13px; }
+.sched-signup > span { color: #b91c1c; font-weight: 600; }
+.sched-signup button span { display: inline; color: inherit; font: inherit; }
 .sched-card { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; }
 .sched-card:hover { text-decoration: underline; }
 .sched-card .v4-icon { flex: none; color: var(--ink-3, #6b7180); }
@@ -61,6 +65,8 @@
 .sched-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .sched-table th, .sched-table td { padding: 6px 8px; border-bottom: 1px solid var(--rv-line, #e5e7eb); text-align: left; }
 .sched-table small { color: var(--rv-muted, #6b7280); }
+.sched-table .sched-days { flex-wrap: nowrap; }
+.sched-stack td:first-child { min-width: 130px; }
 .sched-table input:not([type=checkbox]), .sched-table select { padding: 4px 6px; border: 1px solid var(--rv-line, #d1d5db); border-radius: 6px; font: inherit; max-width: 200px; }
 .sched-table input[type=number] { width: 90px; }
 .sched-eat td { font-size: 12px; }
@@ -117,6 +123,8 @@
   .sched-stack td:first-child { min-height: 36px; justify-content: flex-start; font-size: 16px; font-weight: 600; }
   .sched-stack td:first-child::before { content: none; }
   .sched-stack td :is(select, input:not([type=checkbox])) { width: 56%; max-width: none; height: 44px; border-radius: 10px; }
+  .sched-stack td:has(> .sched-days) { flex-wrap: wrap; gap: 4px; padding: 10px 0; }
+  .sched-stack td:has(> .sched-days)::before { flex-basis: 100%; }
   .sched-stack .sched-avoid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding: 10px 0; white-space: normal; }
   .sched-stack .sched-avoid::before { grid-column: 1 / -1; }
   .sched-stack .sched-avoid label { min-height: 44px; gap: 8px; margin: 0; font-size: 15px; }

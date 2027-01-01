@@ -548,3 +548,9 @@ _No local changes yet: as of 2026-11-16 everything outside `instance/` matches c
 - Why only here: builds on Protopia's shopping, laundry and accounts.
 - Files: `web/src/modules/money/`, `web/src/app/money/`, `core/lib/nav.ts`, `core/lib/places.ts`, `core/components/shell/` (`MenuV4.tsx`, `TopBarSearch.tsx`), `core/components/v4/` (`icons.ts`, `icon-meanings.ts`), `design/icons.md`, `core/i18n/dict/es.json`, `instance/migrations/20270520900000_protopia_money.sql`, `supabase/tests/money-boundary.sql`.
 - Core later? Could be, with the stays.
+
+## 2027-01-01: Who's here today, and jobs for the whole week (Roux)
+- What: roles on the schedule go to one person for the whole week, someone else each week; weekdays someone is here, set on the schedule; "Away today" on People; the brain counts who is really here.
+- Why only here: builds on Protopia's schedule.
+- Files: `web/src/modules/schedule/` (`SchedulePage.tsx`, `DayView.tsx`, `SignUp.tsx`, `store.ts`), `web/src/app/schedule/page.tsx`, `web/src/app/api/schedule/route.ts`, `web/src/modules/people/` (`lenses.ts`, `words.ts`, `board-server.ts`, `PeopleBoard.tsx`, `PersonPage.tsx`), `web/src/modules/inbox/` (`people.ts`, `people-line.ts`), `core/i18n/dict/es.json`, `instance/migrations/20270523900000_protopia_here_days.sql`, `instance/migrations/20270524900000_protopia_here_and_weekly_jobs.sql`, `instance/migrations/20270525900000_protopia_schedule_a_week_at_a_time.sql`, `supabase/tests/here-days-boundary.sql`, `supabase/tests/weekly-jobs-boundary.sql`.
+- Core later? With the schedule.
